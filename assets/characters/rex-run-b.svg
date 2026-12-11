@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><title>Rex / run-b</title><defs>
+ <linearGradient id="rm" x1="0" y1="0" x2=".85" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#d5ef65"/><stop offset=".52" stop-color="#99cd37"/><stop offset="1" stop-color="#51983d"/></linearGradient>
+ <linearGradient id="rf" x2=".6" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#cce85a"/><stop offset="1" stop-color="#6db043"/></linearGradient>
+ <linearGradient id="rs" x2=".6" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#53a866"/><stop offset="1" stop-color="#206456"/></linearGradient>
+</defs>
+<g stroke="#233c38" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+ <path fill="#52843d" d="M125 162c-9 1-19 12-19 28l-9 19c-3 8 4 13 12 13h22c10 0 12-7 10-15l17-30z" id="r-back-foot" transform="rotate(-20 127 177)"/>
+ <path fill="url(#rs)" d="M29 164c-6-10-9-22-1-22 6 0 16 8 22 13-2-18 5-28 15-19l13 14c-5-22 5-31 15-19l13 19c-7-19-5-40 6-36l11 9c-12-20-10-39 2-37l15 8c-8-18-3-38 10-34l12 9c-3-16 8-31 19-22 4 4 6 12 7 16l-23 74-54 41z"/>
+ <path fill="url(#rm)" d="M149 70c17-18 48-17 67-9 14 6 24 16 26 30 4 16-8 21-17 27l-42 10c-6 16 0 39-11 53-10 13-32 18-58 15-30-4-58-12-84-18-14-4-20-13-19-22 1-4 7-4 10 0 15 11 44 11 66-2 17-10 22-21 29-45 6-19 17-30 33-39z"/>
+ <path fill="none" stroke="#edf779" opacity=".8" d="M145 82c12-12 29-17 46-16m-78 77c-9 13-19 17-29 21"/>
+ <path fill="#5e772f" stroke="none" opacity=".4" d="M183 115c-12 13-20 39-33 54-11 12-26 17-41 23 30 9 54 5 67-11 10-12 3-48 7-66z"/>
+ <path fill="#7d2c36" d="M181 103c16 5 30 7 53 3 4-1 8 1 6 6-8 17-23 30-39 33-11 1-19-5-21-14"/>
+ <path fill="#e56862" stroke="none" d="M198 140c5-11 21-16 31-14-9 8-18 13-31 14z"/>
+ <path d="m195 110 6 9 5-8 8 7 4-8 8 6 4-8" fill="#fff7d9" stroke="#fff7d9" stroke-width="2"/>
+ <path fill="url(#rf)" d="M139 169c-13 4-17 17-13 28l-5 13c-3 8 4 14 14 14h30c11 0 13-10 6-17l-9-6c5-12 1-27-10-31" id="r-front-foot" transform="rotate(23 146 176)"/>
+ <path fill="url(#rf)" d="M167 131c7 4 11 8 12 15l8 2c6 2 8 7 5 12-4 7-13 8-18 3-11-2-15-10-18-17" id="r-front-arm" transform="rotate(-17 166 135)"/>
+ <path stroke="#eff783" stroke-width="3" fill="none" d="M135 211c5-1 14-1 20 0"/>
+ <ellipse cx="182" cy="86" rx="9" ry="11" fill="#253b35" stroke="none" transform="rotate(-12 182 86)"/>
+ <circle cx="184" cy="82" r="3" fill="#fffce3" stroke="none"/>
+ <path d="M207 77q5-2 7 2m10 6 2 1" fill="none" stroke="#39573b" stroke-width="3"/>
+ <circle cx="168" cy="108" r="6" fill="#f3ab74" stroke="none" opacity=".8"/>
+</g></svg>

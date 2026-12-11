@@ -1,0 +1,37 @@
+name: Verify game
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core-and-ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify portable game rules
+        run: swift test
+      - name: Build the iOS Simulator target without signing
+        run: >
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy
+          -configuration Debug -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Capture the prototype on an iPhone simulator
+        run: |
+          set -euo pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; d=json.load(sys.stdin)["devices"]; print(next(v["udid"] for k,a in d.items() if "SimRuntime.iOS" in k for v in a if v["name"].startswith("iPhone")))')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          path=$(find ~/Library/Developer/Xcode/DerivedData -path '*/Debug-iphonesimulator/RexAndTeddy.app' -type d -print -quit)
+          test -n "$path"
+          xcrun simctl install "$id" "$path"
+          xcrun simctl launch "$id" com.sanlibrk.rexandteddy
+          sleep 4
+          xcrun simctl io "$id" screenshot rex-and-teddy-simulator.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-and-teddy-simulator
+          path: rex-and-teddy-simulator.png
+          if-no-files-found: error
