@@ -80,7 +80,9 @@ final class StorySelectionViewController: UIViewController {
             let stages = StoryCampaign.levels.filter { $0.id.world == world }
             for start in stride(from: 0, to: stages.count, by: 5) {
                 let stagesOnRow = Array(stages[start..<min(start + 5, stages.count)])
-                let buttons = stagesOnRow.map { stage in makeStageButton(stage, unlocked: progress.isUnlocked(stage.id)) }
+                let buttons = stagesOnRow.map { stage in
+                    makeStageButton(stage, unlocked: progress.isUnlocked(stage.id), stars: progress.bestStars(for: stage.id))
+                }
                 let line = UIStackView(arrangedSubviews: buttons)
                 line.distribution = .fillEqually
                 line.spacing = 6
@@ -90,14 +92,31 @@ final class StorySelectionViewController: UIViewController {
         }
     }
 
-    private func makeStageButton(_ stage: StoryStage, unlocked: Bool) -> UIButton {
+    private func makeStageButton(_ stage: StoryStage, unlocked: Bool, stars: Int) -> UIButton {
         let label = stage.id.number.formatted()
         let button = UIButton(type: .system)
         ModeSelectionViewController.configure(button, title: label, systemIcon: unlocked ? nil : "lock.fill")
+        var config = button.configuration ?? .plain()
+        config.title = label
+        config.image = unlocked ? nil : UIImage(systemName: "lock.fill")
+        config.imagePadding = 3
+        config.baseForegroundColor = .white
+        config.subtitle = AdventureViewController.starsText(stars)
+        config.titleAlignment = .center
+        config.titlePadding = 3
+        config.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var style = incoming
+            style.font = .systemFont(ofSize: 13, weight: .semibold)
+            style.foregroundColor = UIColor(red: 1, green: 0.80, blue: 0.42, alpha: 1)
+            return style
+        }
+        button.configuration = config
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
         button.isEnabled = unlocked
         if !unlocked { button.alpha = 0.50 }
         let name = String.localizedStringWithFormat(L("story.level"), label)
         button.accessibilityLabel = unlocked ? name : name + ", " + L("story.locked")
+        button.accessibilityValue = String.localizedStringWithFormat(L("story.score.stars"), stars.formatted())
         button.addAction(UIAction { [weak self] _ in self?.play(stage) }, for: .touchUpInside)
         return button
     }

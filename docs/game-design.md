@@ -4,13 +4,19 @@ Bu belge ilk ticari sürümün kapsamını tarif eder. Her iki modun ilk gelişt
 
 ## Hikâye Modu
 
-Oyuncak tren Teddy’yi bir tünele götürür. Rex, Teddy’nin bıraktığı ipuçlarını izler. Oyun, her biri on bölümden oluşan üç dünyaya ayrılır.
+Kurmalı istasyon bekçisi kontrolden çıkıp oyuncak treni çalıştırır. Teddy trenden kurtulur ama istasyonun sinyal kulübesinde mahsur kalır. Teddy geride bilerek bıraktığı düğmeyle Rex’e yol gösterir, içeriden bir geçidi açar. Rex son sinyal düzeneklerini çalıştırıp Teddy’yi kurtarır. Oyun, her biri on bölümden oluşan üç dünyaya ayrılır.
 
 1. **Oyuncak Odası:** Hareket, zıplama ve eşya kullanma. Raylar, sandıklar ve eksik köprü parçalarıyla oyuncuya temel kuralları öğretir.
 2. **Yastık Ormanı:** Hareketli platformlar, farklı yükseklikler ve rota seçimi. Basit ana yolun yanında daha çevik oyunculara isteğe bağlı kestirmeler sunar.
 3. **Gece İstasyonu:** Ray düzenekleri, zamanlama ve trenin peşinden koşu. Bölüm finalinde Rex ve Teddy’nin hikâyesi sonuca ulaşır.
 
-Otuz bölümün ilk oynanış hedefi yaklaşık 1–2 saattir; süre cihazda oynanarak ölçülmeden yayın vaadi değildir. İlerleme cihazda tutulur; tamamlanan bölümlere dönülebilir.
+315 odada ilerleme, bölüm içi kontrol noktalarıyla kesilmeden devam eder. Eklenen rotalar daha uzun sıçrama dizileri, ileri ve geri platform kullanımı, birkaç hareketli geçiş, sıralı kollar ve yakınlaşan kurmalı oyuncak kovalamacaları içerir. Ölçülen otomatik rota süresi, gerçek oyuncu süresi olarak sunulmaz.
+
+### Düğmeler, yıldızlar ve Rex’in yetenekleri
+
+- Her bölümde toplanan düğmeler ve aktif oyun süresi ölçülür. Bitirişte yaklaşık üçte bir düğme bir yıldız verir. İki yıldız için yaklaşık üçte iki ve süre hedefi; üç yıldız için tüm düğmeler ve daha sıkı süre hedefi gerekir. Bir yıldız almadan sonraki bölüm açılmaz.
+- Düğmeler bir oda içinde yalnız bir kez sayılır; kaçırılan odanın yeniden denemesi ücretsizdir. Duraklatma süreye eklenmez. En iyi yıldızlar cihazda kalır ve bölüm ekranında görülür.
+- Rex ateşiyle fener yakabilir ve kasaları kırabilir. Üstten düşmek de kasayı kırar. Çıkan güç yakından alınır: ek hava sıçraması 8 saniye, kurmalı oyuncaktan gelen bir darbeyi engelleyen kalkan 11 saniye kullanılabilir. İkisi de tek kullanımlıdır. Kalkan uçurum düşüşünü engellemez.
 
 ## Sonsuz Koşu
 

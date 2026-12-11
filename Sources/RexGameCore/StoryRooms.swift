@@ -60,10 +60,20 @@ public struct StoryRoom {
     }
 }
 
-/// Hand-authored second rooms. The first prototype tutorial alone keeps its original layout.
-/// Room 10 of each world adds a separate, lower-pressure coda after its main final challenge.
+/// Original bridge openers remain intact. Each chapter then follows its own
+/// route through longer, themed rooms before the original short coda.
 enum StoryRoomCatalog {
     static func extra(for stage: StoryStageID) -> [StoryRoom] {
+        let extended = expanded(for: stage)
+        let familiar = classicExtra(for: stage)
+        if stage.world == .nightStation && stage.number == 10 {
+            // Teddy's booth lies beyond the final shutter; it is the last room.
+            return Array(extended.dropLast()) + familiar + Array(extended.suffix(1))
+        }
+        return extended + familiar
+    }
+
+    static func classicExtra(for stage: StoryStageID) -> [StoryRoom] {
         let rooms: [[StoryRoom]]
         switch stage.world {
         case .toyRoom: rooms = toy
@@ -71,6 +81,251 @@ enum StoryRoomCatalog {
         case .nightStation: rooms = station
         }
         return rooms.indices.contains(stage.number - 1) ? rooms[stage.number - 1] : []
+    }
+
+
+    // Room order is authored independently for each chapter. Mix strenuous rooms
+    // with breather stretches instead of playing the same staircase repeatedly.
+    private enum Beat {
+        case rise, fall, wave, detour, ferry, signal, chase, rescue
+    }
+
+    private static let toyRoutes: [[Beat]] = [
+        [.rise, .wave, .fall, .detour, .ferry, .signal],
+        [.wave, .rise, .ferry, .detour, .fall, .wave, .signal],
+        [.rise, .detour, .fall, .wave, .ferry, .rise, .signal],
+        [.fall, .wave, .detour, .signal, .rise, .ferry, .wave],
+        [.rise, .signal, .wave, .ferry, .detour, .fall, .signal],
+        [.wave, .detour, .ferry, .fall, .signal, .rise, .detour],
+        [.signal, .rise, .ferry, .detour, .wave, .signal, .fall],
+        [.ferry, .detour, .rise, .wave, .signal, .fall, .ferry],
+        [.fall, .ferry, .wave, .signal, .detour, .rise, .signal, .wave],
+        [.rise, .detour, .signal, .fall, .ferry, .wave, .rise, .signal]
+    ]
+
+    private static let forestRoutes: [[Beat]] = [
+        [.wave, .ferry, .rise, .detour, .fall, .ferry, .signal],
+        [.fall, .ferry, .detour, .wave, .signal, .rise, .ferry],
+        [.detour, .rise, .ferry, .fall, .signal, .wave, .detour],
+        [.ferry, .signal, .wave, .detour, .ferry, .rise, .fall, .signal],
+        [.rise, .detour, .fall, .ferry, .wave, .signal, .rise, .ferry],
+        [.ferry, .fall, .signal, .wave, .ferry, .detour, .rise, .wave],
+        [.signal, .ferry, .detour, .rise, .wave, .fall, .ferry, .signal],
+        [.wave, .ferry, .signal, .fall, .rise, .ferry, .detour, .wave],
+        [.detour, .rise, .wave, .ferry, .signal, .fall, .detour, .ferry, .signal],
+        [.ferry, .rise, .signal, .detour, .wave, .ferry, .fall, .rise, .signal]
+    ]
+
+    private static let stationRoutes: [[Beat]] = [
+        [.signal, .wave, .fall, .ferry, .detour, .rise, .signal, .wave],
+        [.wave, .signal, .detour, .ferry, .fall, .rise, .signal, .detour],
+        [.fall, .signal, .ferry, .rise, .detour, .wave, .signal, .fall],
+        [.signal, .ferry, .fall, .detour, .rise, .signal, .wave, .ferry],
+        [.rise, .detour, .signal, .wave, .ferry, .fall, .signal, .rise, .wave],
+        [.signal, .fall, .ferry, .detour, .wave, .signal, .rise, .ferry, .detour],
+        [.ferry, .wave, .signal, .fall, .detour, .rise, .ferry, .signal, .wave],
+        [.detour, .signal, .rise, .ferry, .wave, .fall, .signal, .detour, .ferry],
+        [.rise, .signal, .ferry, .wave, .detour, .fall, .signal, .rise, .ferry, .detour],
+        [.signal, .ferry, .detour, .rise, .wave, .signal, .fall, .ferry, .detour, .rescue]
+    ]
+
+    static func expanded(for stage: StoryStageID) -> [StoryRoom] {
+        let routes: [[Beat]]
+        switch stage.world {
+        case .toyRoom: routes = toyRoutes
+        case .pillowForest: routes = forestRoutes
+        case .nightStation: routes = stationRoutes
+        }
+        guard stage.number >= 1, routes.indices.contains(stage.number - 1) else { return [] }
+        var path = routes[stage.number - 1]
+        // Give scripted pursuits a purpose in the chapter rhythm. They start
+        // after an opening beat and alternate with non-timed puzzle rooms.
+        if [1, 4, 7, 10].contains(stage.number) {
+            let after = stage.world == .toyRoom ? 2 : (stage.world == .pillowForest ? 4 : 5)
+            path.insert(.chase, at: min(after, path.count - 1))
+        }
+        return path.enumerated().map { slot, beat in
+            let recipe = RoomRecipe(world: stage.world.rawValue, chapter: stage.number, slot: slot)
+            switch beat {
+            case .rise, .fall, .wave, .detour: return ledges(beat, recipe: recipe)
+            case .ferry: return ferryRoute(recipe)
+            case .signal: return signalRoute(recipe, rescue: false)
+            case .chase: return chaseRoute(recipe)
+            case .rescue: return signalRoute(recipe, rescue: true)
+            }
+        }
+    }
+
+    private struct RoomRecipe {
+        let world: Int
+        let chapter: Int
+        let slot: Int
+
+        var pressure: Int { (world - 1) * 3 + (chapter - 1) / 3 }
+        var variation: Int { world * 101 + chapter * 19 + slot * 7 }
+
+        func width(_ index: Int) -> Double {
+            // Different landing rhythms without dice rolls or narrow blind jumps.
+            let pulse = [232, 184, 270, 156, 214, 194, 254]
+            return Double(pulse[(index + variation) % pulse.count] + (variation % 17) - pressure * 2)
+        }
+
+        func gap(_ index: Int, rise: Double) -> Double {
+            let pulse = [3, 19, 9, 30, 13, 25]
+            return min(121 - max(0, rise) * 0.45, Double(59 + 4 * pressure + pulse[(index + variation) % pulse.count]))
+        }
+
+        var spawn: Position { Position(62, 30) }
+    }
+
+    private static func ledges(_ beat: Beat, recipe r: RoomRecipe) -> StoryRoom {
+        let profiles: [[Double]] = [
+            [0, 24, 56, 84, 118, 91, 66, 44, 8, 30, 54, 23, 0],
+            [0, 34, 69, 101, 76, 45, 9, 40, 61, 31, 63, 29, 0],
+            [0, 29, 56, 20, 53, 88, 50, 24, 57, 81, 51, 23, 0],
+            [0, 24, 58, 83, 56, 19, 47, 75, 47, 15, 38, 68, 35]
+        ]
+        let selected: Int
+        switch beat {
+        case .rise: selected = 0
+        case .fall: selected = 1
+        case .wave: selected = 2
+        default: selected = 3
+        }
+        let count = min(13, 8 + r.pressure / 2 + (r.slot + r.chapter) % 2)
+        let profile = profiles[selected]
+        var banks = [Platform(0, Double(235 + r.variation % 37), 30)]
+        for index in 1..<count {
+            let y = 30 + profile[index]
+            let former = banks[banks.count - 1]
+            let gap = r.gap(index, rise: y - former.y)
+            let start = former.x1 + gap
+            let landing = r.width(index) + (index == count - 1 ? 130 : 0)
+            banks.append(Platform(start, start + landing, y))
+        }
+        let visit = selected == 3 ? [1, 3, 2, 5, count - 2]
+            : [1, 3, count / 2 + 1, count - 2]
+        let indices = visit.reduce(into: [Int]()) { result, index in
+            if !result.contains(index) { result.append(index) }
+        }
+        let markers = indices.map { index in
+            let p = banks[index]
+            let bias = (index + r.variation) % 2 == 0 ? 22.0 : -18.0
+            return Position((p.x0 + p.x1) / 2 + bias, p.y)
+        }
+        let last = banks[banks.count - 1]
+        return room(terrain: banks + detourShelves(banks: banks, recipe: r), destination: Position(last.x1 - 90, last.y),
+                    challenge: .clues(markers))
+    }
+
+    private static func ferryRoute(_ r: RoomRecipe) -> StoryRoom {
+        let count = 8 + r.pressure / 3 + r.slot % 2
+        let ferryIndices = Set([2, 5] + (r.pressure >= 5 ? [count - 2] : []))
+        var banks = [Platform(0, Double(225 + r.variation % 53), 30)]
+        var supports: [MovingPlatform] = []
+        for index in 1..<count {
+            let prior = banks[banks.count - 1]
+            let usesFerry = ferryIndices.contains(index)
+            let stridePattern = [0.0, 26, 42, 16, 39, 60, 28]
+            let y = usesFerry ? prior.y + Double((r.variation + index) % 3 - 1) * 11
+                : 30 + stridePattern[(index + r.variation) % stridePattern.count]
+            let gap = usesFerry ? Double(236 + r.pressure * 4 + (r.variation + index) % 17)
+                : r.gap(index, rise: y - prior.y)
+            let start = prior.x1 + gap
+            banks.append(Platform(start, start + r.width(index) + (index == count - 1 ? 140 : 0), y))
+            if usesFerry {
+                let center = prior.x1 + gap / 2
+                let halfWidth = Double(57 - r.pressure)
+                supports.append(MovingPlatform(
+                    center: Platform(center - halfWidth, center + halfWidth, max(prior.y, y) + Double(12 + r.pressure)),
+                    travel: Double(25 + (r.variation + index) % 11 + r.pressure),
+                    period: Double(35 + (r.variation + 3 * index) % 15) / 10
+                ))
+            }
+        }
+        let last = banks[banks.count - 1]
+        return room(terrain: banks + detourShelves(banks: banks, recipe: r),
+                    destination: Position(last.x1 - 95, last.y), supports: supports, challenge: .ferry)
+    }
+
+    private static func signalRoute(_ r: RoomRecipe, rescue: Bool) -> StoryRoom {
+        let approach = rescue ? 9 : min(9, 6 + r.pressure / 3)
+        let beyond = rescue ? 1 : 3 + r.slot % 2
+        let span = rescue ? 248.0 : Double(210 + r.pressure * 4 + r.variation % 16)
+        var banks = [Platform(0, Double(238 + r.variation % 59), 30)]
+        var shutter = Platform(0, 0, 30)
+        let crest = [0.0, 35, 59, 26, 40, 58, 24, 51, 29, 43, 18, 32]
+        for index in 1..<(approach + beyond) {
+            let prior = banks[banks.count - 1]
+            let crossesShutter = index == approach
+            let y = crossesShutter ? prior.y : 32 + crest[(r.variation + index) % crest.count]
+            let gap = crossesShutter ? span : r.gap(index, rise: y - prior.y)
+            if crossesShutter { shutter = Platform(prior.x1, prior.x1 + span, prior.y) }
+            let start = prior.x1 + gap
+            banks.append(Platform(start, start + r.width(index) + (index == approach + beyond - 1 ? 170 : 0), y))
+        }
+        let order: [Int] = rescue ? [2, 5, 3, 7, 4, 8] : (r.pressure >= 6 ? [2, 4, 1, 5, 3, approach - 1] : [1, 3, 2, approach - 1])
+        let indices = order.reduce(into: [Int]()) { result, index in
+            if !result.contains(index) { result.append(index) }
+        }
+        let pulls = indices.map { index in
+            let p = banks[index]
+            return Position((p.x0 + p.x1) / 2, p.y)
+        }
+        let last = banks[banks.count - 1]
+        return room(terrain: banks + detourShelves(banks: banks, recipe: r), bridge: shutter,
+                    destination: Position(rescue ? last.x0 + 115 : last.x1 - 100, last.y), challenge: .switches(pulls))
+    }
+
+    private static func chaseRoute(_ r: RoomRecipe) -> StoryRoom {
+        let steps = min(4, 2 + r.pressure / 3)
+        let speed = Double(286 + r.pressure * 7 + r.variation % 6)
+        let rise = Double(45 + r.pressure % 6)
+        let first = Double(280 + r.variation % 56)
+        var crates: [Platform] = []
+        for index in 0..<steps {
+            let x0 = first + Double(index) * 202
+            let y = 33 + rise * Double(index + 1)
+            crates.append(Platform(x0, x0 + 156, y))
+        }
+        let crossing = crates[crates.count - 1].x1 + Double(315 + r.variation % 76)
+        let bridgeSpan = Double(108 + r.variation % 14)
+        let bridge = Platform(crossing, crossing + bridgeSpan, 30)
+        let repair = Position(crossing - 48, 30)
+        let firstLanding = bridge.x1
+        let bumps = [0.0, 35, 69, 38, 60, 24, 54, 19, 46, 20, 40, 11]
+        let count = min(12, 7 + r.pressure / 2)
+        var exits: [Platform] = []
+        var x = firstLanding
+        for index in 0..<count {
+            let y = 30 + bumps[index]
+            let width = r.width(index) + Double(index % 3 == 1 ? 160 : 230) + (index == count - 1 ? 145 : 0)
+            exits.append(Platform(x, x + width, y))
+            let nextRise = index + 1 < bumps.count ? max(0, bumps[index + 1] - bumps[index]) : 0
+            x += width + min(168 - nextRise, Double(115 + r.pressure * 4 + (index * 17 + r.variation) % 25))
+        }
+        let end = exits[exits.count - 1]
+        let destination = Position(end.x1 - 96, end.y)
+        // The visible follower gains ground rather than remaining decorative,
+        // but leaves margin even at the earliest legitimate repair trigger.
+        let runSeconds = (destination.x - repair.x) / speed
+        let hazard = speed + 31 / runSeconds
+        let pickup = crates[crates.count - 1]
+        let level = Level(terrain: [Platform(0, crossing, 30)] + crates + exits, bridge: bridge,
+                          button: Position(173 + Double(r.chapter % 5) * 18, 30),
+                          plank: Position((pickup.x0 + pickup.x1) / 2, pickup.y),
+                          repair: repair, destination: destination, runSpeed: speed, chaseSpeed: hazard)
+        return StoryRoom(level: level, challenge: .bridgeRepair)
+    }
+
+    /// Raised shelves with safe ground directly underneath. Core progress never
+    /// requires these; they form optional side hops for the score pickups.
+    private static func detourShelves(banks: [Platform], recipe r: RoomRecipe) -> [Platform] {
+        banks.enumerated().compactMap { index, bank in
+            guard index > 0, index < banks.count - 1, (index + r.variation) % 3 == 0,
+                  bank.x1 - bank.x0 >= 175 else { return nil }
+            return Platform(bank.x0 + 54, bank.x1 - 39, bank.y + Double(52 + (r.variation + index) % 17))
+        }
     }
 
     private static let toy: [[StoryRoom]] = [

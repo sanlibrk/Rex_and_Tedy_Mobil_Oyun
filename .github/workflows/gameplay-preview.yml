@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/gameplay-preview.yml'
       - 'scripts/capture-gameplay.sh'
+      - 'scripts/replays/**'
       - 'Apple/App/**'
       - 'Apple/Resources/**'
       - 'RexAndTeddy.xcodeproj/**'

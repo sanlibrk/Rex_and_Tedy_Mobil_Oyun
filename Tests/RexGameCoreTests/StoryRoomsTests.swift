@@ -4,25 +4,21 @@ import XCTest
 final class StoryRoomsTests: XCTestCase {
     private let dt = 1.0 / 60.0
 
-    func testExactlyThirtyStagesWithSixtyFiveRoomLayouts() {
+    func testClassicRoomsRemainDefinedAlongsideTheExpandedCampaign() {
         XCTAssertEqual(StoryCampaign.levels.count, 30)
-        XCTAssertEqual(StoryCampaign.first.rooms.count, 1)
+        XCTAssertGreaterThan(StoryCampaign.first.rooms.count, 1)
         XCTAssertEqual(StoryCampaign.first.rooms[0].level.terrain, Level.lostButton.terrain)
-        let extra = StoryCampaign.levels.flatMap { Array($0.rooms.dropFirst()) }
-        XCTAssertEqual(extra.count, 35)
-        XCTAssertEqual(StoryCampaign.levels.flatMap(\.rooms).count, 65)
-        for stage in StoryCampaign.levels where [4, 10].contains(stage.id.number) {
-            XCTAssertEqual(stage.rooms.count, 3)
-        }
-        let geometries = extra.map { room in
+        let classic = StoryCampaign.levels.flatMap { StoryRoomCatalog.classicExtra(for: $0.id) }
+        XCTAssertEqual(classic.count, 35)
+        let geometries = classic.map { room in
             room.level.terrain.map { segment in [segment.x0, segment.x1, segment.y].map { String($0) }.joined(separator: ":") }.joined(separator: "|")
         }
-        XCTAssertEqual(Set(geometries).count, 35)
+        XCTAssertEqual(Set(geometries).count, classic.count)
     }
 
     func testAllAdditionalRoomsCompleteWithNativePhysicsAndControls() {
         for stage in StoryCampaign.levels {
-            for (index, room) in stage.rooms.dropFirst().enumerated() {
+            for (index, room) in StoryRoomCatalog.classicExtra(for: stage.id).enumerated() {
                 var game = Adventure(level: room.level, challenge: room.challenge)
                 let tag = "world=\(stage.id.world.rawValue) level=\(stage.id.number) room=\(index + 2)"
                 game.start()

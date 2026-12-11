@@ -4,7 +4,7 @@
 "control.repair.label" = "Brücke reparieren";
 "control.jump" = "Springen";
 "intro.title" = "Rex and Teddy: Der verlorene Knopf";
-"intro.body" = "Um Mitternacht fuhr die Spielzeugeisenbahn von allein los und nahm Teddy mit in einen geheimen Tunnel. Rex muss den verlorenen Knopf neben den Schienen finden.";
+"intro.body" = "Der Aufziehwächter setzte den Spielzeugzug in Gang. Teddy konnte abspringen, landete aber in der verriegelten Signalbude. Finde den Knopf am Gleis und folge Teddys Spur.";
 "intro.start" = "Abenteuer starten";
 "hint.button" = "Folge den Schienen und finde Teddys Knopf.";
 "hint.plank" = "Spring auf die Kisten, um das Brückenteil zu holen.";
@@ -14,7 +14,7 @@
 "lost.body" = "Rex wartet auf dich. Du kannst kostenlos neu starten.";
 "lost.retry" = "Erneut versuchen";
 "finished.title" = "Teddy ist in Sicherheit!";
-"finished.body" = "Rex und Teddy sind wieder zusammen. Doch am anderen Ende des Tunnels leuchtet ein neues Licht.";
+"finished.body" = "Rex öffnete das letzte Signal und befreite Teddy aus der Bude. Auf dem Heimweg flackerte am Tunnelende ein kleines Licht.";
 "finished.replay" = "Noch mal spielen";
 
 /* Mode selector, story navigation and endless run. */
@@ -74,4 +74,13 @@
 "story.room.switches.control" = "Ziehen";
 "story.world.1.ending" = "Teddy hat den Knopf nicht verloren. Sie ließ ihn an den Gleisen zurück. Ihre Spur führt Rex in den Kissenwald.";
 "story.world.2.ending" = "Teddy zieht drinnen am Hebel und öffnet den Durchgang. Jetzt ist der Weg zum Nachtbahnhof frei.";
-"story.world.3.ending" = "Rex findet Teddy. Auf ihrem Heimweg flackert am Ende des Tunnels ein kleines Licht.";
+"story.world.3.ending" = "Rex öffnete das letzte Signal und befreite Teddy aus der Bude. Auf dem Heimweg flackerte am Tunnelende ein kleines Licht.";
+
+"story.score.metrics" = "Knöpfe: %1$@/%2$@ · Zeit: %3$@";
+"story.score.stars" = "%1$@ von 3 Sternen";
+"story.score.notPassed" = "Kein Stern erreicht";
+"story.score.minimum" = "Sammle mindestens %1$@ Knöpfe für das nächste Level.";
+"story.fire" = "Feuer";
+"story.fire.hint" = "Tippe auf Feuer, um die Laterne anzuzünden.";
+"story.power.hint" = "Zerbrich die Kiste und hol dir die Kraft.";
+"story.chase.hint" = "Lauf vor dem Aufziehspielzeug weg!";

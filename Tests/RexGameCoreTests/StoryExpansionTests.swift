@@ -1,0 +1,330 @@
+import Foundation
+import XCTest
+@testable import RexGameCore
+
+final class StoryExpansionTests: XCTestCase {
+    private let tick = 1.0 / 60.0
+
+    func testEachChapterIsExpandedAndTheLastRoomReallyRescuesTeddy() throws {
+        let stages = StoryCampaign.levels
+        XCTAssertEqual(stages.count, 30)
+        XCTAssertEqual(Set(stages.map(\.id)).count, 30)
+        let extended = stages.flatMap { StoryRoomCatalog.expanded(for: $0.id) }
+        XCTAssertEqual(extended.count, 250)
+        XCTAssertEqual(stages.flatMap(\.rooms).count, 315)
+        XCTAssertTrue(stages.allSatisfy { $0.rooms.count >= 8 })
+        let signatures = extended.map { room in
+            room.level.terrain.map { "\($0.x0),\($0.x1),\($0.y)" }.joined(separator: "/")
+        }
+        XCTAssertEqual(Set(signatures).count, extended.count)
+
+        let finale = try XCTUnwrap(stages.last)
+        let end = try XCTUnwrap(finale.rooms.last)
+        guard case .switches(let order) = end.challenge else {
+            return XCTFail("The rescue must end at a physical shutter, not just a text panel.")
+        }
+        XCTAssertGreaterThanOrEqual(order.count, 6)
+        XCTAssertGreaterThan(end.level.bridge.x1 - end.level.bridge.x0, 210)
+        XCTAssertLessThan(end.level.bridge.x1, end.level.destination.x)
+        XCTAssertTrue(end.level.terrain.contains {
+            $0.x0 < end.level.destination.x && $0.x1 > end.level.destination.x && $0.y == end.level.destination.y
+        })
+        let allChases = extended.filter { $0.challenge.isBridgeRepair }
+        XCTAssertEqual(allChases.count, 12)
+        XCTAssertTrue(allChases.allSatisfy { $0.level.chaseSpeed > $0.level.runSpeed })
+    }
+
+    func testEveryAddedRoomIsReachableThroughOrdinaryFixedStepInputs() {
+        var fastest = Double.infinity
+        var slowest = 0.0
+        var minimumJumps = Int.max
+        var totalJumps = 0
+        var ferryLandings = 0
+        var count = 0
+        for stage in StoryCampaign.levels {
+            let route = StoryRoomCatalog.expanded(for: stage.id)
+            var chapterSeconds = 0.0
+            var chapterJumps = 0
+            var collectedOnRoute = 0
+            for (index, room) in route.enumerated() {
+                let tag = "world=\(stage.id.world.rawValue) chapter=\(stage.id.number) addedRoom=\(index + 1)"
+                do {
+                    let observed = try traverse(room)
+                    XCTAssertEqual(observed.game.phase, .finished, tag)
+                    if case .ferry = room.challenge {
+                        XCTAssertEqual(observed.ferries, room.level.movingTerrain.count, tag)
+                        ferryLandings += observed.ferries
+                    }
+                    chapterSeconds += observed.game.elapsed
+                    chapterJumps += observed.jumps
+                    collectedOnRoute += observed.game.collectedButtonIndices.count
+                    count += 1
+                } catch {
+                    XCTFail("\(tag) \(error)")
+                }
+            }
+            print("World \(stage.id.world.rawValue) chapter \(stage.id.number): \(String(format: "%.1f", chapterSeconds)) added gameplay seconds, \(chapterJumps) jumps")
+            // Even ignoring pickups in the original opening/coda rooms, the
+            // ordinary traversal must provide enough buttons to earn a star.
+            let rules = stage.ratingRules
+            XCTAssertGreaterThanOrEqual(collectedOnRoute, rules.minimumButtonsForOneStar, "Chapter \(stage.id) minimum route pickups")
+            fastest = min(fastest, chapterSeconds)
+            slowest = max(slowest, chapterSeconds)
+            totalJumps += chapterJumps
+            minimumJumps = min(minimumJumps, chapterJumps)
+        }
+        print("Verified \(count) added rooms; \(totalJumps) jumps; \(ferryLandings) ferry landings; added chapter ranges \(String(format: "%.1f–%.1f", fastest, slowest)) seconds.")
+        // Measured engine time for one clean solution, not wall-clock testing
+        // or a public promise about how fast a player completes the chapters.
+        XCTAssertGreaterThanOrEqual(fastest, 100)
+        XCTAssertGreaterThanOrEqual(minimumJumps, 32)
+        XCTAssertGreaterThanOrEqual(ferryLandings, 85)
+    }
+
+    func testMissedLaterJumpIsRecoverableAndEarlyRepairHasEscapeMargin() throws {
+        let stage = try XCTUnwrap(StoryCampaign.stage(.init(world: .nightStation, number: 10)))
+        let chase = try XCTUnwrap(stage.rooms.dropFirst().first { $0.challenge.isBridgeRepair })
+        var player = Player(game: Adventure(level: chase.level, challenge: chase.challenge))
+        player.game.start()
+        try completeChase(&player, repairBefore: 44)
+        XCTAssertEqual(player.game.phase, .finished)
+        XCTAssertGreaterThan(player.game.position.x - player.game.collapseX, 8)
+        XCTAssertLessThan(player.game.position.x - player.game.collapseX, 45)
+
+        let steep = try XCTUnwrap(stage.rooms.first {
+            if case .clues = $0.challenge { return true }
+            return false
+        })
+        var attempt = Adventure(level: steep.level, challenge: steep.challenge)
+        attempt.start()
+        for _ in 0..<220 where attempt.phase != .lost {
+            attempt.step(tick, input: Controls(direction: 1))
+        }
+        XCTAssertEqual(attempt.phase, .lost)
+        attempt.retry()
+        XCTAssertEqual(attempt.position, steep.level.spawn)
+        XCTAssertEqual(attempt.completedTargets, 0)
+    }
+
+    /// Run with REX_REPLAY_DIR=/some/writable/directory to export fixture arrays:
+    /// [number of ticks, direction (-1…1), jump (0/1), interact (0/1)].
+    /// Each compact run replays on the real game's 60 Hz fixed-step input API.
+    func testPreviewRoutesCanBeExportedAndReplayed() throws {
+        let forest = try XCTUnwrap(StoryCampaign.stage(.init(world: .pillowForest, number: 7)))
+        let chase = try XCTUnwrap(forest.rooms.dropFirst().firstIndex(where: { $0.challenge.isBridgeRepair }))
+        let finale = try XCTUnwrap(StoryCampaign.levels.last)
+        let clips = [
+            ("tutorial", StoryCampaign.first, 0),
+            ("chase", forest, chase),
+            ("shutter", finale, finale.rooms.count - 1)
+        ]
+        for (name, stage, index) in clips {
+            let room = stage.rooms[index]
+            let solution = try traverse(room, record: true)
+            var manual = Adventure(level: room.level, challenge: room.challenge)
+            manual.start()
+            for chunk in solution.trace {
+                for _ in 0..<chunk[0] {
+                    manual.step(tick, input: Controls(direction: Double(chunk[1]), jump: chunk[2] == 1, interact: chunk[3] == 1))
+                }
+            }
+            XCTAssertEqual(manual.phase, .finished, name)
+            XCTAssertEqual(manual.position, solution.game.position, name)
+            XCTAssertEqual(manual.completedTargets, solution.game.completedTargets, name)
+            XCTAssertEqual(manual.elapsed, solution.game.elapsed, accuracy: 0.000_1, name)
+            if let folder = ProcessInfo.processInfo.environment["REX_REPLAY_DIR"] {
+                let url = URL(fileURLWithPath: folder, isDirectory: true)
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                let payload = PreviewRoute(world: stage.id.world.rawValue, chapter: stage.id.number, roomIndex: index, controls: solution.trace)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys]
+                try encoder.encode(payload).write(to: url.appendingPathComponent(name + ".json"))
+            }
+        }
+    }
+
+    private struct PreviewRoute: Encodable {
+        let world: Int
+        let chapter: Int
+        let roomIndex: Int
+        let controls: [[Int]]
+    }
+
+    private struct Failure: Error, CustomStringConvertible {
+        let description: String
+        init(_ message: String, _ game: Adventure) {
+            description = "\(message): phase \(game.phase), x \(String(format: "%.1f", game.position.x)), y \(String(format: "%.1f", game.position.y)), t \(String(format: "%.2f", game.elapsed))"
+        }
+    }
+
+    private struct Player {
+        var game: Adventure
+        var jumps = 0
+        var ferries = 0
+        var record = false
+        var trace: [[Int]] = []
+        var terminal: Bool { game.phase == .lost || game.phase == .finished }
+    }
+
+    private func traverse(_ room: StoryRoom, record: Bool = false) throws -> Player {
+        var player = Player(game: Adventure(level: room.level, challenge: room.challenge), record: record)
+        player.game.start()
+        if room.challenge.isBridgeRepair {
+            try completeChase(&player)
+            return player
+        }
+        let banks = room.level.terrain.filter { candidate in
+            !room.level.terrain.contains {
+                $0.x0 < candidate.x0 && $0.x1 > candidate.x1
+            }
+        }.sorted { $0.x0 < $1.x0 }
+        var bankIndex = 0
+        if case .clues(let order) = room.challenge {
+            for (index, marker) in order.enumerated() {
+                let bank = try containing(marker, banks)
+                try follow(&player, banks, from: &bankIndex, to: bank)
+                try walk(&player, to: marker.x)
+                guard player.game.completedTargets == index + 1 else { throw Failure("Clue not found in order", player.game) }
+            }
+        }
+        if case .switches(let order) = room.challenge {
+            for (index, marker) in order.enumerated() {
+                let bank = try containing(marker, banks)
+                try follow(&player, banks, from: &bankIndex, to: bank)
+                try walk(&player, to: marker.x)
+                step(&player, interact: true)
+                guard player.game.completedTargets == index + 1 else { throw Failure("Lever not activated", player.game) }
+                XCTAssertEqual(player.game.crossingOpen, index + 1 == order.count)
+            }
+        }
+        try follow(&player, banks, from: &bankIndex, to: banks.count - 1)
+        try walk(&player, to: room.level.destination.x)
+        guard player.game.phase == .finished else { throw Failure("Exit not reached", player.game) }
+        return player
+    }
+
+    private func containing(_ position: Position, _ banks: [Platform]) throws -> Int {
+        try XCTUnwrap(banks.firstIndex { $0.x0 < position.x && position.x < $0.x1 && $0.y == position.y })
+    }
+
+    private func follow(_ player: inout Player, _ banks: [Platform], from index: inout Int, to goal: Int) throws {
+        while index != goal && !player.terminal {
+            let next = index + (goal > index ? 1 : -1)
+            let current = banks[index]
+            let target = banks[next]
+            let right = next > index
+            let edge = right ? current.x1 : current.x0
+            let otherEdge = right ? target.x0 : target.x1
+            let direction = right ? 1.0 : -1.0
+            let gap = abs(otherEdge - edge)
+            if right, let ferry = player.game.level.movingTerrain.first(where: { $0.center.x0 > edge && $0.center.x1 < otherEdge }) {
+                try board(&player, from: current, to: target, using: ferry)
+            } else if player.game.crossingOpen && player.game.level.bridge.x0 == min(edge, otherEdge)
+                && player.game.level.bridge.x1 == max(edge, otherEdge) {
+                try walk(&player, to: otherEdge + 25 * direction)
+            } else {
+                try walk(&player, to: edge - 27 * direction)
+                try leap(&player, to: otherEdge + min(26, gap / 4) * direction)
+                try land(&player, expected: target)
+            }
+            index = next
+        }
+    }
+
+    private func jumpTime(rise: Double) -> Double {
+        // Candidate windows only. The real engine, not this estimate, decides
+        // whether the collision lands and whether the room can complete.
+        (479 + sqrt(479 * 479 - 2100 * rise)) / 1050
+    }
+
+    private func board(_ player: inout Player, from bank: Platform, to target: Platform, using ferry: MovingPlatform) throws {
+        try walk(&player, to: bank.x1 - 24)
+        let flight = jumpTime(rise: ferry.center.y - bank.y)
+        var boardAt: Double?
+        for _ in 0..<Int(ferry.period / tick) + 5 {
+            let future = ferry.platform(at: player.game.elapsed + flight)
+            let x = min(future.x1 - 23, max(future.x0 + 23, (ferry.center.x0 + ferry.center.x1) / 2))
+            if 40 < x - player.game.position.x && x - player.game.position.x < 210 * flight - 15 {
+                boardAt = x
+                break
+            }
+            step(&player)
+        }
+        guard let boardAt else { throw Failure("No ferry boarding window", player.game) }
+        try leap(&player, to: boardAt)
+        for _ in 0..<75 where !player.game.grounded && !player.terminal { step(&player) }
+        guard player.game.grounded, abs(player.game.position.y - ferry.center.y) < 0.01
+        else { throw Failure("Missed ferry", player.game) }
+        player.ferries += 1
+        let disembark = target.x0 + 24
+        let exitFlight = jumpTime(rise: target.y - ferry.center.y)
+        for _ in 0..<Int(ferry.period / tick) + 5 {
+            if disembark - player.game.position.x < 210 * exitFlight - 12 { break }
+            step(&player)
+            guard player.game.grounded else { throw Failure("Ferry did not carry the player", player.game) }
+        }
+        try leap(&player, to: disembark)
+        try land(&player, expected: target)
+    }
+
+    private func completeChase(_ player: inout Player, repairBefore: Double = 0) throws {
+        let level = player.game.level
+        try walk(&player, to: level.button.x + 18)
+        let stairs = level.terrain.filter { $0.x0 > 0 && $0.x1 < level.bridge.x0 && $0.y > 30 }
+            .sorted { $0.x0 < $1.x0 }
+        for (i, stair) in stairs.enumerated() {
+            try walk(&player, to: i == 0 ? stair.x0 - 58 : stairs[i - 1].x1 - 20)
+            try leap(&player, to: stair.x0 + 43)
+            try land(&player, expected: stair)
+        }
+        try walk(&player, to: level.plank.x)
+        try walk(&player, to: level.repair.x - repairBefore)
+        try land(&player, expected: level.terrain[0])
+        step(&player, interact: true)
+        guard player.game.phase == .escape else { throw Failure("Chase did not start", player.game) }
+        let escapes = level.terrain.filter { $0.x0 >= level.bridge.x1 }.sorted { $0.x0 < $1.x0 }
+        for (landing, next) in zip(escapes, escapes.dropFirst())
+        where landing.x1 < next.x0 || landing.y < next.y {
+            try walk(&player, to: landing.x1 - level.runSpeed * 0.24)
+            step(&player, jump: true)
+        }
+        try walk(&player, to: level.destination.x)
+        guard player.game.phase == .finished else { throw Failure("Could not finish chase", player.game) }
+    }
+
+    private func walk(_ player: inout Player, to target: Double) throws {
+        let direction = player.game.position.x < target ? 1.0 : -1.0
+        for _ in 0..<1800 {
+            if player.terminal || (player.game.position.x - target) * direction >= 0 { break }
+            step(&player, direction: direction)
+        }
+        guard player.game.phase != .lost, player.game.phase == .finished
+            || (player.game.position.x - target) * direction >= 0 else { throw Failure("Could not travel to \(target)", player.game) }
+    }
+
+    private func leap(_ player: inout Player, to target: Double) throws {
+        step(&player, direction: player.game.position.x < target ? 1 : -1, jump: true)
+        try walk(&player, to: target)
+    }
+
+    private func land(_ player: inout Player, expected: Platform) throws {
+        for _ in 0..<86 where !player.game.grounded && !player.terminal { step(&player) }
+        if player.game.phase == .finished { return }
+        guard player.game.grounded, abs(player.game.position.y - expected.y) < 0.01,
+              player.game.position.x >= expected.x0, player.game.position.x <= expected.x1
+        else { throw Failure("Could not land on \(expected)", player.game) }
+    }
+
+    private func step(_ player: inout Player, direction: Double = 0, jump: Bool = false, interact: Bool = false) {
+        if jump { player.jumps += 1 }
+        if player.record {
+            let sample = [1, Int(direction), jump ? 1 : 0, interact ? 1 : 0]
+            if let last = player.trace.last, last.dropFirst().elementsEqual(sample.dropFirst()) {
+                player.trace[player.trace.count - 1][0] += 1
+            } else {
+                player.trace.append(sample)
+            }
+        }
+        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact))
+    }
+}

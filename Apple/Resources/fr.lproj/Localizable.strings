@@ -4,7 +4,7 @@
 "control.repair.label" = "Réparer le pont";
 "control.jump" = "Sauter";
 "intro.title" = "Rex and Teddy : Le bouton perdu";
-"intro.body" = "À minuit, le train-jouet est parti tout seul et a emmené Teddy dans un tunnel secret. Rex doit retrouver le bouton perdu près des rails.";
+"intro.body" = "Le gardien mécanique a mis le train miniature en marche. Teddy a sauté, mais s’est retrouvée enfermée dans la cabine de signalisation. Trouve le bouton près des rails et suis sa trace.";
 "intro.start" = "Commencer l’aventure";
 "hint.button" = "Suis les rails pour trouver le bouton de Teddy.";
 "hint.plank" = "Saute sur les caisses pour récupérer la pièce du pont.";
@@ -14,7 +14,7 @@
 "lost.body" = "Rex t’attend. Tu peux recommencer gratuitement.";
 "lost.retry" = "Réessayer";
 "finished.title" = "Teddy est sauvé !";
-"finished.body" = "Rex et Teddy sont de nouveau ensemble. Mais une nouvelle lumière brille à l’autre bout du tunnel.";
+"finished.body" = "Rex a ouvert le dernier signal et libéré Teddy. Sur le chemin du retour, une petite lumière a clignoté au bout du tunnel.";
 "finished.replay" = "Rejouer";
 
 /* Mode selector, story navigation and endless run. */
@@ -74,4 +74,13 @@
 "story.room.switches.control" = "Tirer";
 "story.world.1.ending" = "Teddy n’a pas perdu le bouton. Elle l’a laissé près des rails pour que Rex retrouve sa piste vers la Forêt de coussins.";
 "story.world.2.ending" = "De l’intérieur, Teddy actionne le levier et ouvre le passage. Rex peut enfin rejoindre la Gare nocturne.";
-"story.world.3.ending" = "Rex retrouve Teddy. Sur le chemin du retour, une petite lumière vacille au bout du tunnel.";
+"story.world.3.ending" = "Rex a ouvert le dernier signal et libéré Teddy. Sur le chemin du retour, une petite lumière a clignoté au bout du tunnel.";
+
+"story.score.metrics" = "Boutons : %1$@/%2$@ · Temps : %3$@";
+"story.score.stars" = "%1$@ étoile(s) sur 3";
+"story.score.notPassed" = "Aucune étoile gagnée";
+"story.score.minimum" = "Ramasse au moins %1$@ boutons pour ouvrir le niveau suivant.";
+"story.fire" = "Feu";
+"story.fire.hint" = "Touche Feu pour allumer la lanterne.";
+"story.power.hint" = "Casse la caisse et ramasse le bonus.";
+"story.chase.hint" = "Échappe au jouet mécanique !";

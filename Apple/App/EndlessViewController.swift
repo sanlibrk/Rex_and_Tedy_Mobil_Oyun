@@ -26,7 +26,12 @@ final class EndlessViewController: UIViewController, PauseableGame {
         self.store = store
         self.character = character
         self.ads = ads
-        scene = EndlessScene(character: character, seed: UInt64.random(in: UInt64.min...UInt64.max))
+        #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+        let seed = GameCapture.endlessReplay?.seed ?? UInt64.random(in: UInt64.min...UInt64.max)
+        #else
+        let seed = UInt64.random(in: UInt64.min...UInt64.max)
+        #endif
+        scene = EndlessScene(character: character, seed: seed)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -111,8 +116,12 @@ final class EndlessViewController: UIViewController, PauseableGame {
         #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
         if ["rex", "teddy"].contains(GameCapture.clip ?? "") && !captureScheduled {
             captureScheduled = true
-            scene.captureEnabled = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.primary() }
+            if let replay = GameCapture.endlessReplay {
+                scene.captureJumps = Set(replay.jumps)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.4) { [weak self] in self?.primary() }
+            } else {
+                GameCapture.mark("invalid-fixture")
+            }
         }
         #endif
     }
@@ -124,7 +133,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
         if phase == .ready { bestScore = store.best(for: character) }
         if phase == .finished { bestScore = store.record(points, for: character) }
         #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
-        if phase == .finished && scene.captureEnabled {
+        if phase == .finished && scene.captureJumps != nil {
             GameCapture.mark(points > 0 && bestScore >= points ? "record:\(bestScore)" : "invalid")
         }
         #endif
