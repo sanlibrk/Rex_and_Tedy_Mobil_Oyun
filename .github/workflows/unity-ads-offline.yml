@@ -1,0 +1,96 @@
+name: Verify native Unity Ads integration offline
+on:
+  push:
+    branches: ['test/unity-ads-integration']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unity-ads-offline:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test shared break policy
+        run: swift test --filter AutomaticBreakAdsTests
+      - name: Link the exact official direct SDK in the synthetic Simulator build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          project = Path("RexAndTeddy.xcodeproj/project.pbxproj")
+          text = project.read_text()
+          pkg, product, link = ("AD5200000000000000000001", "AD5200000000000000000002", "AD5200000000000000000003")
+          assert all(s not in text for s in (pkg, product, link, "UnityAds", "SuperAwesome"))
+          def replace(old, new):
+              global text
+              assert text.count(old) == 1, old
+              text = text.replace(old, new, 1)
+          replace("  objects = {", "  objects = {\n" + f"""
+              {pkg} = {{
+                isa = XCRemoteSwiftPackageReference;
+                repositoryURL = "https://github.com/Unity-Technologies/Unity-Ads-Swift-Package";
+                requirement = {{ kind = exactVersion; version = 4.22.0; }};
+              }};
+              {product} = {{
+                isa = XCSwiftPackageProductDependency;
+                package = {pkg};
+                productName = UnityAds;
+              }};
+              {link} = {{ isa = PBXBuildFile; productRef = {product}; }};
+          """)
+          replace("packageReferences = (00000000000000000000001C,);",
+                  f"packageReferences = (00000000000000000000001C, {pkg},);")
+          replace("packageProductDependencies = (00000000000000000000001D,);",
+                  f"packageProductDependencies = (00000000000000000000001D, {product},);")
+          replace("files = (00000000000000000000000C,);",
+                  f"files = (00000000000000000000000C, {link},);")
+          project.write_text(text)
+          PY
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/rex-unity-build" CODE_SIGNING_ALLOWED=NO \
+            PRODUCT_BUNDLE_IDENTIFIER=org.example.rexunityads \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG REX_UNITY_ADS_PROOF' build
+          app="$RUNNER_TEMP/rex-unity-build/Build/Products/Debug-iphonesimulator/RexAndTeddy.app"
+          test -x "$app/RexAndTeddy"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          pins = json.loads(next(Path("RexAndTeddy.xcodeproj").rglob("Package.resolved")).read_text())["pins"]
+          versions = {x["identity"]: x["state"]["version"] for x in pins}
+          assert versions == {"unity-ads-swift-package": "4.22.0"}, versions
+          manifest = next(Path(__import__("os").environ["RUNNER_TEMP"] + "/rex-unity-build/SourcePackages/checkouts").glob("*/Package.swift")).read_text()
+          assert '2fa07953b2a35a041b80b581174425f06fb3cd91af8d1f50117717bf652e40ad' in manifest
+          PY
+          find "$app" -iname '*googlemobileads*' -o -iname '*superawesome*' > "$RUNNER_TEMP/rex-other-networks.txt"
+          test ! -s "$RUNNER_TEMP/rex-other-networks.txt"
+      - name: Launch real game with and without the inert test toggle
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/rex-unity-build/Build/Products/Debug-iphonesimulator/RexAndTeddy.app"
+          bundle=org.example.rexunityads
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if "SimRuntime.iOS" in k for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          data=$(xcrun simctl get_app_container "$device" "$bundle" data)
+          marker="$data/Documents/rex-unity-ads-offline.txt"
+          prove_dark() {
+            rm -f "$marker"
+            xcrun simctl launch "$device" "$bundle" --rex-unity-ads-offline-proof "$@"
+            for n in $(seq 1 30); do
+              if [ -s "$marker" ]; then
+                grep -Fx 'PASS: game menu reached; no Unity placement and no SDK init' "$marker"
+                xcrun simctl terminate "$device" "$bundle"
+                return
+              fi
+              sleep 1
+            done
+            echo 'Game menu did not emit an offline marker.'
+            return 1
+          }
+          prove_dark
+          prove_dark --rex-unity-ads-test
