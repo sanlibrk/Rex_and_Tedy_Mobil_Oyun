@@ -36,6 +36,79 @@ final class AdventureScene: SKScene {
     private let step = 1.0 / 60.0
     private var lastPhase: Phase?
 
+    #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+    private enum CaptureInput {
+        case drive(Double)
+        case jump(Double)
+        case wait(Int)
+        case waitForFerry
+        case interact
+    }
+    private var captureInputs: [CaptureInput] = []
+    private var captureIndex = 0
+    private var captureFrames = 0
+    private var captureDirection = 0.0
+
+    func prepareCapture(room: Int) {
+        guard activeRooms.indices.contains(room) else { return }
+        configureRoom(index: room)
+        let level = game.level
+        switch game.challenge {
+        case .bridgeRepair:
+            // Same first-room walkthrough as AdventureTests.
+            captureInputs = [.drive(245), .jump(1), .drive(354), .wait(50), .jump(1), .drive(526),
+                             .wait(50), .drive(822), .wait(45), .interact,
+                             .drive(1388), .jump(1), .drive(1763), .jump(1), .drive(2300)]
+        case .ferry:
+            // Same boarding and disembarking positions as StoryRoomsTests.
+            let ferry = level.movingTerrain[0]
+            captureInputs = [.drive(level.terrain[0].x1 - 31), .jump(1),
+                             .drive((ferry.center.x0 + ferry.center.x1) / 2), .waitForFerry, .jump(1),
+                             .drive(level.terrain[1].x0 + 73), .drive(level.destination.x)]
+        case .switches(let targets):
+            captureInputs = targets.flatMap { [.drive($0.x), .interact, .wait(32)] }
+            captureInputs.append(.drive(level.destination.x))
+        case .clues:
+            break
+        }
+    }
+
+    private func captureStep() -> Controls? {
+        guard !captureInputs.isEmpty, game.phase != .intro else { return nil }
+        while captureIndex < captureInputs.count {
+            switch captureInputs[captureIndex] {
+            case .drive(let goal):
+                if captureFrames == 0 { captureDirection = game.position.x < goal ? 1 : -1 }
+                if (game.position.x - goal) * captureDirection < 0 {
+                    captureFrames += 1
+                    return Controls(direction: captureDirection)
+                }
+            case .jump(let direction):
+                captureIndex += 1
+                return Controls(direction: direction, jump: true)
+            case .wait(let n):
+                if captureFrames < n {
+                    captureFrames += 1
+                    return Controls()
+                }
+            case .waitForFerry:
+                if !game.rodeMovingSupport && captureFrames < 70 {
+                    captureFrames += 1
+                    return Controls()
+                }
+            case .interact:
+                captureIndex += 1
+                return Controls(interact: true)
+            }
+            captureIndex += 1
+            captureFrames = 0
+            captureDirection = 0
+        }
+        return Controls()
+    }
+    #endif
+
+
     override func didMove(to view: SKView) {
         if world.parent == nil { addChild(world); buildStage() }
     }
@@ -138,8 +211,14 @@ final class AdventureScene: SKScene {
             let direction = Double((held.contains(.right) ? 1 : 0) - (held.contains(.left) ? 1 : 0))
             let formerY = game.position.y
             let wasGrounded = game.grounded
-            game.step(step, input: Controls(direction: direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0),
-                                            jump: tapped.contains(.jump), interact: tapped.contains(.interact)))
+            let playerInput = Controls(direction: direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0),
+                                       jump: tapped.contains(.jump), interact: tapped.contains(.interact))
+            #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+            let input = captureStep() ?? playerInput
+            #else
+            let input = playerInput
+            #endif
+            game.step(step, input: input)
             if wasGrounded && game.position.y > formerY && !game.grounded {
                 DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
             }
@@ -170,7 +249,10 @@ final class AdventureScene: SKScene {
         }
         rex.position = worldPoint(game.position)
         rex.xScale = CGFloat(game.facing)
-        let running = game.phase == .escape || held.contains(.left) != held.contains(.right) || time < assistUntil
+        var running = game.phase == .escape || held.contains(.left) != held.contains(.right) || time < assistUntil
+        #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+        running = running || captureDirection != 0
+        #endif
         let visibleAnimation = game.phase != .lost && game.phase != .finished
         let frame = !game.grounded && visibleAnimation ? 3 : ((running && visibleAnimation) ? 1 + Int(abs(time) * 10) % 2 : 0)
         rex.texture = rexFrames[frame]
@@ -187,6 +269,10 @@ final class AdventureScene: SKScene {
         if lastPhase != game.phase {
             lastPhase = game.phase
             hud?.show(phase: game.phase)
+            #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+            if !captureInputs.isEmpty && game.phase == .finished { GameCapture.mark("finished") }
+            if !captureInputs.isEmpty && game.phase == .lost { GameCapture.mark("lost") }
+            #endif
         }
     }
 

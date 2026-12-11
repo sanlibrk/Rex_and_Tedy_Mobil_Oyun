@@ -1,0 +1,36 @@
+name: Record Rex and Teddy gameplay
+on:
+  push:
+    branches: ['preview/gameplay']
+    paths:
+      - '.github/workflows/gameplay-preview.yml'
+      - 'scripts/capture-gameplay.sh'
+      - 'Apple/App/**'
+      - 'Apple/Resources/**'
+      - 'RexAndTeddy.xcodeproj/**'
+      - 'Sources/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Simulator-only preview and record real scenes
+        shell: bash
+        run: bash scripts/capture-gameplay.sh "$RUNNER_TEMP/rex-preview"
+      - name: Encrypt the preview before publishing the build artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -C "$RUNNER_TEMP/rex-preview" -czf "$RUNNER_TEMP/rex-preview.tgz" Rex-and-Teddy-oynanis.mp4 capture-report.txt contact-sheet.jpg
+          openssl smime -encrypt -binary -aes256 -in "$RUNNER_TEMP/rex-preview.tgz" -outform DER -out "$RUNNER_TEMP/rex-preview.encrypted" scripts/preview-cert.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-and-teddy-gameplay-preview
+          path: ${{ runner.temp }}/rex-preview.encrypted
+          if-no-files-found: error

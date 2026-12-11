@@ -18,6 +18,9 @@ final class EndlessViewController: UIViewController, PauseableGame {
     private var gamePaused = false
     private var phase: EndlessPhase?
     private var bestScore = 0
+    #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+    private var captureScheduled = false
+    #endif
 
     init(character: RunCharacter, store: EndlessRecording, ads: GameBreakAdHost) {
         self.store = store
@@ -105,6 +108,13 @@ final class EndlessViewController: UIViewController, PauseableGame {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+        if ["rex", "teddy"].contains(GameCapture.clip ?? "") && !captureScheduled {
+            captureScheduled = true
+            scene.captureEnabled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.primary() }
+        }
+        #endif
     }
 
     private func update(phase: EndlessPhase, points: Int) {
@@ -113,6 +123,11 @@ final class EndlessViewController: UIViewController, PauseableGame {
         self.phase = phase
         if phase == .ready { bestScore = store.best(for: character) }
         if phase == .finished { bestScore = store.record(points, for: character) }
+        #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+        if phase == .finished && scene.captureEnabled {
+            GameCapture.mark(points > 0 && bestScore >= points ? "record:\(bestScore)" : "invalid")
+        }
+        #endif
         jump.isHidden = phase != .running
         panel.isHidden = phase == .running
         switch phase {

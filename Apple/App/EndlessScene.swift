@@ -16,6 +16,20 @@ final class EndlessScene: SKScene {
     private var lastVisibleCount = 0
     private var accumulator = 0.0
     private var jumpQueued = false
+    #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+    var captureEnabled = false
+    private var capturedGaps = Set<Int>()
+
+    private func captureJump() {
+        guard captureEnabled, run.phase == .running, run.grounded, run.distance < 3_600 else { return }
+        let segment = run.course.segment(containing: run.position.x)
+        // Only play the standard jump input; never alter physics or score.
+        if segment.gap > 0, segment.landingEnd - run.position.x <= min(run.speed * 0.30, 67),
+           capturedGaps.insert(segment.index).inserted {
+            jump()
+        }
+    }
+    #endif
 
     init(character: RunCharacter, seed: UInt64) {
         run = EndlessRun(character: character, seed: seed)
@@ -79,6 +93,9 @@ final class EndlessScene: SKScene {
         accumulator += min(max(elapsed, 0), 1.0 / 15.0)
         let step = 1.0 / 60.0
         while accumulator >= step {
+            #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+            captureJump()
+            #endif
             let formerY = run.position.y
             let wasGrounded = run.grounded
             run.tick(step, jump: jumpQueued)

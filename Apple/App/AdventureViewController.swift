@@ -20,6 +20,14 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private let actionGroup = UIStackView()
     private var primaryAction: (() -> Void)?
 
+    #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+    private var captureRoom: Int?
+    private var captureScheduled = false
+
+    func prepareCapture(room: Int) { captureRoom = room }
+    #endif
+
+
     init(stage: StoryStage, progressStore: StoryProgressStore, ads: GameBreakAdHost) {
         self.stage = stage
         self.progressStore = progressStore
@@ -44,6 +52,9 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         ])
         scene.scaleMode = .resizeFill
         scene.configure(stage: stage)
+        #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+        if let captureRoom { scene.prepareCapture(room: captureRoom) }
+        #endif
         scene.hud = self
         makeHUD()
         canvas.presentScene(scene)
@@ -56,6 +67,12 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+        if captureRoom != nil && !captureScheduled {
+            captureScheduled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.primaryTapped() }
+        }
+        #endif
     }
 
     private func makeHUD() {
