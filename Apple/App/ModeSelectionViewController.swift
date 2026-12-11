@@ -11,7 +11,7 @@ final class ModeSelectionViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        ads.preloadOutsideGameBreak()
+        ads.preloadOutsideGameBreak(from: self)
     }
 
     override func viewDidLoad() {
