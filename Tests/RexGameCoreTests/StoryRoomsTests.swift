@@ -15,7 +15,7 @@ final class StoryRoomsTests: XCTestCase {
             XCTAssertEqual(stage.rooms.count, 3)
         }
         let geometries = extra.map { room in
-            room.level.terrain.map { "(String($0.x0)):(String($0.x1)):(String($0.y))" }.joined(separator: "|")
+            room.level.terrain.map { segment in [segment.x0, segment.x1, segment.y].map { String($0) }.joined(separator: ":") }.joined(separator: "|")
         }
         XCTAssertEqual(Set(geometries).count, 35)
     }
@@ -24,7 +24,7 @@ final class StoryRoomsTests: XCTestCase {
         for stage in StoryCampaign.levels {
             for (index, room) in stage.rooms.dropFirst().enumerated() {
                 var game = Adventure(level: room.level, challenge: room.challenge)
-                let tag = "world=(stage.id.world.rawValue) level=(stage.id.number) room=(index + 2)"
+                let tag = "world=\(stage.id.world.rawValue) level=\(stage.id.number) room=\(index + 2)"
                 game.start()
                 switch room.challenge {
                 case .clues:
