@@ -72,6 +72,6 @@
 "story.room.switches.title" = "El paso oculto";
 "story.room.switches.hint" = "Acciona las palancas luminosas en orden para abrir el paso.";
 "story.room.switches.control" = "Tirar";
-"story.world.1.ending" = "La última sala da a un túnel bajo los cojines. Una nueva pista apunta al bosque.";
-"story.world.2.ending" = "Las pistas sacan a Rex del bosque. Tras el último paso, espera la estación nocturna.";
-"story.world.3.ending" = "Rex y Teddy vuelven a estar juntos. Una nueva luz brilla al otro extremo del túnel.";
+"story.world.1.ending" = "Teddy no perdió el botón. Lo dejó junto a las vías para que Rex siguiera su rastro hasta el Bosque de almohadas.";
+"story.world.2.ending" = "Teddy acciona una palanca desde dentro y abre el paso. Rex ya puede llegar a la Estación nocturna.";
+"story.world.3.ending" = "Rex encuentra a Teddy. Mientras vuelven a casa, una lucecita parpadea al fondo del túnel.";

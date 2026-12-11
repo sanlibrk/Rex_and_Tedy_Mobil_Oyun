@@ -72,6 +72,6 @@
 "story.room.switches.title" = "Il passaggio segreto";
 "story.room.switches.hint" = "Aziona le leve illuminate nell’ordine giusto per aprire il passaggio.";
 "story.room.switches.control" = "Tira";
-"story.world.1.ending" = "L’ultima stanza si apre su un tunnel sotto i cuscini. Un nuovo indizio porta nel bosco.";
-"story.world.2.ending" = "Gli indizi guidano Rex fuori dal bosco. Oltre l’ultimo passaggio c’è la stazione notturna.";
-"story.world.3.ending" = "Rex e Teddy sono di nuovo insieme. In fondo al tunnel brilla una nuova luce.";
+"story.world.1.ending" = "Teddy non ha perso il bottone. L’ha lasciato vicino ai binari perché Rex seguisse le sue tracce nel Bosco dei cuscini.";
+"story.world.2.ending" = "Teddy tira una leva dall’interno e apre il passaggio. Rex può raggiungere la Stazione notturna.";
+"story.world.3.ending" = "Rex ritrova Teddy. Sulla via di casa, una lucina tremola in fondo al tunnel.";
