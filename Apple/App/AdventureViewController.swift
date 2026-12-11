@@ -162,31 +162,37 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         panel.isHidden = true
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
             interact.isHidden = phase != .repairBridge
-            let title = L(stage.objective.interactionTitleKey)
+            let title = L(scene.roomObjective.interactionTitleKey ?? stage.objective.interactionTitleKey)
             interact.setTitle(title, for: .normal)
             interact.accessibilityLabel = title
         }
         switch phase {
         case .intro:
+            if let key = scene.roomObjective.introKey {
+                let details = scene.roomObjective.hintKey.map(L) ?? L("story.intro")
+                let body = roomLabel() + " • " + details
+                showPanel(L(key), body, L("story.room.continue")) { [weak self] in self?.scene.begin() }
+                return
+            }
             let first = stage.id == StoryCampaign.first.id
             let chapter = String.localizedStringWithFormat(L("story.level"), stage.id.number.formatted())
             showPanel(first ? L("intro.title") : chapter, first ? L("intro.body") : L("story.intro"),
                       L("intro.start")) { [weak self] in self?.scene.begin() }
-        case .findButton: hint(L("hint.button"))
-        case .findPlank: hint(L("hint.plank"))
-        case .repairBridge: hint(L(stage.objective.interactionHintKey))
-        case .escape: hint(L("hint.escape"))
+        case .findButton: roomHint(scene.roomObjective.hintKey ?? "hint.button")
+        case .findPlank: roomHint("hint.plank")
+        case .repairBridge: roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
+        case .escape: roomHint("hint.escape")
         case .lost:
             showPanel(L("lost.title"), L("lost.body"), L("lost.retry")) { [weak self] in self?.scene.restart() }
         case .finished:
             var progress = progressStore.load()
             if progress.complete(stage.id) { progressStore.save(progress) }
             if let next = StoryCampaign.next(after: stage.id), progress.isUnlocked(next.id) {
-                showPanel(L("story.cleared"), L("story.unlocked"), L("story.next")) { [weak self] in
+                showPanel(L("story.cleared"), stage.completionStoryKey.map(L) ?? L("story.unlocked"), L("story.next")) { [weak self] in
                     self?.play(next)
                 }
             } else {
-                showPanel(L("story.complete"), L("finished.body"), L("finished.replay")) { [weak self] in
+                showPanel(L("story.complete"), stage.completionStoryKey.map(L) ?? L("finished.body"), L("finished.replay")) { [weak self] in
                     self?.scene.reset()
                 }
             }
@@ -202,6 +208,15 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         stage = next
         scene.configure(stage: next)
         show(phase: .intro)
+    }
+
+    private func roomLabel() -> String {
+        String.localizedStringWithFormat(L("story.room.number"), scene.roomNumber.formatted(), scene.roomCount.formatted())
+    }
+
+    private func roomHint(_ key: String) {
+        let message = L(key)
+        hint(scene.roomCount > 1 ? roomLabel() + " • " + message : message)
     }
 
     private func hint(_ value: String) {

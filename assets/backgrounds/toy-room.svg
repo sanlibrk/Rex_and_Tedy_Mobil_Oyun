@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><title>Rex and Teddy — Toy Room</title>
+<defs>
+ <linearGradient id="wall" x2=".28" y2="1"><stop stop-color="#37325b"/><stop offset="1" stop-color="#98728f"/></linearGradient>
+ <linearGradient id="floor" x2=".41" y2="1"><stop stop-color="#73516c"/><stop offset="1" stop-color="#38384f"/></linearGradient>
+ <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#2c254c" stop-opacity=".38"/><stop offset=".43" stop-color="#251e37" stop-opacity="0"/><stop offset="1" stop-color="#251e37" stop-opacity=".32"/></linearGradient>
+ <g id="star"><path d="M0-7Q1-1 7 0Q1 1 0 7Q-1 1-7 0Q-1-1 0-7Z" fill="#f7d39b"/></g>
+<linearGradient id="pane" x2=".36" y2="1"><stop stop-color="#3b3d6a"/><stop offset="1" stop-color="#ce8d99"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#wall)"/>
+<path d="M0 503h1280v217H0z" fill="url(#floor)"/><path d="M0 486h1280v19H0z" fill="#715678"/><path d="M0 488h1280v4H0z" fill="#ca9ca0" opacity=".43"/>
+<g fill="none" stroke="#cc9aa4" opacity=".22" stroke-width="2"><path d="M225 504 125 720m310-216-49 216m255-216-4 216m210-216 51 216m147-216 105 216"/><path d="M0 545h1280M0 600h1280M0 673h1280"/></g>
+<g transform="translate(322 83)" opacity=".62"><path d="M0 244V104a104 104 0 1 1 208 0v140Z" fill="#473b67" stroke="#a8849d" stroke-width="5"/><path d="M13 226V103a91 91 0 1 1 182 0v123Z" fill="url(#pane)"/><path d="M104 18v209m-91-79h182" stroke="#63557b" stroke-width="7"/><path d="M0 241h208v10H0z" fill="#8b6c91"/><use href="#star" x="76" y="77"/><use href="#star" x="154" y="108"/></g>
+<g transform="translate(1002 170)" opacity=".59" fill="#493954" stroke="#3d3457" stroke-width="5"><path d="M-22 75h271v12H-22zM-22 195h271v12H-22z"/><path d="M-5 85h7v30h-7zM235 85h7v30h-7zM-5 205h7v30h-7zM235 205h7v30h-7z"/><path d="M-3 61q1-39 36-59l40 39v32H-3z" fill="#7d6f9c"/><path d="M88 42h46v31H88z" fill="#cea38e"/><path d="M147 19h42v54h-42z" fill="#856a9b"/><path d="M187 122h39v72h-39z" fill="#6e8e94"/><path d="M150 132h34v62h-34z" fill="#b68d90"/><path d="M39 157q12-34 73-15v51H39Z" fill="#a16983"/></g>
+<g transform="translate(0 425)" stroke="#524263" stroke-width="4" opacity=".83"><path d="M-35 163 0 86l113-8 29 98Z" fill="#686e98"/><path d="M53 120 103 42l94 10 38 75Z" fill="#8884a0"/><path d="m90 111 21-51 73 8 24 47Z" fill="#a8a0b5" stroke="none" opacity=".45"/><path d="M166 144 253 104l60 73-118 39Z" fill="#747f8d"/><path d="m170 154 27 42 101-34" stroke="#d4baad" stroke-width="2" fill="none" stroke-dasharray="5 7" opacity=".55"/></g>
+<g transform="translate(1083 486)" stroke="#533c59" stroke-width="5" stroke-linejoin="round" opacity=".82"><path d="M25 62 84 17l83 42-57 48Z" fill="#a76f85"/><path d="M25 62v83l85 44v-82z" fill="#96607c"/><path d="M110 107v82l57-48V59z" fill="#775472"/><path d="m64 62 26-20 37 18-24 23Z" fill="#d1a19e" stroke="none"/><path d="m39 99 49 23v16l-49-24z" fill="#a989a6" stroke="none"/></g>
+<g opacity=".44" fill="#e0b1a6"><circle cx="623" cy="157" r="3"/><circle cx="711" cy="212" r="2"/><circle cx="908" cy="284" r="2"/><use href="#star" x="721" y="126"/><use href="#star" x="235" y="301"/></g>
+<rect width="1280" height="720" fill="url(#haze)"/>
+</svg>

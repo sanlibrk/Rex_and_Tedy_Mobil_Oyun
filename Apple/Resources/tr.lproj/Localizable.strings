@@ -61,3 +61,17 @@
 "pause.cancel" = "Vazgeç";
 "pause.soundOn" = "Ses: açık";
 "pause.soundOff" = "Ses: kapalı";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Oda %1$@ / %2$@";
+"story.room.continue" = "Odaya gir";
+"story.room.clues.title" = "Teddy’nin izleri";
+"story.room.clues.hint" = "Parlayan ipuçlarını sırayla topla, ardından çıkışa ulaş.";
+"story.room.ferry.title" = "Hareketli geçit";
+"story.room.ferry.hint" = "Hareketli platforma zıpla ve onunla karşıya geç.";
+"story.room.switches.title" = "Gizli geçit";
+"story.room.switches.hint" = "Geçidi açmak için parlayan kolları sırayla çek.";
+"story.room.switches.control" = "Çek";
+"story.world.1.ending" = "Son oda yastıkların altındaki bir tünele açılıyor. Yeni bir ipucu ormanı işaret ediyor.";
+"story.world.2.ending" = "İpuçları Rex’i ormandan çıkarıyor. Son geçidin ötesinde gece istasyonu bekliyor.";
+"story.world.3.ending" = "Rex ve Teddy yeniden bir arada. Tünelin öbür ucunda yeni bir ışık yanıyor.";

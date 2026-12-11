@@ -61,3 +61,17 @@
 "pause.cancel" = "إلغاء";
 "pause.soundOn" = "الصوت: مفعّل";
 "pause.soundOff" = "الصوت: متوقف";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "الغرفة %1$@ من %2$@";
+"story.room.continue" = "ادخل الغرفة";
+"story.room.clues.title" = "آثار تيدي";
+"story.room.clues.hint" = "اتبع الأدلة المضيئة بالترتيب، ثم ابحث عن المخرج.";
+"story.room.ferry.title" = "معبر متحرك";
+"story.room.ferry.hint" = "اقفز إلى المنصة المتحركة واستخدمها للعبور.";
+"story.room.switches.title" = "المعبر الخفي";
+"story.room.switches.hint" = "اسحب الأذرع المضيئة بالترتيب لفتح المعبر.";
+"story.room.switches.control" = "اسحب";
+"story.world.1.ending" = "تؤدي الغرفة الأخيرة إلى نفق تحت الوسائد. ويشير دليل جديد إلى الغابة.";
+"story.world.2.ending" = "تقود الأدلة ريكس إلى خارج الغابة. بعد المعبر الأخير تنتظره المحطة الليلية.";
+"story.world.3.ending" = "اجتمع ريكس وتيدي من جديد. ويضيء نور جديد في الطرف الآخر من النفق.";

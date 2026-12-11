@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><title>Rex and Teddy — Pillow Forest</title>
+<defs>
+ <linearGradient id="wall" x2=".28" y2="1"><stop stop-color="#343556"/><stop offset="1" stop-color="#867691"/></linearGradient>
+ <linearGradient id="floor" x2=".41" y2="1"><stop stop-color="#55576e"/><stop offset="1" stop-color="#34334d"/></linearGradient>
+ <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#2c254c" stop-opacity=".38"/><stop offset=".43" stop-color="#251e37" stop-opacity="0"/><stop offset="1" stop-color="#251e37" stop-opacity=".32"/></linearGradient>
+ <g id="star"><path d="M0-7Q1-1 7 0Q1 1 0 7Q-1 1-7 0Q-1-1 0-7Z" fill="#f7d39b"/></g>
+<linearGradient id="pillow" x2=".65" y2="1"><stop stop-color="#9a9eab"/><stop offset="1" stop-color="#5b7193"/></linearGradient>
+<linearGradient id="lace" x2=".4" y2="1"><stop stop-color="#baa3a8"/><stop offset="1" stop-color="#777a9a"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#wall)"/>
+<path d="M0 416Q147 279 314 346T605 350Q771 231 918 333T1280 341v379H0Z" fill="#746884" opacity=".53"/>
+<path d="M0 432Q102 379 181 384t205 29q181 27 251-4t201-15 172 4q79-56 270-31v353H0Z" fill="#6d6f90" opacity=".72"/>
+<path d="M0 524Q216 458 465 511T869 505q268-52 411 18v197H0Z" fill="url(#floor)"/>
+<g transform="translate(104 76)" opacity=".47"><path d="M63 413q-4-195 5-249m1 146 35-61m-36-6-31-49" fill="none" stroke="#455d70" stroke-width="19" stroke-linecap="round"/><path d="M100 32 162 87l-23 86-113 1-31-81 67-25Z" fill="url(#pillow)" stroke="#57678a" stroke-width="3"/><path d="M30 102 37 151 127 151 147 95" fill="none" stroke="#d7bec0" stroke-width="2" stroke-dasharray="5 7" opacity=".7"/></g>
+<g transform="translate(1000 62)" opacity=".79">
+ <path d="M128 454q-22-204-66-274m48 164-66-32m45-46 23-74" fill="none" stroke="#465a74" stroke-width="25" stroke-linecap="round"/>
+ <path d="M44 75 85 55 173 116 152 186 42 204-10 142Z" fill="url(#pillow)" stroke="#535d85" stroke-width="4"/>
+ <path d="M14 148 52 185 140 168 151 124" fill="none" stroke="#d6b9b2" stroke-width="2" stroke-dasharray="5 6" opacity=".6"/>
+ <path d="M44 222 89 205 111 253 77 286-9 285-31 245Z" fill="url(#lace)" stroke="#615b81" stroke-width="4"/>
+</g>
+<g transform="translate(-85 381)" stroke="#566080" stroke-width="5">
+ <path d="M-50 139q73-70 152-92l53 29 51 70-29 73L10 262Z" fill="url(#pillow)"/>
+ <path d="M22 161 87 111q43-20 89 42l-28 44-98 26Z" fill="#c4a7b1" stroke="none" opacity=".29"/>
+ <path d="M30 174q74-59 111-42" fill="none" stroke="#e4c4b8" stroke-width="2" stroke-dasharray="4 7" opacity=".52"/>
+</g>
+<g transform="translate(995 449)" stroke="#5b5473" stroke-width="4">
+ <path d="M32 92q40-63 145-58l58 52-42 73-130-6Z" fill="url(#lace)"/>
+ <path d="m48 94 41-29 85-10 38 35" fill="none" stroke="#e2c0b5" stroke-width="2" stroke-dasharray="4 6" opacity=".68"/>
+</g>
+<g fill="#f2d29f" opacity=".57"><use href="#star" x="315" y="185"/><use href="#star" x="883" y="180"/><use href="#star" x="593" y="295"/><circle cx="674" cy="222" r="2"/><circle cx="480" cy="229" r="2"/><circle cx="785" cy="274" r="3"/><circle cx="382" cy="361" r="2.5"/></g>
+<rect width="1280" height="720" fill="url(#haze)"/>
+</svg>

@@ -12,6 +12,7 @@ final class ModeSelectionViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.08, green: 0.12, blue: 0.20, alpha: 1)
+        installBackdrop()
         let logo = UILabel()
         logo.text = "Rex & Teddy"
         logo.font = .systemFont(ofSize: 36, weight: .black)
@@ -57,6 +58,28 @@ final class ModeSelectionViewController: UIViewController {
             menu.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -28),
             preferredWidth
         ])
+    }
+
+    private func installBackdrop() {
+        guard let image = UIImage(named: "MainMenuBackdrop") else { return }
+        let backdrop = UIImageView(image: image)
+        backdrop.contentMode = .scaleAspectFill
+        backdrop.clipsToBounds = true
+        backdrop.isAccessibilityElement = false
+        backdrop.isUserInteractionEnabled = false
+        let veil = UIView()
+        veil.backgroundColor = UIColor(red: 0.035, green: 0.06, blue: 0.13, alpha: 0.63)
+        veil.isUserInteractionEnabled = false
+        for layer in [backdrop as UIView, veil] {
+            layer.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(layer)
+            NSLayoutConstraint.activate([
+                layer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                layer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                layer.topAnchor.constraint(equalTo: view.topAnchor),
+                layer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {

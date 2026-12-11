@@ -61,3 +61,17 @@
 "pause.cancel" = "Отмена";
 "pause.soundOn" = "Звук: вкл.";
 "pause.soundOff" = "Звук: выкл.";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Комната %1$@ из %2$@";
+"story.room.continue" = "Войти в комнату";
+"story.room.clues.title" = "След Тедди";
+"story.room.clues.hint" = "Собери светящиеся подсказки по порядку, а затем найди выход.";
+"story.room.ferry.title" = "Движущаяся переправа";
+"story.room.ferry.hint" = "Запрыгни на движущуюся платформу и переберись на другую сторону.";
+"story.room.switches.title" = "Скрытый переход";
+"story.room.switches.hint" = "Потяни светящиеся рычаги по порядку, чтобы открыть переход.";
+"story.room.switches.control" = "Потянуть";
+"story.world.1.ending" = "Из последней комнаты путь ведёт в туннель под подушками. Новая подсказка указывает на лес.";
+"story.world.2.ending" = "Подсказки выводят Рекса из леса. За последней переправой его ждёт ночная станция.";
+"story.world.3.ending" = "Рекс и Тедди снова вместе. В дальнем конце туннеля загорается новый огонёк.";

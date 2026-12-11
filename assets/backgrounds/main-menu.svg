@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<title>Rex and Teddy — The Playroom at Dusk</title>
+<defs>
+ <linearGradient id="room" x2=".65" y2="1"><stop stop-color="#372950"/><stop offset=".6" stop-color="#6e4671"/><stop offset="1" stop-color="#a46e91"/></linearGradient>
+ <linearGradient id="floor" x2=".25" y2="1"><stop stop-color="#674865"/><stop offset="1" stop-color="#271f3e"/></linearGradient>
+ <linearGradient id="sky" x2=".55" y2="1"><stop stop-color="#292b58"/><stop offset=".6" stop-color="#635180"/><stop offset="1" stop-color="#bd838f"/></linearGradient>
+ <linearGradient id="plum" x2=".7" y2="1"><stop stop-color="#af7ba6"/><stop offset="1" stop-color="#664d81"/></linearGradient>
+ <linearGradient id="moss" x2=".5" y2="1"><stop stop-color="#88aa91"/><stop offset="1" stop-color="#406b6e"/></linearGradient>
+ <radialGradient id="glow" cx=".49" cy=".49" r=".57"><stop stop-color="#edacac" stop-opacity=".52"/><stop offset="1" stop-color="#edacac" stop-opacity="0"/></radialGradient>
+ <radialGradient id="shade" cx=".51" cy=".48" r=".72"><stop offset=".53" stop-color="#201730" stop-opacity="0"/><stop offset="1" stop-color="#201730" stop-opacity=".62"/></radialGradient>
+ <clipPath id="window"><path d="M972 369V180a112 112 0 1 1 224 0v189Z"/></clipPath>
+ <g id="star"><path d="M0-8Q1-1 8 0Q1 1 0 8Q-1 1-8 0Q-1-1 0-8Z" fill="#f4d498"/></g>
+</defs>
+<path d="M0 0h1280v720H0z" fill="url(#room)"/>
+<path d="M0 0h1280v560H0z" fill="url(#glow)"/>
+<path d="M0 469h1280v33H0z" fill="#5b4568" opacity=".77"/><path d="M0 469h1280v5H0z" fill="#dda5a8" opacity=".2"/>
+<path d="M0 499h1280v221H0z" fill="url(#floor)"/>
+<g fill="none" stroke="#dda4a7" stroke-width="2" opacity=".14">
+ <path d="m23 507-90 210m245-210-62 210m217-210-28 210m186-210-6 210m161-210 14 210m141-210 36 210m120-210 65 210m89-210 94 210m61-210 113 210"/>
+ <path d="M0 530h1280M0 566h1280M0 622h1280M0 697h1280"/>
+</g>
+<path d="M953 388V180a131 131 0 1 1 262 0v208Z" fill="#3c3055" stroke="#8f678e" stroke-width="5"/>
+<g clip-path="url(#window)">
+ <rect x="966" y="67" width="236" height="313" fill="url(#sky)"/>
+ <path d="M960 307q89-75 152-35 47-48 100-43v153H960Z" fill="#684e78"/>
+ <path d="M954 338q95-45 174-31 48-26 88-17v95H954Z" fill="#473c68"/>
+ <path fill="#f7d99b" d="M1104 134a33 33 0 1 0 28 43 39 39 0 0 1-28-43Z"/>
+ <g opacity=".83"><use href="#star" x="1056" y="117"/><use href="#star" x="1165" y="164"/><use href="#star" x="1019" y="210"/><use href="#star" x="1065" y="247"/><circle cx="1145" cy="112" r="2" fill="#f4d498"/></g>
+ <path d="M1084 71v307m-114-152h228" fill="none" stroke="#463957" stroke-width="8"/>
+ <path d="M1086 69v307m-116-147h226" fill="none" stroke="#d9a8b5" stroke-width="2" opacity=".35"/>
+</g>
+<path d="M955 388h262v15H955z" fill="#8b6985"/><path d="M949 389h276" stroke="#b48aa1" stroke-width="3"/>
+<path d="M0 0h88q59 149 96 275 28 113 45 170L0 589Z" fill="#30233f" opacity=".64"/>
+<path d="M0 0h65q61 129 100 284 33 102 49 161L0 578Z" fill="url(#plum)" stroke="#4a355f" stroke-width="5"/>
+<path d="M4 16q79 199 119 436M49 12q84 196 123 411" fill="none" stroke="#c794af" stroke-width="4" opacity=".35"/>
+<path d="M6 527q101-46 211-84" fill="none" stroke="#f1c3aa" stroke-width="3" opacity=".7" stroke-dasharray="6 8"/>
+<g transform="translate(136 487)" stroke="#3d3858" stroke-width="4" stroke-linejoin="round">
+ <ellipse cx="13" cy="140" rx="126" ry="17" fill="#2b233d" stroke="none" opacity=".47"/>
+ <path d="M-94 99q34-30 85-9l20 62q-13 8-102-8Z" fill="#86658d"/>
+ <path d="M-20 99 75 72l33 69-106 23Z" fill="url(#moss)"/>
+ <path d="M37 108q9-19 20 0 19-9 19 11 0 12-21 17-20-6-18-28Z" fill="#aac6a6" stroke="none" opacity=".45"/>
+ <path d="M-87 113 4 148m1-36 94-26" fill="none" stroke="#e8bcb6" stroke-width="2" stroke-dasharray="4 5" opacity=".56"/>
+</g>
+<g transform="translate(1040 505)" stroke="#4b354c" stroke-width="4" stroke-linejoin="round">
+ <ellipse cx="101" cy="123" rx="123" ry="15" fill="#2a203a" stroke="none" opacity=".49"/>
+ <path d="M14 112V70l38-13h57l23 16v39Z" fill="#a87582"/><path d="M21 72h109v23H21z" fill="#d09ba0"/>
+ <path d="M103 109V44h32v65Z" fill="#7d6384"/><path d="M96 42h48v14H96z" fill="#ba879a"/>
+ <path d="M33 69V29h53v40Z" fill="#836987"/><path d="M27 26h65v12H27z" fill="#c392ac"/>
+ <path d="M43 44h20v18H43z" fill="#f0c6a1" stroke-width="2"/><path d="M55 44v18" stroke-width="2"/>
+ <path d="M132 98h20l6 12h-26Z" fill="#e0ad88"/>
+ <circle cx="42" cy="113" r="14" fill="#62516e"/><circle cx="102" cy="113" r="14" fill="#62516e"/><circle cx="42" cy="113" r="5" fill="#d5a898" stroke="none"/><circle cx="102" cy="113" r="5" fill="#d5a898" stroke="none"/>
+</g>
+<path d="M0 0h1280v720H0z" fill="url(#shade)"/>
+</svg>

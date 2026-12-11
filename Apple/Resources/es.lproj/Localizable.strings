@@ -61,3 +61,17 @@
 "pause.cancel" = "Cancelar";
 "pause.soundOn" = "Sonido: activado";
 "pause.soundOff" = "Sonido: desactivado";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Sala %1$@ de %2$@";
+"story.room.continue" = "Entrar en la sala";
+"story.room.clues.title" = "El rastro de Teddy";
+"story.room.clues.hint" = "Sigue las pistas brillantes en orden y luego busca la salida.";
+"story.room.ferry.title" = "Un paso móvil";
+"story.room.ferry.hint" = "Salta a la plataforma móvil y úsala para cruzar.";
+"story.room.switches.title" = "El paso oculto";
+"story.room.switches.hint" = "Acciona las palancas luminosas en orden para abrir el paso.";
+"story.room.switches.control" = "Tirar";
+"story.world.1.ending" = "La última sala da a un túnel bajo los cojines. Una nueva pista apunta al bosque.";
+"story.world.2.ending" = "Las pistas sacan a Rex del bosque. Tras el último paso, espera la estación nocturna.";
+"story.world.3.ending" = "Rex y Teddy vuelven a estar juntos. Una nueva luz brilla al otro extremo del túnel.";

@@ -61,3 +61,17 @@
 "pause.cancel" = "Annulla";
 "pause.soundOn" = "Audio: attivo";
 "pause.soundOff" = "Audio: disattivato";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Stanza %1$@ di %2$@";
+"story.room.continue" = "Entra nella stanza";
+"story.room.clues.title" = "Le tracce di Teddy";
+"story.room.clues.hint" = "Segui gli indizi luminosi nell’ordine giusto, poi trova l’uscita.";
+"story.room.ferry.title" = "Un passaggio mobile";
+"story.room.ferry.hint" = "Salta sulla piattaforma mobile e usala per attraversare.";
+"story.room.switches.title" = "Il passaggio segreto";
+"story.room.switches.hint" = "Aziona le leve illuminate nell’ordine giusto per aprire il passaggio.";
+"story.room.switches.control" = "Tira";
+"story.world.1.ending" = "L’ultima stanza si apre su un tunnel sotto i cuscini. Un nuovo indizio porta nel bosco.";
+"story.world.2.ending" = "Gli indizi guidano Rex fuori dal bosco. Oltre l’ultimo passaggio c’è la stazione notturna.";
+"story.world.3.ending" = "Rex e Teddy sono di nuovo insieme. In fondo al tunnel brilla una nuova luce.";

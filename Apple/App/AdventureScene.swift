@@ -10,16 +10,24 @@ final class AdventureScene: SKScene {
     weak var hud: AdventureSceneHUD?
     private var game = Adventure()
     private(set) var stage: StoryStage?
+    private var activeRooms: [StoryRoom] = []
+    private var roomIndex = 0
+    var roomNumber: Int { roomIndex + 1 }
+    var roomCount: Int { max(1, activeRooms.count) }
+    var roomObjective: StoryRoomChallenge { game.challenge }
     private var held = Set<Action>()
     private var tapped = Set<Action>()
     private var assistUntil: TimeInterval = 0
     private var assistDirection = 0.0
     private let world = SKNode()
+    private var backdropName: String?
+    private var backdrop: SKSpriteNode?
     private let button = SKNode()
     private let plank = SKNode()
     private let bridge = SKNode()
     private let shadow = SKNode()
     private var ferryNodes: [SKNode] = []
+    private var objectiveNodes: [SKNode] = []
     private let teddy = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private let rex = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private lazy var rexFrames = ["Rex", "RexRunA", "RexRunB", "RexJump"].map(SKTexture.init(imageNamed:))
@@ -34,7 +42,14 @@ final class AdventureScene: SKScene {
 
     func configure(stage: StoryStage) {
         self.stage = stage
-        game = Adventure(level: stage.level)
+        activeRooms = stage.rooms
+        configureRoom(index: 0)
+    }
+
+    private func configureRoom(index: Int) {
+        roomIndex = index
+        let room = activeRooms[index]
+        game = Adventure(level: room.level, challenge: room.challenge)
         lastPhase = nil
         lastFrame = nil
         accumulator = 0
@@ -43,11 +58,13 @@ final class AdventureScene: SKScene {
         world.removeAllChildren()
         [button, plank, bridge, shadow].forEach { $0.removeAllChildren() }
         ferryNodes.removeAll()
+        objectiveNodes.removeAll()
         buildStage()
     }
 
     private func buildStage() {
         backgroundColor = color(palette.sky)
+        loadThemeBackdrop()
         addBackdrop()
         addTerrain()
         addStoryProps()
@@ -62,7 +79,9 @@ final class AdventureScene: SKScene {
         teddy.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         teddy.position = worldPoint(game.level.destination)
         teddy.zPosition = 4
-        if stage == nil || stage?.isFinale == true { world.addChild(teddy) }
+        if stage == nil || (stage?.isFinale == true && roomNumber == roomCount) {
+            world.addChild(teddy)
+        }
         render(time: 0)
     }
 
@@ -92,7 +111,15 @@ final class AdventureScene: SKScene {
 
     func begin() { game.start(); clearActions() }
     func restart() { game.retry(); clearActions() }
-    func reset() { game = Adventure(level: game.level); game.start(); clearActions() }
+    func reset() {
+        if !activeRooms.isEmpty {
+            configureRoom(index: 0)
+        } else {
+            game = Adventure(level: game.level)
+            game.start()
+            clearActions()
+        }
+    }
 
     private func clearActions() {
         held.removeAll()
@@ -118,12 +145,18 @@ final class AdventureScene: SKScene {
             }
             tapped.removeAll()
             accumulator -= step
+            // A room is a free checkpoint, and only the last room unlocks the next stage.
+            if game.phase == .finished && roomNumber < roomCount {
+                configureRoom(index: roomIndex + 1)
+                return
+            }
         }
         render(time: currentTime)
     }
 
     private func render(time: TimeInterval) {
         guard world.parent != nil, size.height > 0, size.width > 0 else { return }
+        layoutThemeBackdrop()
         let scale = min(size.height / 425, size.width / 560)
         let viewWidth = size.width / scale
         let idealHeroScreenX = viewWidth * 0.34
@@ -141,10 +174,15 @@ final class AdventureScene: SKScene {
         let visibleAnimation = game.phase != .lost && game.phase != .finished
         let frame = !game.grounded && visibleAnimation ? 3 : ((running && visibleAnimation) ? 1 + Int(abs(time) * 10) % 2 : 0)
         rex.texture = rexFrames[frame]
-        button.isHidden = game.phase != .findButton && game.phase != .intro
-        plank.isHidden = game.phase != .findPlank
-        bridge.isHidden = game.phase != .escape && game.phase != .finished
+        button.isHidden = !roomObjective.isBridgeRepair || (game.phase != .findButton && game.phase != .intro)
+        plank.isHidden = !roomObjective.isBridgeRepair || game.phase != .findPlank
+        bridge.isHidden = !game.crossingOpen
         shadow.isHidden = game.phase != .escape
+        for (index, marker) in objectiveNodes.enumerated() {
+            let collected = index < game.completedTargets
+            marker.alpha = collected ? 0.32 : (index == game.completedTargets ? 1 : 0.6)
+            marker.setScale(collected ? 0.9 : 1)
+        }
         shadow.position.x = CGFloat(game.collapseX)
         if lastPhase != game.phase {
             lastPhase = game.phase
@@ -189,8 +227,49 @@ final class AdventureScene: SKScene {
         }
     }
 
+    private func loadThemeBackdrop() {
+        let name: String
+        switch stage?.id.world {
+        case .pillowForest: name = "PillowForestBackdrop"
+        case .nightStation: name = "NightStationBackdrop"
+        default: name = "ToyRoomBackdrop"
+        }
+        guard name != backdropName else { return }
+        backdrop?.removeFromParent()
+        backdrop = nil
+        backdropName = name
+        let texture = SKTexture(imageNamed: name)
+        let pixels = texture.size()
+        // The optional background packs are landscape 16:9. The square
+        // SpriteKit missing image intentionally falls through to the original scenery.
+        guard pixels.height > 0, pixels.width / pixels.height >= 1.6,
+              pixels.width / pixels.height <= 1.95 else { return }
+        texture.filteringMode = .linear
+        let node = SKSpriteNode(texture: texture)
+        node.zPosition = -24
+        node.color = color(0x10192D)
+        node.colorBlendFactor = 0.39
+        addChild(node)
+        backdrop = node
+        layoutThemeBackdrop()
+    }
+
+    private func layoutThemeBackdrop() {
+        guard let node = backdrop, let texture = node.texture else { return }
+        let pixels = texture.size()
+        guard size.width > 0, size.height > 0, pixels.width > 0, pixels.height > 0 else { return }
+        let cover = max(size.width / pixels.width, size.height / pixels.height)
+        node.size = CGSize(width: pixels.width * cover, height: pixels.height * cover)
+        node.position = CGPoint(x: size.width / 2, y: size.height / 2)
+    }
+
     private func addBackdrop() {
         let length = CGFloat(game.level.farEdge) + 120
+        if backdrop != nil {
+            // Keep the lower playfield solid and gap silhouettes unmistakable.
+            box(world, x: length / 2, y: -72, w: length, h: 202, radius: 0, fill: 0x121E31, z: -6)
+            return
+        }
         box(world, x: length / 2, y: 165, w: length, h: 385, radius: 0, fill: palette.horizon, z: -9)
         let count = Int(length / 106)
         for i in 0..<count {
@@ -236,8 +315,8 @@ final class AdventureScene: SKScene {
         box(shadow, x: -35, y: -20, w: 90, h: 112, radius: 12, fill: 0x4B3042)
         shadow.zPosition = 2
         let span = CGFloat(game.level.bridge.x1 - game.level.bridge.x0)
-        let pieceCount = max(Int((span / 15).rounded(.up)), 1)
-        let pieceWidth = span / CGFloat(pieceCount)
+        let pieceCount = max(Int((span / 15).rounded(.up)), 0)
+        let pieceWidth = span / CGFloat(max(pieceCount, 1))
         for ix in 0..<pieceCount {
             let x = CGFloat(game.level.bridge.x0) + (CGFloat(ix) + 0.5) * pieceWidth
             let odd: UInt32 = stage?.objective == .crossCanopy ? 0x816F9A : 0xD89355
@@ -266,7 +345,10 @@ final class AdventureScene: SKScene {
         box(world, x: portalX, y: portalY + 62, w: 140, h: 123, radius: 62, fill: 0x151F36, z: -3)
         disk(world, x: portalX + 40, y: portalY + 103, radius: 12, fill: 0xFECE7D, z: -2)
         disk(world, x: portalX + 40, y: portalY + 103, radius: 5, fill: 0xFDF0B3, z: -1)
-        if stage?.objective == .switchTracks {
+        if let stage = stage, stage.isWorldFinale, roomNumber == roomCount {
+            addChapterEnding(for: stage.id.world, x: portalX, y: portalY)
+        }
+        if roomObjective.isBridgeRepair && stage?.objective == .switchTracks {
             let x = CGFloat(game.level.repair.x)
             box(world, x: x, y: 51, w: 12, h: 42, radius: 4, fill: 0xBB7D54, z: 2)
             box(world, x: x, y: 73, w: 26, h: 11, radius: 5, fill: 0xFED780, z: 3)
@@ -288,5 +370,52 @@ final class AdventureScene: SKScene {
         disk(plank, x: -15, y: -3, radius: 2, fill: 0x90634A)
         disk(plank, x: 15, y: 3, radius: 2, fill: 0x90634A)
         world.addChild(plank)
+        addRoomTargets()
+    }
+
+    /// Visual chapter marker in the final room, readable without relying on speech or color alone.
+    private func addChapterEnding(for theme: StoryWorld, x: CGFloat, y: CGFloat) {
+        switch theme {
+        case .toyRoom:
+            // Teddy's ribbon decorates the door to the next world.
+            box(world, x: x - 48, y: y + 132, w: 22, h: 13, radius: 4, fill: 0xF1B4AF, z: -1).zRotation = .pi / 4
+            box(world, x: x - 31, y: y + 132, w: 22, h: 13, radius: 4, fill: 0xF1B4AF, z: -1).zRotation = -.pi / 4
+            disk(world, x: x - 40, y: y + 132, radius: 5, fill: 0xDA907F, z: -1)
+        case .pillowForest:
+            // A row of cushioned clouds outlines the station lights ahead.
+            for i in 0..<5 {
+                let cx = x - 88 + CGFloat(i * 43)
+                let cy = y + 127 + CGFloat((i % 2) * 18)
+                box(world, x: cx, y: cy, w: 49, h: 28, radius: 12, fill: 0x9F93B2, z: -3)
+                disk(world, x: cx, y: cy - 18, radius: 3, fill: 0xFEE3A0, z: -1)
+            }
+        case .nightStation:
+            // Platform welcome lights line the final approach to Teddy.
+            for i in 0..<6 {
+                let lx = x - 210 + CGFloat(i * 49)
+                box(world, x: lx, y: y + 55, w: 5, h: 54, radius: 2, fill: 0x8F8372, z: -2)
+                disk(world, x: lx, y: y + 83, radius: 7, fill: 0xF8CF76, z: -1)
+            }
+        }
+    }
+
+    private func addRoomTargets() {
+        for point in game.targets {
+            let marker = SKNode()
+            marker.position = worldPoint(point)
+            marker.zPosition = 4
+            switch roomObjective {
+            case .switches:
+                // A high-contrast handle with distinct silhouette, not color alone.
+                box(marker, x: 0, y: 21, w: 12, h: 42, radius: 5, fill: 0xA191B5)
+                box(marker, x: 2, y: 37, w: 32, h: 12, radius: 6, fill: 0xF6D074).zRotation = .pi / 7
+                disk(marker, x: 0, y: 16, radius: 5, fill: 0x6C526E)
+            default:
+                box(marker, x: 0, y: 22, w: 19, h: 19, radius: 3, fill: 0xF8CD66).zRotation = .pi / 4
+                disk(marker, x: 0, y: 22, radius: 4, fill: 0x653A62)
+            }
+            world.addChild(marker)
+            objectiveNodes.append(marker)
+        }
     }
 }

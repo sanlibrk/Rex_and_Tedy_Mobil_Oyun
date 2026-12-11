@@ -47,7 +47,14 @@ public struct StoryStage {
     public let objective: StoryObjective
     public let level: Level
 
-    public var isFinale: Bool { id.world == .nightStation && id.number == 10 }
+    /// Stable first layout remains available for callers and previous level tests.
+    public var rooms: [StoryRoom] {
+        [StoryRoom(level: level, challenge: .bridgeRepair)] + StoryRoomCatalog.extra(for: id)
+    }
+
+    public var isWorldFinale: Bool { id.number == 10 }
+    public var isFinale: Bool { id.world == .nightStation && isWorldFinale }
+    public var completionStoryKey: String? { isWorldFinale ? "story.world.\(id.world.rawValue).ending" : nil }
     public var titleKey: String { "story.stage.\(id.world.rawValue).\(id.number)" }
 }
 

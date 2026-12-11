@@ -101,6 +101,18 @@ public struct Controls {
 
 public struct Adventure {
     public let level: Level
+    public let challenge: StoryRoomChallenge
+    public private(set) var completedTargets = 0
+    public private(set) var rodeMovingSupport = false
+    public var crossingOpen: Bool {
+        switch challenge {
+        case .bridgeRepair: return phase == .escape || phase == .finished
+        case .switches(let targets): return completedTargets == targets.count
+        default: return false
+        }
+    }
+
+    public var targets: [Position] { challenge.targets }
     public private(set) var phase: Phase = .intro
     public private(set) var position = Position(66, 30)
     public private(set) var facing = 1.0
@@ -113,15 +125,16 @@ public struct Adventure {
     private var groundGrace = 0.0
     private var reachedRepair = false
 
-    public init(level: Level = .lostButton) {
+    public init(level: Level = .lostButton, challenge: StoryRoomChallenge = .bridgeRepair) {
         self.level = level
+        self.challenge = challenge
         position = level.spawn
         collapseX = level.repair.x - 90
     }
 
     public mutating func start() {
         guard phase == .intro else { return }
-        phase = .findButton
+        phase = challenge.openingPhase
     }
 
     // Free retry remains available regardless of any optional reward capability.
@@ -131,12 +144,14 @@ public struct Adventure {
         elapsed = 0
         resetMotion()
         reachedRepair = false
-        phase = .findButton
+        completedTargets = 0
+        rodeMovingSupport = false
+        phase = challenge.openingPhase
     }
 
     // Wired only once an eligible, explicit reward path is configured by the app.
     mutating func resumeFromRepair() -> Bool {
-        guard phase == .lost, reachedRepair else { return false }
+        guard phase == .lost, reachedRepair, challenge.isBridgeRepair else { return false }
         position = Position(level.repair.x, level.repair.y)
         resetMotion()
         phase = .escape
@@ -190,7 +205,7 @@ public struct Adventure {
         grounded = false
         movingSupport = nil
         if velocityY <= 0 {
-            let supports = escaping ? level.terrain + [level.bridge] : level.terrain
+            let supports = crossingOpen ? level.terrain + [level.bridge] : level.terrain
             let floor = supports.filter {
                 nextX >= $0.x0 && nextX <= $0.x1 && oldY >= $0.y && nextY <= $0.y
             }.max(by: { $0.y < $1.y })
@@ -207,7 +222,14 @@ public struct Adventure {
                 position.y = landingY
                 velocityY = 0
                 grounded = true
+                if movingSupport != nil { rodeMovingSupport = true }
             }
+        }
+
+        if !challenge.isBridgeRepair {
+            stepChallenge(input)
+            if position.y < -130, phase != .finished { phase = .lost }
+            return
         }
 
         switch phase {
@@ -226,6 +248,25 @@ public struct Adventure {
         default: break
         }
         if position.y < -130, phase != .finished { phase = .lost }
+    }
+
+    private mutating func stepChallenge(_ input: Controls) {
+        switch challenge {
+        case .clues(let clues):
+            if completedTargets < clues.count,
+               near(clues[completedTargets], x: 25, y: 26) { completedTargets += 1 }
+            if completedTargets == clues.count, near(level.destination, x: 42, y: 50) {
+                phase = .finished
+            }
+        case .ferry:
+            if rodeMovingSupport, near(level.destination, x: 42, y: 48) { phase = .finished }
+        case .switches(let switches):
+            if input.interact, completedTargets < switches.count,
+               near(switches[completedTargets], x: 42, y: 35) { completedTargets += 1 }
+            if crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+        case .bridgeRepair:
+            break
+        }
     }
 
     private func near(_ other: Position, x: Double, y: Double) -> Bool {

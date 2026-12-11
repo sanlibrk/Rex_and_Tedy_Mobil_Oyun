@@ -61,3 +61,17 @@
 "pause.cancel" = "Annuler";
 "pause.soundOn" = "Son : activé";
 "pause.soundOff" = "Son : désactivé";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Salle %1$@ sur %2$@";
+"story.room.continue" = "Entrer dans la salle";
+"story.room.clues.title" = "La piste de Teddy";
+"story.room.clues.hint" = "Suis les indices lumineux dans l’ordre, puis trouve la sortie.";
+"story.room.ferry.title" = "Un passage mobile";
+"story.room.ferry.hint" = "Saute sur la plateforme mobile et laisse-la te faire traverser.";
+"story.room.switches.title" = "Le passage caché";
+"story.room.switches.hint" = "Actionne les leviers lumineux dans l’ordre pour ouvrir le passage.";
+"story.room.switches.control" = "Tirer";
+"story.world.1.ending" = "La dernière salle donne sur un tunnel sous les coussins. Un nouvel indice montre le chemin de la forêt.";
+"story.world.2.ending" = "Les indices guident Rex hors de la forêt. Au-delà du dernier passage se trouve la gare nocturne.";
+"story.world.3.ending" = "Rex et Teddy sont de nouveau ensemble. Une nouvelle lumière brille au bout du tunnel.";

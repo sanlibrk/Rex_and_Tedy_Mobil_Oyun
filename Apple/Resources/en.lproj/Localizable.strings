@@ -61,3 +61,17 @@
 "pause.cancel" = "Cancel";
 "pause.soundOn" = "Sound: on";
 "pause.soundOff" = "Sound: off";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Room %1$@ of %2$@";
+"story.room.continue" = "Enter the room";
+"story.room.clues.title" = "Teddy’s trail";
+"story.room.clues.hint" = "Follow the glowing clues in order, then find the exit.";
+"story.room.ferry.title" = "A moving crossing";
+"story.room.ferry.hint" = "Jump onto the moving platform and ride it across.";
+"story.room.switches.title" = "The hidden crossing";
+"story.room.switches.hint" = "Activate the glowing levers in order to open the crossing.";
+"story.room.switches.control" = "Pull";
+"story.world.1.ending" = "The last room opens onto a tunnel under the pillows. A fresh clue points into the forest.";
+"story.world.2.ending" = "The clues lead Rex out of the forest. Beyond the last crossing, the night station waits.";
+"story.world.3.ending" = "Rex and Teddy are together again. A new light glows at the far end of the tunnel.";

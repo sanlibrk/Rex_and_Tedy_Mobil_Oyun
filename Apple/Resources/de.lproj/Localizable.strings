@@ -61,3 +61,17 @@
 "pause.cancel" = "Abbrechen";
 "pause.soundOn" = "Ton: an";
 "pause.soundOff" = "Ton: aus";
+
+/* Story room objectives and chapter endings. */
+"story.room.number" = "Raum %1$@ von %2$@";
+"story.room.continue" = "Raum betreten";
+"story.room.clues.title" = "Teddys Spur";
+"story.room.clues.hint" = "Sammle die leuchtenden Hinweise der Reihe nach und finde den Ausgang.";
+"story.room.ferry.title" = "Beweglicher Übergang";
+"story.room.ferry.hint" = "Spring auf die bewegliche Plattform und fahr hinüber.";
+"story.room.switches.title" = "Verborgener Übergang";
+"story.room.switches.hint" = "Betätige die leuchtenden Hebel der Reihe nach, um den Übergang zu öffnen.";
+"story.room.switches.control" = "Ziehen";
+"story.world.1.ending" = "Der letzte Raum führt zu einem Tunnel unter den Kissen. Eine neue Spur weist in den Wald.";
+"story.world.2.ending" = "Die Spuren führen Rex aus dem Wald. Hinter dem letzten Übergang wartet der Nachtbahnhof.";
+"story.world.3.ending" = "Rex und Teddy sind wieder zusammen. Am anderen Ende des Tunnels leuchtet ein neues Licht.";
