@@ -18,16 +18,13 @@ jobs:
           umask 077
           d="$RUNNER_TEMP/rex-sign"
           mkdir -p "$d/request"
-          openssl genrsa -out "$d/apple-signing.key" 2048 2>/dev/null
-          openssl req -new -key "$d/apple-signing.key" -out "$d/request/rex-distribution.csr" \
-            -subj '/CN=Rex and Teddy iOS Distribution'
           openssl req -x509 -newkey rsa:3072 -nodes -days 1 \
             -keyout "$d/receive.key" -out "$d/request/receive.pem" \
             -subj '/CN=Rex signing runner one-time wrapping certificate' 2>/dev/null
           printf '%s\n' "$GITHUB_RUN_ID" > "$d/request/run-id.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: rex-ios-certificate-request
+          name: rex-ios-wrapping-certificate
           path: ${{ runner.temp }}/rex-sign/request
           if-no-files-found: error
           retention-days: 1
@@ -50,8 +47,8 @@ jobs:
           base64 -D -i "$d/response.b64" -o "$d/response.cms"
           openssl smime -decrypt -binary -inform DER -in "$d/response.cms" \
             -recip "$d/request/receive.pem" -inkey "$d/receive.key" -out "$d/response.tgz"
-          test "$(tar -tzf "$d/response.tgz" | LC_ALL=C sort)" = "$(printf 'distribution.cer\nprovision.mobileprovision')"
-          tar -xzf "$d/response.tgz" -C "$d" distribution.cer provision.mobileprovision
+          test "$(tar -tzf "$d/response.tgz" | LC_ALL=C sort)" = "$(printf 'apple-signing.key\ndistribution.cer\nprovision.mobileprovision')"
+          tar -xzf "$d/response.tgz" -C "$d" apple-signing.key distribution.cer provision.mobileprovision
           openssl x509 -inform DER -in "$d/distribution.cer" -out "$d/distribution.pem"
           openssl x509 -in "$d/distribution.pem" -pubkey -noout > "$d/cert-public.pem"
           openssl pkey -in "$d/apple-signing.key" -pubout > "$d/key-public.pem"
@@ -83,25 +80,34 @@ jobs:
           }
           trap cleanup EXIT
           openssl pkcs12 -export -inkey "$d/apple-signing.key" -in "$d/distribution.pem" \
-            -out "$d/distribution.p12" -passout "pass:$p12_password" -name 'Apple Distribution'
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+            -out "$d/distribution.p12" -passout "pass:$p12_password" -name 'Rex iOS Distribution'
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$keychain_password" "$keychain"
           security list-keychains -d user -s "$keychain"
           security import "$d/distribution.p12" -k "$keychain" -P "$p12_password" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          issuer=$(openssl x509 -in "$d/distribution.pem" -noout -issuer)
+          if printf '%s' "$issuer" | grep -q 'G3'; then
+            curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$d/apple-wwdr-g3.cer"
+            security import "$d/apple-wwdr-g3.cer" -k "$keychain" >/dev/null
+          fi
+          identity=$(openssl x509 -in "$d/distribution.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
+          test "${#identity}" -eq 40
+          security find-identity -v -p codesigning "$keychain" | grep -Fq "$identity"
           team=$(cat "$d/team.txt")
           uuid=$(cat "$d/uuid.txt")
           xcodebuild -quiet -project RexAndTeddy.xcodeproj -scheme RexAndTeddy \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$d/RexAndTeddy.xcarchive" \
-            DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
+            DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$identity" \
             PROVISIONING_PROFILE="$uuid" archive
-          python3 - "$d/export.plist" "$team" "$uuid" <<'EXPORT'
+          python3 - "$d/export.plist" "$team" "$uuid" "$identity" <<'EXPORT'
           import plistlib, sys
           with open(sys.argv[1], 'wb') as f:
               plistlib.dump(dict(method='app-store-connect', destination='export', signingStyle='manual',
-                  teamID=sys.argv[2], signingCertificate='Apple Distribution',
+                  teamID=sys.argv[2], signingCertificate=sys.argv[4],
                   provisioningProfiles={'com.sanlibrk.rexandteddy':sys.argv[3]},
                   manageAppVersionAndBuildNumber=False), f)
           EXPORT
