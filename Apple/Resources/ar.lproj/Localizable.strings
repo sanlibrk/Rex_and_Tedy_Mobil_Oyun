@@ -50,3 +50,14 @@
 "story.intro" = "اعثر على الزر والقطعة الناقصة، ثم تجاوز العقبة.";
 "story.cleared" = "أُكمل المستوى!";
 "story.unlocked" = "فُتح المستوى التالي.";
+
+/* Pause and local sound setting. */
+"pause.open" = "إيقاف مؤقت";
+"pause.title" = "اللعبة متوقفة مؤقتًا";
+"pause.resume" = "متابعة";
+"pause.restart" = "البدء من جديد";
+"pause.exit" = "القائمة الرئيسية";
+"pause.confirm" = "هل تريد إعادة هذا المستوى؟ سيفقد تقدم هذه المحاولة، وتظل المستويات المكتملة متاحة.";
+"pause.cancel" = "إلغاء";
+"pause.soundOn" = "الصوت: مفعّل";
+"pause.soundOff" = "الصوت: متوقف";

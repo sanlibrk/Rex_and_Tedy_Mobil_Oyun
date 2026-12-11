@@ -3,11 +3,13 @@ import RexGameCore
 
 final class StorySelectionViewController: UIViewController {
     private let progressStore: StoryProgressStore
+    private let ads: GameBreakAdHost
     private let rows = UIStackView()
     private let scroll = UIScrollView()
 
-    init(progressStore: StoryProgressStore = StoryProgressStore()) {
+    init(progressStore: StoryProgressStore = StoryProgressStore(), ads: GameBreakAdHost) {
         self.progressStore = progressStore
+        self.ads = ads
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -102,8 +104,8 @@ final class StorySelectionViewController: UIViewController {
 
     private func play(_ stage: StoryStage) {
         guard progressStore.load().isUnlocked(stage.id) else { return }
-        let game = AdventureViewController(stage: stage, progressStore: progressStore)
-        let container = PlayModeContainer(game: game, backTitle: L("mode.story"))
+        let game = AdventureViewController(stage: stage, progressStore: progressStore, ads: ads)
+        let container = PlayModeContainer(game: game, fromStory: true)
         container.modalPresentationStyle = .fullScreen
         present(container, animated: false)
     }

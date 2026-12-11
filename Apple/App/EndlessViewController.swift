@@ -2,7 +2,7 @@ import SpriteKit
 import UIKit
 import RexGameCore
 
-final class EndlessViewController: UIViewController {
+final class EndlessViewController: UIViewController, PauseableGame {
     private let canvas = SKView()
     private let scene: EndlessScene
     private let score = UILabel()
@@ -13,12 +13,16 @@ final class EndlessViewController: UIViewController {
     private let jump = EndlessJumpButton(type: .system)
     private let store: EndlessRecording
     private let character: RunCharacter
+    private let ads: GameBreakAdHost
+    private var breakID = UUID()
+    private var gamePaused = false
     private var phase: EndlessPhase?
     private var bestScore = 0
 
-    init(character: RunCharacter, store: EndlessRecording) {
+    init(character: RunCharacter, store: EndlessRecording, ads: GameBreakAdHost) {
         self.store = store
         self.character = character
+        self.ads = ads
         scene = EndlessScene(character: character, seed: UInt64.random(in: UInt64.min...UInt64.max))
         super.init(nibName: nil, bundle: nil)
     }
@@ -121,15 +125,38 @@ final class EndlessViewController: UIViewController {
             titleLabel.text = L("endless.finish")
             result.text = String.localizedStringWithFormat(L("endless.best"), bestScore.formatted())
             button.setTitle(L("lost.retry"), for: .normal)
+            if !gamePaused { GameAudio.shared.play(.finished) }
+            let event = GameBreak(id: breakID, kind: .endlessFinished)
+            ads.offer(event, from: self) { [weak self] in
+                self?.gamePaused == false && self?.phase == .finished && self?.breakID == event.id
+            }
         }
     }
 
-    @objc private func queueJump() { scene.jump() }
+    var needsRestartConfirmation: Bool { false }
+
+    func setGamePaused(_ paused: Bool) {
+        gamePaused = paused
+        scene.suspendForMenu(paused)
+    }
+
+    func restartCurrentGame() {
+        breakID = UUID()
+        scene.restartCurrentRun()
+    }
+
+    @objc private func queueJump() {
+        guard !gamePaused else { return }
+        scene.jump()
+    }
     @objc private func primary() {
+        guard !gamePaused else { return }
+        if phase == .ready || phase == .finished { breakID = UUID() }
         if phase == .ready { scene.start() }
         else if phase == .finished { scene.retry() }
     }
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard !gamePaused else { return }
         if presses.contains(where: { [.keyboardSpacebar, .keyboardUpArrow, .keyboardW].contains($0.key?.keyCode ?? .keyboardEscape) }) {
             if phase == .running { queueJump() } else { primary() }
         } else {

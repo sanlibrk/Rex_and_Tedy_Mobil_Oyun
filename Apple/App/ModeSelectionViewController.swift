@@ -3,6 +3,7 @@ import RexGameCore
 
 final class ModeSelectionViewController: UIViewController {
     private let store = EndlessRecordStore()
+    private let ads = GameBreakAdHost()
     private let rex = UIButton(type: .system)
     private let teddy = UIButton(type: .system)
 
@@ -89,56 +90,16 @@ final class ModeSelectionViewController: UIViewController {
     }
 
     @objc private func openStory() {
-        let selector = StorySelectionViewController()
+        let selector = StorySelectionViewController(ads: ads)
         selector.modalPresentationStyle = .fullScreen
         present(selector, animated: false)
     }
-    @objc private func openRex() { showGame(EndlessViewController(character: .rex, store: store)) }
-    @objc private func openTeddy() { showGame(EndlessViewController(character: .teddy, store: store)) }
+    @objc private func openRex() { showGame(EndlessViewController(character: .rex, store: store, ads: ads)) }
+    @objc private func openTeddy() { showGame(EndlessViewController(character: .teddy, store: store, ads: ads)) }
 
-    private func showGame(_ game: UIViewController) {
+    private func showGame(_ game: UIViewController & PauseableGame) {
         let page = PlayModeContainer(game: game)
         page.modalPresentationStyle = .fullScreen
         present(page, animated: false)
     }
-}
-
-/// Adds a shared return action without coupling, or changing the story scene.
-final class PlayModeContainer: UIViewController {
-    private let game: UIViewController
-    private let backTitle: String
-
-    init(game: UIViewController, backTitle: String = L("mode.home")) {
-        self.game = game
-        self.backTitle = backTitle
-        super.init(nibName: nil, bundle: nil)
-    }
-    required init?(coder: NSCoder) { return nil }
-    override var prefersStatusBarHidden: Bool { true }
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        addChild(game)
-        game.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(game.view)
-        NSLayoutConstraint.activate([
-            game.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            game.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            game.view.topAnchor.constraint(equalTo: view.topAnchor),
-            game.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        game.didMove(toParent: self)
-        let home = UIButton(type: .system)
-        ModeSelectionViewController.configure(home, title: backTitle)
-        home.translatesAutoresizingMaskIntoConstraints = false
-        home.addTarget(self, action: #selector(returnToModes), for: .touchUpInside)
-        view.addSubview(home)
-        NSLayoutConstraint.activate([
-            home.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            home.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)
-        ])
-    }
-
-    @objc private func returnToModes() { dismiss(animated: false) }
 }

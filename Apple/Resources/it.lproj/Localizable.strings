@@ -50,3 +50,14 @@
 "story.intro" = "Trova il bottone e il pezzo mancante, poi supera l’ostacolo.";
 "story.cleared" = "Livello superato!";
 "story.unlocked" = "Hai sbloccato il livello successivo.";
+
+/* Pause and local sound setting. */
+"pause.open" = "Pausa";
+"pause.title" = "In pausa";
+"pause.resume" = "Riprendi";
+"pause.restart" = "Ricomincia";
+"pause.exit" = "Menu principale";
+"pause.confirm" = "Ricominciare questo livello? Perderai i progressi di questo tentativo. I livelli completati restano sbloccati.";
+"pause.cancel" = "Annulla";
+"pause.soundOn" = "Audio: attivo";
+"pause.soundOff" = "Audio: disattivato";

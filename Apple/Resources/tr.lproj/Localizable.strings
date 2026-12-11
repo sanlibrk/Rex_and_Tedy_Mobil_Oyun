@@ -50,3 +50,14 @@
 "story.intro" = "Düğmeyi ve eksik parçayı bul, sonra engeli aş.";
 "story.cleared" = "Bölüm tamamlandı!";
 "story.unlocked" = "Sonraki bölüm açıldı.";
+
+/* Pause and local sound setting. */
+"pause.open" = "Duraklat";
+"pause.title" = "Duraklatıldı";
+"pause.resume" = "Devam et";
+"pause.restart" = "Yeniden başla";
+"pause.exit" = "Ana menüye dön";
+"pause.confirm" = "Bu bölüm baştan başlasın mı? Bu denemedeki ilerleme kaybolur. Tamamlanan bölümler açık kalır.";
+"pause.cancel" = "Vazgeç";
+"pause.soundOn" = "Ses: açık";
+"pause.soundOff" = "Ses: kapalı";

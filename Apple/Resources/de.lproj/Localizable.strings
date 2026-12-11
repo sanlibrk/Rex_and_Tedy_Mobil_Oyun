@@ -50,3 +50,14 @@
 "story.intro" = "Finde den Knopf und das fehlende Stück. Überwinde dann das Hindernis.";
 "story.cleared" = "Level geschafft!";
 "story.unlocked" = "Das nächste Level ist freigeschaltet.";
+
+/* Pause and local sound setting. */
+"pause.open" = "Pause";
+"pause.title" = "Pausiert";
+"pause.resume" = "Fortsetzen";
+"pause.restart" = "Neu starten";
+"pause.exit" = "Zum Hauptmenü";
+"pause.confirm" = "Dieses Level neu starten? Der Fortschritt dieses Versuchs geht verloren. Abgeschlossene Level bleiben freigeschaltet.";
+"pause.cancel" = "Abbrechen";
+"pause.soundOn" = "Ton: an";
+"pause.soundOff" = "Ton: aus";

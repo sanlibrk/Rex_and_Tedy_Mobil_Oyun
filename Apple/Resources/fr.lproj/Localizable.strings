@@ -50,3 +50,14 @@
 "story.intro" = "Trouve le bouton et la pièce manquante, puis franchis l’obstacle.";
 "story.cleared" = "Niveau réussi !";
 "story.unlocked" = "Le niveau suivant est débloqué.";
+
+/* Pause and local sound setting. */
+"pause.open" = "Pause";
+"pause.title" = "En pause";
+"pause.resume" = "Reprendre";
+"pause.restart" = "Recommencer";
+"pause.exit" = "Menu principal";
+"pause.confirm" = "Recommencer ce niveau ? La progression de cet essai sera perdue. Les niveaux terminés restent débloqués.";
+"pause.cancel" = "Annuler";
+"pause.soundOn" = "Son : activé";
+"pause.soundOff" = "Son : désactivé";

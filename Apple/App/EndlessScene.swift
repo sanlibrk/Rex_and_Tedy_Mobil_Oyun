@@ -44,7 +44,13 @@ final class EndlessScene: SKScene {
     }
 
     func retry() {
-        run.retry()
+        guard run.phase == .finished else { return }
+        restartCurrentRun()
+    }
+
+    func restartCurrentRun() {
+        run = EndlessRun(character: run.character, seed: run.course.seed)
+        run.start()
         jumpQueued = false
         accumulator = 0
         for node in segments.values { node.removeFromParent() }
@@ -54,18 +60,31 @@ final class EndlessScene: SKScene {
         publish()
     }
 
+    func suspendForMenu(_ paused: Bool) {
+        lastTime = nil
+        accumulator = 0
+        jumpQueued = false
+        isPaused = paused
+    }
+
     func jump() {
-        guard run.phase == .running else { return }
+        guard !isPaused, run.phase == .running else { return }
         jumpQueued = true
     }
 
     override func update(_ currentTime: TimeInterval) {
+        guard !isPaused else { return }
         let elapsed = lastTime.map { currentTime - $0 } ?? 0
         lastTime = currentTime
         accumulator += min(max(elapsed, 0), 1.0 / 15.0)
         let step = 1.0 / 60.0
         while accumulator >= step {
+            let formerY = run.position.y
+            let wasGrounded = run.grounded
             run.tick(step, jump: jumpQueued)
+            if wasGrounded && run.position.y > formerY && !run.grounded {
+                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
+            }
             jumpQueued = false
             accumulator -= step
         }

@@ -50,3 +50,14 @@
 "story.intro" = "Find the button and missing piece, then make it through the obstacle.";
 "story.cleared" = "Level cleared!";
 "story.unlocked" = "The next level is unlocked.";
+
+/* Pause and local sound setting. */
+"pause.open" = "Pause";
+"pause.title" = "Paused";
+"pause.resume" = "Resume";
+"pause.restart" = "Restart";
+"pause.exit" = "Exit to menu";
+"pause.confirm" = "Restart this level? Changes made since the start of this attempt will be lost. Completed levels stay unlocked.";
+"pause.cancel" = "Cancel";
+"pause.soundOn" = "Sound: on";
+"pause.soundOff" = "Sound: off";

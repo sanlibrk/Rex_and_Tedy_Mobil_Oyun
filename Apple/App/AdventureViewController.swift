@@ -2,11 +2,15 @@ import SpriteKit
 import UIKit
 import RexGameCore
 
-final class AdventureViewController: UIViewController, AdventureSceneHUD {
+final class AdventureViewController: UIViewController, AdventureSceneHUD, PauseableGame {
     private let canvas = SKView()
     private let scene = AdventureScene()
     private var stage: StoryStage
     private let progressStore: StoryProgressStore
+    private let ads: GameBreakAdHost
+    private var breakID = UUID()
+    private var currentPhase: Phase = .intro
+    private var gamePaused = false
     private let narration = UILabel()
     private let panel = UIStackView()
     private let titleLabel = UILabel()
@@ -16,9 +20,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
     private let actionGroup = UIStackView()
     private var primaryAction: (() -> Void)?
 
-    init(stage: StoryStage, progressStore: StoryProgressStore) {
+    init(stage: StoryStage, progressStore: StoryProgressStore, ads: GameBreakAdHost) {
         self.stage = stage
         self.progressStore = progressStore
+        self.ads = ads
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -150,6 +155,8 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
     }
 
     func show(phase: Phase) {
+        if phase == .findButton && currentPhase != .findButton { breakID = UUID() }
+        currentPhase = phase
         narration.isHidden = false
         controls.isHidden = false
         panel.isHidden = true
@@ -183,6 +190,11 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
                     self?.scene.reset()
                 }
             }
+            if !gamePaused { GameAudio.shared.play(.completed) }
+            let event = GameBreak(id: breakID, kind: .stageCompleted)
+            ads.offer(event, from: self) { [weak self] in
+                self?.gamePaused == false && self?.currentPhase == .finished && self?.breakID == event.id
+            }
         }
     }
 
@@ -207,7 +219,13 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
         primaryAction = action
     }
 
-    @objc private func primaryTapped() { primaryAction?() }
+    @objc private func primaryTapped() {
+        guard !gamePaused else { return }
+        // Reject a queued presentation at the instant the player leaves results,
+        // before the scene's next frame updates the reported phase.
+        if currentPhase == .finished { breakID = UUID() }
+        primaryAction?()
+    }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         if !keyActions(presses, pressed: true) { super.pressesBegan(presses, with: event) }
@@ -219,7 +237,22 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
         if !keyActions(presses, pressed: false) { super.pressesCancelled(presses, with: event) }
     }
 
+    var needsRestartConfirmation: Bool {
+        currentPhase != .intro && currentPhase != .finished && currentPhase != .lost
+    }
+
+    func setGamePaused(_ paused: Bool) {
+        gamePaused = paused
+        scene.suspendForMenu(paused)
+    }
+
+    func restartCurrentGame() {
+        breakID = UUID()
+        scene.reset()
+    }
+
     private func keyActions(_ presses: Set<UIPress>, pressed: Bool) -> Bool {
+        guard !gamePaused else { return true }
         var handled = false
         for press in presses {
             guard let key = press.key?.keyCode else { continue }

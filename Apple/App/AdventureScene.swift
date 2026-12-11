@@ -66,13 +66,22 @@ final class AdventureScene: SKScene {
         render(time: 0)
     }
 
+    func suspendForMenu(_ paused: Bool) {
+        lastFrame = nil
+        accumulator = 0
+        clearActions()
+        isPaused = paused
+    }
+
     func set(_ action: Action, pressed: Bool) {
+        guard !isPaused else { return }
         if pressed {
             if held.insert(action).inserted { tapped.insert(action) }
         } else { held.remove(action) }
     }
 
     func tap(_ action: Action) {
+        guard !isPaused else { return }
         if action == .left || action == .right {
             assistDirection = action == .left ? -1 : 1
             assistUntil = (lastFrame ?? 0) + 0.38
@@ -94,13 +103,19 @@ final class AdventureScene: SKScene {
     override func didChangeSize(_ oldSize: CGSize) { render(time: lastFrame ?? 0) }
 
     override func update(_ currentTime: TimeInterval) {
+        guard !isPaused else { return }
         let elapsed = lastFrame.map { currentTime - $0 } ?? 0
         lastFrame = currentTime
         accumulator += min(max(elapsed, 0), 1.0 / 15.0)
         while accumulator >= step {
             let direction = Double((held.contains(.right) ? 1 : 0) - (held.contains(.left) ? 1 : 0))
+            let formerY = game.position.y
+            let wasGrounded = game.grounded
             game.step(step, input: Controls(direction: direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0),
                                             jump: tapped.contains(.jump), interact: tapped.contains(.interact)))
+            if wasGrounded && game.position.y > formerY && !game.grounded {
+                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
+            }
             tapped.removeAll()
             accumulator -= step
         }
