@@ -17,13 +17,29 @@ permissions:
 
 jobs:
   capture:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Build Simulator-only preview and record real scenes
         shell: bash
-        run: bash scripts/capture-gameplay.sh "$RUNNER_TEMP/rex-preview"
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          short_script="$RUNNER_TEMP/rex-short-capture.sh"
+          awk '/^capture menu / { found=1; exit } { print } END { if (!found) exit 1 }' scripts/capture-gameplay.sh > "$short_script"
+          cat >> "$short_script" <<'SHORT_CAPTURE'
+          capture tutorial room-cleared: 1 35 0 3
+          capture chase room-cleared: 1 60 0 13
+          ffmpeg -nostdin -v error -y -f concat -safe 0 -i "$raw/playlist.txt" \
+            -c copy -movflags +faststart "$out/Rex-and-Teddy-oynanis.mp4"
+          cp "$raw/chase.jpg" "$out/contact-sheet.jpg"
+          ffprobe -v error -show_entries format=duration -of csv=p=0 "$out/Rex-and-Teddy-oynanis.mp4" \
+            | awk '{ printf("Total: %s seconds\n",$0); if ($0 < 12 || $0 > 48) exit 1 }' >> "$out/capture-report.txt"
+          cat "$out/capture-report.txt"
+          SHORT_CAPTURE
+          bash -n "$short_script"
+          bash "$short_script" "$RUNNER_TEMP/rex-preview"
       - name: Encrypt the preview before publishing the build artifact
         shell: bash
         run: |
