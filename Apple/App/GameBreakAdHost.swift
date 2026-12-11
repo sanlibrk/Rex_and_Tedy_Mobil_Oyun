@@ -41,9 +41,56 @@ final class GameBreakAdHost {
         return GameBreakAdHost()
     }
 
-    func preloadOutsideGameBreak() {
+    fileprivate static func isPlayableForeground(_ controller: UIViewController) -> Bool {
+        guard UIApplication.shared.applicationState == .active,
+              let window = controller.viewIfLoaded?.window, window.isKeyWindow else { return false }
+        // This app still supports its original AppDelegate window lifecycle.
+        // A scene-backed window must separately be the active scene.
+        return window.windowScene.map { $0.activationState == .foregroundActive } ?? true
+    }
+
+    #if DEBUG && REX_AD_INTEGRATION && targetEnvironment(simulator)
+    private var didStartProof = false
+    private func startStagingProof(from controller: UIViewController) {
+        guard RexStagingProof.isEnabled, !didStartProof else { return }
+        didStartProof = true
+        pollStagingProof(from: controller, remaining: 25)
+    }
+
+    private func pollStagingProof(from controller: UIViewController, remaining: Int) {
+        switch RexStagingProof.state {
+        case .loaded:
+            // Two labelled synthetic results, only after the load was observed.
+            // This independently exercises the same policy and presenter as the game.
+            let stillAtProofMenu: () -> Bool = { [weak controller] in
+                guard let controller else { return false }
+                return controller.isViewLoaded && controller.presentedViewController == nil
+            }
+            offer(GameBreak(id: UUID(), kind: .stageCompleted), from: controller, stillAtBreak: stillAtProofMenu)
+            offer(GameBreak(id: UUID(), kind: .endlessFinished), from: controller, stillAtBreak: stillAtProofMenu)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                switch RexStagingProof.state {
+                case .loaded: RexStagingProof.record(.loadedNotPresented)
+                case .presentationAttempt: RexStagingProof.record(.presentationUnconfirmed)
+                default: break
+                }
+            }
+        case .noFill, .loadFailed, .timedOut:
+            return
+        default:
+            guard remaining > 0 else { RexStagingProof.record(.timedOut); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak controller] in
+                guard let self, let controller else { return }
+                self.pollStagingProof(from: controller, remaining: remaining - 1)
+            }
+        }
+    }
+    #endif
+
+    func preloadOutsideGameBreak(from controller: UIViewController) {
         beginStagingPreload()
         #if DEBUG && REX_AD_INTEGRATION && targetEnvironment(simulator)
+        startStagingProof(from: controller)
         if Bundle.main.bundleIdentifier == "org.example.rexadsintegration",
            ProcessInfo.processInfo.arguments.contains("--rex-ad-integration-offline-check") {
             let marker = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -61,8 +108,7 @@ final class GameBreakAdHost {
         DispatchQueue.main.async { [weak self, weak controller] in
             guard let self, let controller else { return }
             let active = stillAtBreak() &&
-                UIApplication.shared.applicationState == .active &&
-                controller.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive &&
+                Self.isPlayableForeground(controller) &&
                 controller.presentedViewController == nil &&
                 controller.parent?.presentedViewController == nil &&
                 !controller.isBeingDismissed &&
@@ -80,6 +126,27 @@ final class GameBreakAdHost {
 #if DEBUG && REX_AD_INTEGRATION && targetEnvironment(simulator)
 import Network
 import SuperAwesome
+
+@MainActor
+private enum RexStagingProof {
+    enum State: String {
+        case awaiting, stagingConfigured, testLoadRequested, loaded, noFill, loadFailed, timedOut
+        case presentationAttempt, shown, displayFailed, loadedNotPresented, presentationUnconfirmed
+    }
+    static var state: State = .awaiting
+    static var isEnabled: Bool {
+        RexSuperAwesomeStage.isExplicitlyEnabled &&
+        ProcessInfo.processInfo.arguments.contains("--rex-ad-staging-proof")
+    }
+    static func record(_ next: State) {
+        guard isEnabled, state != .timedOut else { return }
+        state = next
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("rex-ad-staging-proof.txt")
+        // This file contains only app-defined enums, never URLs, payloads or user data.
+        try? (next.rawValue + "\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+}
 
 /// SuperAwesome's direct product, pinned at 10.2.6 in the isolated build.
 /// No production initialization, IDs, audience flags, adapters or credentials.
@@ -117,10 +184,18 @@ private final class RexSuperAwesomeStage {
     private func requestOnce() {
         guard Self.isExplicitlyEnabled, isOnline, case .idle = cache else { return }
         cache = .requesting
-        AwesomeAds.initSDK(configuration: Configuration(environment: .staging, logging: false, options: nil)) { [weak self] in
+        // The init call must precede ALL other SDK entry points, or the SDK can
+        // initialize itself with defaults on 10.2.6. No caller can supply config.
+        let config = Configuration(environment: .staging, logging: false, options: nil)
+        RexStagingProof.record(.stagingConfigured)
+        AwesomeAds.initSDK(configuration: config) { [weak self] in
             DispatchQueue.main.async {
                 guard let self, Self.isExplicitlyEnabled, case .requesting = self.cache else { return }
-                guard self.isOnline else { self.cache = .noFill; return }
+                guard self.isOnline, RexStagingProof.state != .timedOut else {
+                    self.cache = .noFill
+                    RexStagingProof.record(.noFill)
+                    return
+                }
                 InterstitialAd.setConfigurationStaging()
                 InterstitialAd.enableTestMode()
                 InterstitialAd.setOrientationLandscape()
@@ -128,18 +203,33 @@ private final class RexSuperAwesomeStage {
                 InterstitialAd.setParentalGate(true)
                 InterstitialAd.setCallback({ [weak self] id, event in
                     DispatchQueue.main.async {
-                        guard let self, id == Self.placement, case .requesting = self.cache else { return }
+                        guard let self, id == Self.placement else { return }
                         switch event {
                         case .adLoaded, .adAlreadyLoaded:
+                            guard case .requesting = self.cache else { return }
                             // Callback only fills the cache. Never present from it.
                             self.cache = .ready(until: ProcessInfo.processInfo.systemUptime + 90)
-                        case .adEmpty, .adFailedToLoad:
+                            RexStagingProof.record(.loaded)
+                        case .adEmpty:
+                            guard case .requesting = self.cache else { return }
                             self.cache = .noFill
+                            RexStagingProof.record(.noFill)
+                        case .adFailedToLoad:
+                            guard case .requesting = self.cache else { return }
+                            self.cache = .noFill
+                            RexStagingProof.record(.loadFailed)
+                        case .adShown:
+                            guard case .consumed = self.cache else { return }
+                            RexStagingProof.record(.shown)
+                        case .adFailedToShow:
+                            guard case .consumed = self.cache else { return }
+                            RexStagingProof.record(.displayFailed)
                         default:
                             break
                         }
                     }
                 }, forPlacement: Self.placement)
+                RexStagingProof.record(.testLoadRequested)
                 InterstitialAd.load(Self.placement)
             }
         }
@@ -157,11 +247,11 @@ private final class RexSuperAwesomeStage {
         }, show: { [weak self, weak controller] in
             guard let self, let controller, Self.isExplicitlyEnabled, self.isOnline,
                   case .ready(let until) = self.cache, ProcessInfo.processInfo.systemUptime < until,
-                  UIApplication.shared.applicationState == .active,
-                  controller.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive,
+                  GameBreakAdHost.isPlayableForeground(controller),
                   !controller.isBeingDismissed, controller.parent?.isBeingDismissed != true,
                   controller.presentedViewController == nil, InterstitialAd.hasAdAvailable() else { return false }
             self.cache = .consumed
+            RexStagingProof.record(.presentationAttempt)
             InterstitialAd.play(Self.placement, fromVC: controller)
             return true
         })
