@@ -3,11 +3,16 @@ import RexGameCore
 
 final class ModeSelectionViewController: UIViewController {
     private let store = EndlessRecordStore()
-    private let ads = GameBreakAdHost()
+    private let ads = GameBreakAdHost.configuredForBuild()
     private let rex = UIButton(type: .system)
     private let teddy = UIButton(type: .system)
 
     override var prefersStatusBarHidden: Bool { true }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        ads.prepareOutsideBreak()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
