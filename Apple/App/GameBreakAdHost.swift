@@ -144,7 +144,8 @@ private enum RexStagingProof {
         let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("rex-ad-staging-proof.txt")
         // This file contains only app-defined enums, never URLs, payloads or user data.
-        try? (next.rawValue + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let previous = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        try? (previous + next.rawValue + "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 }
 
@@ -182,7 +183,8 @@ private final class RexSuperAwesomeStage {
     }
 
     private func requestOnce() {
-        guard Self.isExplicitlyEnabled, isOnline, case .idle = cache else { return }
+        guard Self.isExplicitlyEnabled, isOnline, RexStagingProof.state != .timedOut,
+              case .idle = cache else { return }
         cache = .requesting
         // The init call must precede ALL other SDK entry points, or the SDK can
         // initialize itself with defaults on 10.2.6. No caller can supply config.
