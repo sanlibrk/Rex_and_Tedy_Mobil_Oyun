@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   capture:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +38,26 @@ jobs:
             | awk '{ printf("Total: %s seconds\n",$0); if ($0 < 12 || $0 > 48) exit 1 }' >> "$out/capture-report.txt"
           cat "$out/capture-report.txt"
           SHORT_CAPTURE
+          # Bound CoreSimulator boot and log the exact operation before each subprocess.
+          python3 - "$short_script" <<'BOOT_TIMEOUT'
+          from pathlib import Path
+          import sys
+          script = Path(sys.argv[1])
+          s = script.read_text()
+          old = 'xcrun simctl boot "$device"\nxcrun simctl bootstatus "$device" -b'
+          assert s.count(old) == 1
+          s = s.replace(old, """python3 - "$device" <<'SIM_BOOT'
+          import subprocess, sys
+          device = sys.argv[1]
+          for label, args, seconds in (
+              ("Booting selected iPhone Simulator", ["boot", device], 120),
+              ("Waiting for iPhone Simulator", ["bootstatus", device, "-b"], 360),
+          ):
+              print(label, flush=True)
+              subprocess.run(["xcrun", "simctl", *args], check=True, timeout=seconds)
+          SIM_BOOT""")
+          script.write_text(s)
+          BOOT_TIMEOUT
           bash -n "$short_script"
           bash "$short_script" "$RUNNER_TEMP/rex-preview"
       - name: Encrypt the preview before publishing the build artifact
