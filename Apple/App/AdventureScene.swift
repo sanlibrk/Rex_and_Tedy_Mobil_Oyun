@@ -9,6 +9,7 @@ final class AdventureScene: SKScene {
     enum Action: Hashable { case left, right, jump, interact }
     weak var hud: AdventureSceneHUD?
     private var game = Adventure()
+    private(set) var stage: StoryStage?
     private var held = Set<Action>()
     private var tapped = Set<Action>()
     private var assistUntil: TimeInterval = 0
@@ -18,6 +19,7 @@ final class AdventureScene: SKScene {
     private let plank = SKNode()
     private let bridge = SKNode()
     private let shadow = SKNode()
+    private var ferryNodes: [SKNode] = []
     private let teddy = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private let rex = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private lazy var rexFrames = ["Rex", "RexRunA", "RexRunB", "RexJump"].map(SKTexture.init(imageNamed:))
@@ -27,9 +29,25 @@ final class AdventureScene: SKScene {
     private var lastPhase: Phase?
 
     override func didMove(to view: SKView) {
-        guard world.parent == nil else { return }
-        backgroundColor = color(0x182D47)
-        addChild(world)
+        if world.parent == nil { addChild(world); buildStage() }
+    }
+
+    func configure(stage: StoryStage) {
+        self.stage = stage
+        game = Adventure(level: stage.level)
+        lastPhase = nil
+        lastFrame = nil
+        accumulator = 0
+        clearActions()
+        guard world.parent != nil else { return }
+        world.removeAllChildren()
+        [button, plank, bridge, shadow].forEach { $0.removeAllChildren() }
+        ferryNodes.removeAll()
+        buildStage()
+    }
+
+    private func buildStage() {
+        backgroundColor = color(palette.sky)
         addBackdrop()
         addTerrain()
         addStoryProps()
@@ -44,7 +62,7 @@ final class AdventureScene: SKScene {
         teddy.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         teddy.position = worldPoint(game.level.destination)
         teddy.zPosition = 4
-        world.addChild(teddy)
+        if stage == nil || stage?.isFinale == true { world.addChild(teddy) }
         render(time: 0)
     }
 
@@ -65,7 +83,7 @@ final class AdventureScene: SKScene {
 
     func begin() { game.start(); clearActions() }
     func restart() { game.retry(); clearActions() }
-    func reset() { game = Adventure(); game.start(); clearActions() }
+    func reset() { game = Adventure(level: game.level); game.start(); clearActions() }
 
     private func clearActions() {
         held.removeAll()
@@ -94,9 +112,14 @@ final class AdventureScene: SKScene {
         let scale = min(size.height / 425, size.width / 560)
         let viewWidth = size.width / scale
         let idealHeroScreenX = viewWidth * 0.34
-        let leftEdge = max(0, min(2530 - viewWidth, CGFloat(game.position.x) - idealHeroScreenX))
+        let leftEdge = max(0, min(CGFloat(game.level.farEdge) + 90 - viewWidth, CGFloat(game.position.x) - idealHeroScreenX))
+        let cameraRise = max(0, CGFloat(game.position.y) - 168)
         world.setScale(scale)
-        world.position = CGPoint(x: -leftEdge * scale, y: size.height * 0.26)
+        world.position = CGPoint(x: -leftEdge * scale, y: size.height * 0.26 - cameraRise * scale)
+        for (ferry, node) in zip(game.level.movingTerrain, ferryNodes) {
+            let bounds = ferry.platform(at: game.elapsed)
+            node.position = CGPoint(x: CGFloat((bounds.x0 + bounds.x1) / 2), y: CGFloat(bounds.y))
+        }
         rex.position = worldPoint(game.position)
         rex.xScale = CGFloat(game.facing)
         let running = game.phase == .escape || held.contains(.left) != held.contains(.right) || time < assistUntil
@@ -143,18 +166,31 @@ final class AdventureScene: SKScene {
         parent.addChild(shape)
     }
 
+    private var palette: (sky: UInt32, horizon: UInt32, ground: UInt32, ledge: UInt32, trim: UInt32) {
+        switch stage?.id.world {
+        case .pillowForest: return (0x252847, 0x414065, 0x5A536D, 0x79709A, 0xD8ADC3)
+        case .nightStation: return (0x17282D, 0x28434C, 0x655047, 0x846144, 0xE2B86B)
+        default: return (0x182D47, 0x213E5D, 0x614451, 0x996044, 0xE9AA6D)
+        }
+    }
+
     private func addBackdrop() {
-        box(world, x: 1250, y: 85, w: 2520, h: 220, radius: 0, fill: 0x213E5D, z: -9)
-        for i in 0..<33 {
-            let x = CGFloat(i * 83 + 24)
-            let y = CGFloat(160 + (i * 71) % 162)
+        let length = CGFloat(game.level.farEdge) + 120
+        box(world, x: length / 2, y: 165, w: length, h: 385, radius: 0, fill: palette.horizon, z: -9)
+        let count = Int(length / 106)
+        for i in 0..<count {
+            let x = CGFloat(i * 106 + 24)
+            let y = CGFloat(165 + (i * 71) % 250)
             disk(world, x: x, y: y, radius: CGFloat(1 + i % 3), fill: i % 4 == 0 ? 0xF8DB9D : 0x91AFCE, z: -8)
         }
-        disk(world, x: 478, y: 264, radius: 33, fill: 0xEAD9AF, z: -9)
-        for i in 0..<9 {
-            box(world, x: CGFloat(i * 300 + 100), y: 83, w: 220, h: CGFloat(90 + (i * 29) % 92), radius: 42, fill: i % 2 == 0 ? 0x344D6E : 0x2B4566, z: -7)
+        disk(world, x: min(length * 0.22, 670), y: 264, radius: 33, fill: 0xEAD9AF, z: -9)
+        for i in 0..<Int(length / 300 + 1) {
+            let fill: UInt32 = stage?.id.world == .pillowForest
+                ? (i % 2 == 0 ? 0x595779 : 0x4C486E)
+                : (stage?.id.world == .nightStation ? 0x35535D : (i % 2 == 0 ? 0x344D6E : 0x2B4566))
+            box(world, x: CGFloat(i * 300 + 100), y: 83, w: 220, h: CGFloat(90 + (i * 29) % 92), radius: 42, fill: fill, z: -7)
         }
-        box(world, x: 1250, y: -72, w: 2520, h: 202, radius: 0, fill: 0x121E31, z: -6)
+        box(world, x: length / 2, y: -72, w: length, h: 202, radius: 0, fill: 0x121E31, z: -6)
     }
 
     private func addTerrain() {
@@ -162,8 +198,8 @@ final class AdventureScene: SKScene {
             let x0 = CGFloat(terrain.x0), x1 = CGFloat(terrain.x1), y = CGFloat(terrain.y)
             let width = x1 - x0
             box(world, x: (x0 + x1) / 2, y: y - 23, w: width, h: 46, radius: 7,
-                fill: terrain.y > 30 ? 0x996044 : 0x614451, z: 0)
-            box(world, x: (x0 + x1) / 2, y: y - 4, w: width, h: 8, radius: 4, fill: 0xE9AA6D, z: 1)
+                fill: terrain.y > 30 ? palette.ledge : palette.ground, z: 0)
+            box(world, x: (x0 + x1) / 2, y: y - 4, w: width, h: 8, radius: 4, fill: palette.trim, z: 1)
             if terrain.y == 30 {
                 let ties = Int(width / 27)
                 for i in 0..<ties {
@@ -172,13 +208,27 @@ final class AdventureScene: SKScene {
             }
         }
 
+        for ferry in game.level.movingTerrain {
+            let node = SKNode()
+            let width = CGFloat(ferry.center.x1 - ferry.center.x0)
+            box(node, x: 0, y: -9, w: width, h: 18, radius: 8, fill: palette.ledge, z: 1)
+            box(node, x: 0, y: -3, w: width, h: 6, radius: 3, fill: 0xA9D0C4, z: 2)
+            world.addChild(node)
+            ferryNodes.append(node)
+        }
         world.addChild(bridge)
         world.addChild(shadow)
         box(shadow, x: -35, y: -20, w: 90, h: 112, radius: 12, fill: 0x4B3042)
         shadow.zPosition = 2
-        for ix in 0..<8 {
-            let x = CGFloat(game.level.bridge.x0) + 7.5 + CGFloat(ix * 15)
-            box(bridge, x: x, y: 22, w: 14, h: 16, radius: 2, fill: ix % 2 == 0 ? 0xECB763 : 0xD89355, z: 1)
+        let span = CGFloat(game.level.bridge.x1 - game.level.bridge.x0)
+        let pieceCount = max(Int((span / 15).rounded(.up)), 1)
+        let pieceWidth = span / CGFloat(pieceCount)
+        for ix in 0..<pieceCount {
+            let x = CGFloat(game.level.bridge.x0) + (CGFloat(ix) + 0.5) * pieceWidth
+            let odd: UInt32 = stage?.objective == .crossCanopy ? 0x816F9A : 0xD89355
+            let even: UInt32 = stage?.objective == .crossCanopy ? 0xCEACCE : 0xECB763
+            box(bridge, x: x, y: CGFloat(game.level.bridge.y) - 8, w: pieceWidth - 1,
+                h: 16, radius: 2, fill: ix % 2 == 0 ? even : odd, z: 1)
         }
         bridge.isHidden = true
     }
@@ -195,10 +245,17 @@ final class AdventureScene: SKScene {
         disk(start, x: 23, y: 7, radius: 10, fill: 0x27354C)
         disk(start, x: -26, y: 7, radius: 10, fill: 0x27354C)
 
-        box(world, x: 2360, y: 82, w: 200, h: 150, radius: 74, fill: 0x455578, z: -4)
-        box(world, x: 2360, y: 62, w: 140, h: 123, radius: 62, fill: 0x151F36, z: -3)
-        disk(world, x: 2400, y: 103, radius: 12, fill: 0xFECE7D, z: -2)
-        disk(world, x: 2400, y: 103, radius: 5, fill: 0xFDF0B3, z: -1)
+        let portalX = CGFloat(game.level.destination.x) + 60
+        let portalY = CGFloat(game.level.destination.y) - 30
+        box(world, x: portalX, y: portalY + 82, w: 200, h: 150, radius: 74, fill: 0x455578, z: -4)
+        box(world, x: portalX, y: portalY + 62, w: 140, h: 123, radius: 62, fill: 0x151F36, z: -3)
+        disk(world, x: portalX + 40, y: portalY + 103, radius: 12, fill: 0xFECE7D, z: -2)
+        disk(world, x: portalX + 40, y: portalY + 103, radius: 5, fill: 0xFDF0B3, z: -1)
+        if stage?.objective == .switchTracks {
+            let x = CGFloat(game.level.repair.x)
+            box(world, x: x, y: 51, w: 12, h: 42, radius: 4, fill: 0xBB7D54, z: 2)
+            box(world, x: x, y: 73, w: 26, h: 11, radius: 5, fill: 0xFED780, z: 3)
+        }
 
         let buttonPosition = worldPoint(game.level.button)
         button.position = CGPoint(x: buttonPosition.x, y: buttonPosition.y + 18)

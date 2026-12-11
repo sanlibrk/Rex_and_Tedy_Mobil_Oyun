@@ -6,18 +6,20 @@
 
 Rex ve Teddy birlikte bir oyuncak tren yolu kurar. Gece tren kendi kendine hareket eder ve Teddy’yi bilinmeyen bir tünele götürür. Sabah rayların yanında Teddy’nin düğmesini bulan Rex, arkadaşının bıraktığı ipuçlarını takip eder.
 
-## İlk bölüm
+## İki oyun modu
 
-Rex olarak rayları takip et, sandıklara sıçra ve eksik köprü parçasını bul. Köprüyü onardıktan sonra tempo artıyor: Rex’in aralıklardan atlayıp Teddy’ye ulaşması gerekiyor. Kaybedersen ücretsiz olarak yeniden başlayabilirsin.
+**Hikâye Modu:** Oyuncak Odası, Yastık Ormanı ve Gece İstasyonu’nda otuz bölüm. Rayları takip et, köprüleri onar ve Teddy’nin izini sür.
+
+**Sonsuz Koşu:** Rex’i veya Teddy’yi seç, giderek hızlanan rotada kendi rekorunu geç. İlerleme ve rekorlar cihazda kalır; hesap açmak gerekmez.
 
 **Platform:** Yatay ekranlı iPhone ve iPad. Hedef alt sürüm iOS/iPadOS 15.  
 **Diller:** Türkçe, İngilizce, Almanca, Fransızca, İtalyanca, İspanyolca, Rusça ve Arapça.  
-**Yayın hedefi:** Ücretsiz küresel App Store yayını. Şu an geliştirici prototipi; mağazada henüz yayımlanmadı.
+**Yayın hedefi:** Ücretsiz küresel App Store yayını. İki modu içeren bir geliştirme sürümü; mağazada henüz yayımlanmadı.
 
 ## Geliştirme
 
 `RexAndTeddy.xcodeproj` dosyasını Xcode’da aç, **RexAndTeddy** şemasını ve bir iPhone veya iPad simülatörü seç. Swift çekirdek testleri için deponun kökünde `swift test` çalıştır. [Mimari ve doğrulama](docs/architecture.md) ayrıntıları açıklar.
 
-iPhone 8 ve eski iPad’lerde akıcılık gerçek cihazda henüz doğrulanmadı. Prototip canlı reklam, üçüncü taraf takip yazılımı veya hesap girişi içermiyor. Ödüllü reklam ancak çocuklara yönelik yayın ve gizlilik koşulları karşılanırsa değerlendirilecek.
+iPhone 8 ve eski iPad’lerde akıcılık gerçek cihazda henüz doğrulanmadı. Prototip canlı reklam, üçüncü taraf takip yazılımı veya hesap girişi içermiyor. Çocuklara uygun reklamlar için üretim entegrasyonu henüz etkin değil. [Oyun tasarımı](docs/game-design.md) ve [yayın kontrol listesi](docs/release-checklist.md).
 
 **Kayıp Düğme**, Burak Şanlı’nın geliştirdiği *Rex and Teddy* serisinin ilk oyunudur.

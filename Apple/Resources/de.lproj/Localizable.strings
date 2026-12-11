@@ -16,3 +16,37 @@
 "finished.title" = "Teddy ist in Sicherheit!";
 "finished.body" = "Rex und Teddy sind wieder zusammen. Doch am anderen Ende des Tunnels leuchtet ein neues Licht.";
 "finished.replay" = "Noch mal spielen";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "Geschichte";
+"mode.endless" = "Endloslauf";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "Menü";
+"endless.points" = "Punkte: %@";
+"endless.tip" = "Springe über Lücken und sammle Knöpfe für Bonuspunkte.";
+"endless.best" = "Bestleistung: %@";
+"endless.start" = "Lauf starten";
+"endless.finish" = "Lauf beendet";
+"story.world" = "Welt %@";
+"story.level" = "Level %@";
+"story.locked" = "Gesperrt";
+"story.next" = "Nächstes Level";
+"story.complete" = "Abenteuer abgeschlossen!";
+"story.pick" = "Wähle ein freigeschaltetes Level.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Datenschutz";
+"privacy.body" = "Das Spiel läuft vollständig offline. Es gibt keine Werbung, Konten, Online-Ranglisten oder Nachverfolgung. Spielfortschritt und Bestleistungen bleiben auf diesem Gerät.";
+"privacy.close" = "Schließen";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Spielzeugzimmer";
+"story.world.2" = "Kissenwald";
+"story.world.3" = "Nachtbahnhof";
+"story.control.tie" = "Binden";
+"story.hint.tie" = "Geh zur Überquerung und tippe auf Binden.";
+"story.control.switch" = "Schalten";
+"story.hint.switch" = "Geh zum Hebel und tippe auf Schalten.";
+"story.intro" = "Finde den Knopf und das fehlende Stück. Überwinde dann das Hindernis.";
+"story.cleared" = "Level geschafft!";
+"story.unlocked" = "Das nächste Level ist freigeschaltet.";

@@ -16,3 +16,37 @@
 "finished.title" = "Teddy kurtuldu!";
 "finished.body" = "Rex ve Teddy yeniden bir arada. Ama tünelin diğer ucunda yeni bir ışık parlıyor.";
 "finished.replay" = "Tekrar oyna";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "Hikâye";
+"mode.endless" = "Sonsuz Koşu";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "Menü";
+"endless.points" = "Puan: %@";
+"endless.tip" = "Boşlukların üzerinden zıpla, ekstra puan için düğmeleri topla.";
+"endless.best" = "Kişisel rekor: %@";
+"endless.start" = "Koşuya başla";
+"endless.finish" = "Koşu sona erdi";
+"story.world" = "Dünya %@";
+"story.level" = "Bölüm %@";
+"story.locked" = "Kilitli";
+"story.next" = "Sonraki bölüm";
+"story.complete" = "Macera tamamlandı!";
+"story.pick" = "Açık bir bölüm seç.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Gizlilik";
+"privacy.body" = "Oyun tamamen çevrimdışı çalışır. Reklam, hesap, çevrimiçi sıralama ve takip yoktur. Hikâye ilerlemesi ve kişisel rekorlar bu cihazda kalır.";
+"privacy.close" = "Kapat";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Oyuncak Odası";
+"story.world.2" = "Yastık Ormanı";
+"story.world.3" = "Gece İstasyonu";
+"story.control.tie" = "Bağla";
+"story.hint.tie" = "Geçide yaklaş ve Bağla’ya dokun.";
+"story.control.switch" = "Değiştir";
+"story.hint.switch" = "Kola yaklaş ve Değiştir’e dokun.";
+"story.intro" = "Düğmeyi ve eksik parçayı bul, sonra engeli aş.";
+"story.cleared" = "Bölüm tamamlandı!";
+"story.unlocked" = "Sonraki bölüm açıldı.";

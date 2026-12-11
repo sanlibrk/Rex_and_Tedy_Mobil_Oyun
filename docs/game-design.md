@@ -1,6 +1,6 @@
 # Oyun tasarımı
 
-Bu belge ilk ticari sürümün kapsamını tarif eder. Mevcut GitHub prototipi ilk bölümü içerir; aşağıdaki modların tamamı henüz yayımlanmadı.
+Bu belge ilk ticari sürümün kapsamını tarif eder. Her iki modun ilk geliştirme sürümü depodadır. Bölüm derinliği, cihaz testleri, reklam entegrasyonu ve mağaza yayını ayrı iş kalemleridir.
 
 ## Hikâye Modu
 
@@ -22,4 +22,4 @@ Hikâyeden bağımsız açılır. Oyuncu **Rex** veya **Teddy** ile koşar, enge
 
 - Çocukların kolay okuyacağı sade arayüz, yetişkinler için isteğe bağlı zor rotalar.
 - iPhone 8 ve eski iPad’lerde gerçek cihaz doğrulaması, sekiz dil ve Arapça sağdan sola metin.
-- Ücretsiz App Store yayını. Çocuklara yönelik reklam uygunluğu doğrulanana kadar prototip reklamsızdır.
+- Ücretsiz App Store yayını. Tek ücretsiz uygulama. Uygun reklam varsa yalnız doğal aralarda gösterilir; ağ yoksa veya reklam yüklenmemişse oyun kesintisiz devam eder. Prototip canlı reklam içermez.

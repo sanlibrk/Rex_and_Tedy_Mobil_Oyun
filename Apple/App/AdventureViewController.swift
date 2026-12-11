@@ -5,6 +5,8 @@ import RexGameCore
 final class AdventureViewController: UIViewController, AdventureSceneHUD {
     private let canvas = SKView()
     private let scene = AdventureScene()
+    private var stage: StoryStage
+    private let progressStore: StoryProgressStore
     private let narration = UILabel()
     private let panel = UIStackView()
     private let titleLabel = UILabel()
@@ -13,6 +15,14 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
     private let controls = UIStackView()
     private let actionGroup = UIStackView()
     private var primaryAction: (() -> Void)?
+
+    init(stage: StoryStage, progressStore: StoryProgressStore) {
+        self.stage = stage
+        self.progressStore = progressStore
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { return nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -28,9 +38,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
             canvas.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         scene.scaleMode = .resizeFill
+        scene.configure(stage: stage)
         scene.hud = self
-        canvas.presentScene(scene)
         makeHUD()
+        canvas.presentScene(scene)
         show(phase: .intro)
     }
 
@@ -142,19 +153,43 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD {
         narration.isHidden = false
         controls.isHidden = false
         panel.isHidden = true
-        actionGroup.arrangedSubviews.first?.isHidden = phase != .repairBridge
+        if let interact = actionGroup.arrangedSubviews.first as? UIButton {
+            interact.isHidden = phase != .repairBridge
+            let title = L(stage.objective.interactionTitleKey)
+            interact.setTitle(title, for: .normal)
+            interact.accessibilityLabel = title
+        }
         switch phase {
         case .intro:
-            showPanel(L("intro.title"), L("intro.body"), L("intro.start")) { [weak self] in self?.scene.begin() }
+            let first = stage.id == StoryCampaign.first.id
+            let chapter = String.localizedStringWithFormat(L("story.level"), stage.id.number.formatted())
+            showPanel(first ? L("intro.title") : chapter, first ? L("intro.body") : L("story.intro"),
+                      L("intro.start")) { [weak self] in self?.scene.begin() }
         case .findButton: hint(L("hint.button"))
         case .findPlank: hint(L("hint.plank"))
-        case .repairBridge: hint(L("hint.repair"))
+        case .repairBridge: hint(L(stage.objective.interactionHintKey))
         case .escape: hint(L("hint.escape"))
         case .lost:
             showPanel(L("lost.title"), L("lost.body"), L("lost.retry")) { [weak self] in self?.scene.restart() }
         case .finished:
-            showPanel(L("finished.title"), L("finished.body"), L("finished.replay")) { [weak self] in self?.scene.reset() }
+            var progress = progressStore.load()
+            if progress.complete(stage.id) { progressStore.save(progress) }
+            if let next = StoryCampaign.next(after: stage.id), progress.isUnlocked(next.id) {
+                showPanel(L("story.cleared"), L("story.unlocked"), L("story.next")) { [weak self] in
+                    self?.play(next)
+                }
+            } else {
+                showPanel(L("story.complete"), L("finished.body"), L("finished.replay")) { [weak self] in
+                    self?.scene.reset()
+                }
+            }
         }
+    }
+
+    private func play(_ next: StoryStage) {
+        stage = next
+        scene.configure(stage: next)
+        show(phase: .intro)
     }
 
     private func hint(_ value: String) {

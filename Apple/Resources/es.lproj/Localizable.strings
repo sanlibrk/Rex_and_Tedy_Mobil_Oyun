@@ -16,3 +16,37 @@
 "finished.title" = "¡Teddy está a salvo!";
 "finished.body" = "Rex y Teddy están juntos de nuevo. Pero al otro extremo del túnel brilla una luz nueva.";
 "finished.replay" = "Volver a jugar";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "Historia";
+"mode.endless" = "Carrera sin fin";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "Menú";
+"endless.points" = "Puntuación: %@";
+"endless.tip" = "Salta los huecos y recoge botones para ganar puntos extra.";
+"endless.best" = "Récord personal: %@";
+"endless.start" = "Empezar a correr";
+"endless.finish" = "Carrera terminada";
+"story.world" = "Mundo %@";
+"story.level" = "Nivel %@";
+"story.locked" = "Bloqueado";
+"story.next" = "Siguiente nivel";
+"story.complete" = "¡Aventura completada!";
+"story.pick" = "Elige un nivel desbloqueado.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Privacidad";
+"privacy.body" = "El juego funciona totalmente sin conexión. No hay anuncios, cuentas, clasificaciones en línea ni seguimiento. El progreso y los récords se guardan en este dispositivo.";
+"privacy.close" = "Cerrar";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Cuarto de juguetes";
+"story.world.2" = "Bosque de almohadas";
+"story.world.3" = "Estación nocturna";
+"story.control.tie" = "Atar";
+"story.hint.tie" = "Acércate al paso y toca Atar.";
+"story.control.switch" = "Cambiar";
+"story.hint.switch" = "Acércate a la palanca y toca Cambiar.";
+"story.intro" = "Encuentra el botón y la pieza que falta, y supera el obstáculo.";
+"story.cleared" = "¡Nivel superado!";
+"story.unlocked" = "El siguiente nivel ya está disponible.";

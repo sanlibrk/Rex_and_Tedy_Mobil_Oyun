@@ -4,7 +4,7 @@
 
 - Temiz kurulumdan sonra uçak modunda her iki oyun modu açılmalı. Hesap, veri tabanı, uzaktan yapılandırma ve internet bağlantısı istenmemeli.
 - Bölüm ilerlemesi ve en yüksek puanlar uygulamaya ait yerel depolamada kalmalı. Kapatıp açınca korunmalı. Uygulama dışına bir kayıt kopyası veya kullanıcı kimliği gönderilmemeli.
-- Analitik, reklam SDK’sı, takip, hesap, gereksiz cihaz izinleri ve uygulama tarafından yönetilen bulut eşitlemesi bulunmamalı. Yeni bir bağımlılık eklenirse bu kontrol yeniden yapılmalı.
+- Analitik, takip, hesap, gereksiz cihaz izinleri ve uygulama tarafından yönetilen bulut eşitlemesi bulunmamalı. Prototipte etkin reklam SDK’sı yok. Yayımlanacak uygulamada sağlayıcı eklenirse çevrimdışı akış, zaman aşımı, yaşa uygunluk ve gerçek ağ trafiği yeniden doğrulanmalı.
 
 ## Apple incelemesi
 

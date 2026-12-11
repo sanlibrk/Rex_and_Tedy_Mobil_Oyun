@@ -16,3 +16,37 @@
 "finished.title" = "Teddy is safe!";
 "finished.body" = "Rex and Teddy are together again. But a new light is glowing at the other end of the tunnel.";
 "finished.replay" = "Play again";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "Story";
+"mode.endless" = "Endless Run";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "Menu";
+"endless.points" = "Score: %@";
+"endless.tip" = "Jump over gaps and collect buttons for bonus points.";
+"endless.best" = "Personal best: %@";
+"endless.start" = "Start running";
+"endless.finish" = "Run finished";
+"story.world" = "World %@";
+"story.level" = "Level %@";
+"story.locked" = "Locked";
+"story.next" = "Next level";
+"story.complete" = "Adventure complete!";
+"story.pick" = "Pick an unlocked level.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Privacy";
+"privacy.body" = "The game runs entirely offline. There are no ads, accounts, online leaderboards or tracking. Story progress and personal records stay on this device.";
+"privacy.close" = "Close";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Toy Room";
+"story.world.2" = "Pillow Forest";
+"story.world.3" = "Night Station";
+"story.control.tie" = "Tie";
+"story.hint.tie" = "Approach the crossing and tap Tie.";
+"story.control.switch" = "Switch";
+"story.hint.switch" = "Approach the lever and tap Switch.";
+"story.intro" = "Find the button and missing piece, then make it through the obstacle.";
+"story.cleared" = "Level cleared!";
+"story.unlocked" = "The next level is unlocked.";

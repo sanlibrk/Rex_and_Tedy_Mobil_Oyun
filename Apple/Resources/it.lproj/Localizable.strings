@@ -16,3 +16,37 @@
 "finished.title" = "Teddy è salvo!";
 "finished.body" = "Rex e Teddy sono di nuovo insieme. Ma in fondo al tunnel brilla una nuova luce.";
 "finished.replay" = "Gioca di nuovo";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "Storia";
+"mode.endless" = "Corsa infinita";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "Menu";
+"endless.points" = "Punteggio: %@";
+"endless.tip" = "Salta oltre i vuoti e raccogli bottoni per ottenere punti bonus.";
+"endless.best" = "Record personale: %@";
+"endless.start" = "Inizia a correre";
+"endless.finish" = "Corsa terminata";
+"story.world" = "Mondo %@";
+"story.level" = "Livello %@";
+"story.locked" = "Bloccato";
+"story.next" = "Prossimo livello";
+"story.complete" = "Avventura completata!";
+"story.pick" = "Scegli un livello sbloccato.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Privacy";
+"privacy.body" = "Il gioco funziona interamente offline. Non ci sono pubblicità, account, classifiche online o tracciamento. Progressi e record personali restano su questo dispositivo.";
+"privacy.close" = "Chiudi";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Stanza dei giocattoli";
+"story.world.2" = "Bosco dei cuscini";
+"story.world.3" = "Stazione notturna";
+"story.control.tie" = "Lega";
+"story.hint.tie" = "Avvicinati al passaggio e tocca Lega.";
+"story.control.switch" = "Aziona";
+"story.hint.switch" = "Avvicinati alla leva e tocca Aziona.";
+"story.intro" = "Trova il bottone e il pezzo mancante, poi supera l’ostacolo.";
+"story.cleared" = "Livello superato!";
+"story.unlocked" = "Hai sbloccato il livello successivo.";

@@ -82,20 +82,20 @@
     };
     000000000000000000000010 = {
       isa = PBXGroup;
-      children = (000000000000000000000001, 000000000000000000000002, 000000000000000000000003, 000000000000000000000004,);
+      children = (000000000000000000000001, 000000000000000000000002, 000000000000000000000003, 000000000000000000000004, 000000000000000000000029, 00000000000000000000002A, 00000000000000000000002B, 000000000000000000000031,);
       path = App;
       sourceTree = "<group>";
     };
     000000000000000000000011 = {
       isa = PBXSourcesBuildPhase;
       buildActionMask = 2147483647;
-      files = (000000000000000000000007, 000000000000000000000008, 000000000000000000000009, 00000000000000000000000A,);
+      files = (000000000000000000000007, 000000000000000000000008, 000000000000000000000009, 00000000000000000000000A, 00000000000000000000002C, 00000000000000000000002D, 00000000000000000000002E, 000000000000000000000032,);
       runOnlyForDeploymentPostprocessing = 0;
     };
     000000000000000000000012 = {
       isa = PBXResourcesBuildPhase;
       buildActionMask = 2147483647;
-      files = (00000000000000000000000B, 00000000000000000000000D,);
+      files = (00000000000000000000000B, 00000000000000000000000D, 000000000000000000000030,);
       runOnlyForDeploymentPostprocessing = 0;
     };
     000000000000000000000013 = {
@@ -180,7 +180,7 @@
     };
     00000000000000000000001F = {
       isa = PBXGroup;
-      children = (000000000000000000000020,);
+      children = (000000000000000000000020, 00000000000000000000002F,);
       path = Resources;
       sourceTree = "<group>";
     };
@@ -245,6 +245,56 @@
       name = ar;
       path = "ar.lproj/Localizable.strings";
       sourceTree = "<group>";
+    };
+    000000000000000000000029 = {
+      isa = PBXFileReference;
+      lastKnownFileType = sourcecode.swift;
+      path = ModeSelectionViewController.swift;
+      sourceTree = "<group>";
+    };
+    00000000000000000000002C = {
+      isa = PBXBuildFile;
+      fileRef = 000000000000000000000029;
+    };
+    00000000000000000000002A = {
+      isa = PBXFileReference;
+      lastKnownFileType = sourcecode.swift;
+      path = EndlessViewController.swift;
+      sourceTree = "<group>";
+    };
+    00000000000000000000002D = {
+      isa = PBXBuildFile;
+      fileRef = 00000000000000000000002A;
+    };
+    00000000000000000000002B = {
+      isa = PBXFileReference;
+      lastKnownFileType = sourcecode.swift;
+      path = EndlessScene.swift;
+      sourceTree = "<group>";
+    };
+    00000000000000000000002E = {
+      isa = PBXBuildFile;
+      fileRef = 00000000000000000000002B;
+    };
+    00000000000000000000002F = {
+      isa = PBXFileReference;
+      lastKnownFileType = text.xml;
+      path = PrivacyInfo.xcprivacy;
+      sourceTree = "<group>";
+    };
+    000000000000000000000030 = {
+      isa = PBXBuildFile;
+      fileRef = 00000000000000000000002F;
+    };
+    000000000000000000000031 = {
+      isa = PBXFileReference;
+      lastKnownFileType = sourcecode.swift;
+      path = StorySelectionViewController.swift;
+      sourceTree = "<group>";
+    };
+    000000000000000000000032 = {
+      isa = PBXBuildFile;
+      fileRef = 000000000000000000000031;
     };
   };
   rootObject = 00000000000000000000001E;

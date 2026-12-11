@@ -16,3 +16,37 @@
 "finished.title" = "Тедди в безопасности!";
 "finished.body" = "Рекс и Тедди снова вместе. Но на другом конце туннеля загорелся новый свет.";
 "finished.replay" = "Играть снова";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "История";
+"mode.endless" = "Бесконечный забег";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "Меню";
+"endless.points" = "Очки: %@";
+"endless.tip" = "Перепрыгивай провалы и собирай пуговицы за дополнительные очки.";
+"endless.best" = "Личный рекорд: %@";
+"endless.start" = "Начать забег";
+"endless.finish" = "Забег завершён";
+"story.world" = "Мир %@";
+"story.level" = "Уровень %@";
+"story.locked" = "Закрыт";
+"story.next" = "Следующий уровень";
+"story.complete" = "Приключение завершено!";
+"story.pick" = "Выбери открытый уровень.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Конфиденциальность";
+"privacy.body" = "Игра работает без интернета. В ней нет рекламы, аккаунтов, сетевых рейтингов и отслеживания. Прогресс и личные рекорды остаются на этом устройстве.";
+"privacy.close" = "Закрыть";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Комната игрушек";
+"story.world.2" = "Лес подушек";
+"story.world.3" = "Ночная станция";
+"story.control.tie" = "Связать";
+"story.hint.tie" = "Подойди к переправе и нажми «Связать».";
+"story.control.switch" = "Перевести";
+"story.hint.switch" = "Подойди к рычагу и нажми «Перевести».";
+"story.intro" = "Найди пуговицу и недостающую деталь, а затем преодолей препятствие.";
+"story.cleared" = "Уровень пройден!";
+"story.unlocked" = "Следующий уровень открыт.";

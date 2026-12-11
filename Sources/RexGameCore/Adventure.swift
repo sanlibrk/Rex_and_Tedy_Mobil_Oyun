@@ -1,3 +1,5 @@
+import Foundation
+
 public struct Position: Equatable {
     public var x: Double
     public var y: Double
@@ -8,7 +10,7 @@ public struct Position: Equatable {
     }
 }
 
-public struct Platform {
+public struct Platform: Equatable {
     public let x0: Double
     public let x1: Double
     public let y: Double
@@ -19,6 +21,26 @@ public struct Platform {
     }
 }
 
+/// A horizontally moving support, evaluated on the same fixed clock as the player.
+/// Its initial rectangle remains the center of the oscillation.
+public struct MovingPlatform {
+    public let center: Platform
+    public let travel: Double
+    public let period: Double
+
+    public init(center: Platform, travel: Double, period: Double) {
+        precondition(travel >= 0 && period > 0)
+        self.center = center
+        self.travel = travel
+        self.period = period
+    }
+
+    public func platform(at elapsed: Double) -> Platform {
+        let delta = travel * sin((elapsed / period) * 2 * .pi)
+        return Platform(center.x0 + delta, center.x1 + delta, center.y)
+    }
+}
+
 public struct Level {
     public let terrain: [Platform]
     public let bridge: Platform
@@ -26,6 +48,27 @@ public struct Level {
     public let plank: Position
     public let repair: Position
     public let destination: Position
+    public let spawn: Position
+    public let movingTerrain: [MovingPlatform]
+    public let runSpeed: Double
+    public let chaseSpeed: Double
+
+    public init(terrain: [Platform], bridge: Platform, button: Position, plank: Position,
+                repair: Position, destination: Position, spawn: Position = Position(66, 30),
+                movingTerrain: [MovingPlatform] = [], runSpeed: Double = 280, chaseSpeed: Double = 230) {
+        self.terrain = terrain
+        self.bridge = bridge
+        self.button = button
+        self.plank = plank
+        self.repair = repair
+        self.destination = destination
+        self.spawn = spawn
+        self.movingTerrain = movingTerrain
+        self.runSpeed = runSpeed
+        self.chaseSpeed = chaseSpeed
+    }
+
+    public var farEdge: Double { max(destination.x + 140, terrain.map(\.x1).max() ?? 0) }
 
     public static let lostButton = Level(
         terrain: [
@@ -63,6 +106,8 @@ public struct Adventure {
     public private(set) var facing = 1.0
     public private(set) var collapseX: Double = 810
     public private(set) var grounded = true
+    public private(set) var elapsed = 0.0
+    private var movingSupport: Int?
     private var velocityY = 0.0
     private var jumpBuffer = 0.0
     private var groundGrace = 0.0
@@ -70,6 +115,8 @@ public struct Adventure {
 
     public init(level: Level = .lostButton) {
         self.level = level
+        position = level.spawn
+        collapseX = level.repair.x - 90
     }
 
     public mutating func start() {
@@ -80,7 +127,8 @@ public struct Adventure {
     // Free retry remains available regardless of any optional reward capability.
     public mutating func retry() {
         guard phase == .lost else { return }
-        position = Position(66, 30)
+        position = level.spawn
+        elapsed = 0
         resetMotion()
         reachedRepair = false
         phase = .findButton
@@ -101,7 +149,8 @@ public struct Adventure {
         velocityY = 0
         jumpBuffer = 0
         groundGrace = 0
-        collapseX = 810
+        collapseX = level.repair.x - 90
+        movingSupport = nil
     }
 
     // The presentation drives this at a fixed interval; the cap prevents a frame
@@ -110,6 +159,13 @@ public struct Adventure {
         guard phase != .intro, phase != .lost, phase != .finished,
               elapsed.isFinite, elapsed > 0 else { return }
         let dt = min(elapsed, 1.0 / 30.0)
+        let previousClock = self.elapsed
+        self.elapsed += dt
+        var carry = 0.0
+        if let support = movingSupport, grounded {
+            let ferry = level.movingTerrain[support]
+            carry = ferry.platform(at: self.elapsed).x0 - ferry.platform(at: previousClock).x0
+        }
         let dir = input.direction.isFinite ? max(-1, min(1, input.direction)) : 0
         if input.jump { jumpBuffer = 0.13 } else { jumpBuffer = max(0, jumpBuffer - dt) }
         groundGrace = grounded ? 0.10 : max(0, groundGrace - dt)
@@ -123,21 +179,32 @@ public struct Adventure {
         let escaping = phase == .escape
         let motion = escaping ? 1.0 : dir
         if motion != 0 { facing = motion > 0 ? 1 : -1 }
-        let advance = motion * (escaping ? 280 : 210) * dt
+        let advance = motion * (escaping ? level.runSpeed : 210) * dt + carry
         // Don't let a single horizontal frame skip over key pickups; fixed steps
         // make these small contact windows predictable.
-        let nextX = max(19, min(2430, position.x + advance))
+        let nextX = max(19, min(level.farEdge - 10, position.x + advance))
         velocityY -= 1050 * dt
         let oldY = position.y
         let nextY = oldY + velocityY * dt
         position = Position(nextX, nextY)
         grounded = false
+        movingSupport = nil
         if velocityY <= 0 {
             let supports = escaping ? level.terrain + [level.bridge] : level.terrain
-            if let floor = supports.filter({
+            let floor = supports.filter {
                 nextX >= $0.x0 && nextX <= $0.x1 && oldY >= $0.y && nextY <= $0.y
-            }).max(by: { $0.y < $1.y }) {
-                position.y = floor.y
+            }.max(by: { $0.y < $1.y })
+            var landingY = floor?.y ?? -Double.infinity
+            for (index, moving) in level.movingTerrain.enumerated() {
+                let ferry = moving.platform(at: self.elapsed)
+                if nextX >= ferry.x0, nextX <= ferry.x1, oldY >= ferry.y,
+                   nextY <= ferry.y, ferry.y > landingY {
+                    landingY = ferry.y
+                    movingSupport = index
+                }
+            }
+            if landingY.isFinite {
+                position.y = landingY
                 velocityY = 0
                 grounded = true
             }
@@ -153,7 +220,7 @@ public struct Adventure {
             phase = .escape
             collapseX = level.repair.x - 90
         case .escape:
-            collapseX += 230 * dt
+            collapseX += level.chaseSpeed * dt
             if near(level.destination, x: 45, y: 80) { phase = .finished }
             else if position.x < collapseX { phase = .lost }
         default: break

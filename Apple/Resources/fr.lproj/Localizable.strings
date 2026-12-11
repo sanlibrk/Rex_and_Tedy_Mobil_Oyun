@@ -16,3 +16,37 @@
 "finished.title" = "Teddy est sauvé !";
 "finished.body" = "Rex et Teddy sont de nouveau ensemble. Mais une nouvelle lumière brille à l’autre bout du tunnel.";
 "finished.replay" = "Rejouer";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "Histoire";
+"mode.endless" = "Course sans fin";
+"mode.best" = "%1$@ : %2$@";
+"mode.home" = "Menu";
+"endless.points" = "Score : %@";
+"endless.tip" = "Saute par-dessus les trous et ramasse des boutons bonus.";
+"endless.best" = "Record personnel : %@";
+"endless.start" = "Lancer la course";
+"endless.finish" = "Course terminée";
+"story.world" = "Monde %@";
+"story.level" = "Niveau %@";
+"story.locked" = "Verrouillé";
+"story.next" = "Niveau suivant";
+"story.complete" = "Aventure terminée !";
+"story.pick" = "Choisis un niveau débloqué.";
+
+/* Offline privacy notice. */
+"privacy.title" = "Confidentialité";
+"privacy.body" = "Le jeu fonctionne entièrement hors ligne, sans publicité, compte, classement en ligne ni suivi. Ta progression et tes records restent sur cet appareil.";
+"privacy.close" = "Fermer";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "Salle de jeux";
+"story.world.2" = "Forêt de coussins";
+"story.world.3" = "Gare nocturne";
+"story.control.tie" = "Nouer";
+"story.hint.tie" = "Approche du passage et touche Nouer.";
+"story.control.switch" = "Basculer";
+"story.hint.switch" = "Approche du levier et touche Basculer.";
+"story.intro" = "Trouve le bouton et la pièce manquante, puis franchis l’obstacle.";
+"story.cleared" = "Niveau réussi !";
+"story.unlocked" = "Le niveau suivant est débloqué.";

@@ -16,3 +16,37 @@
 "finished.title" = "تيدي بأمان!";
 "finished.body" = "اجتمع ريكس وتيدي من جديد، لكن ضوءًا جديدًا يلمع عند الطرف الآخر من النفق.";
 "finished.replay" = "العب مجددًا";
+
+/* Mode selector, story navigation and endless run. */
+"mode.story" = "القصة";
+"mode.endless" = "الركض بلا نهاية";
+"mode.best" = "%1$@: %2$@";
+"mode.home" = "القائمة";
+"endless.points" = "النقاط: %@";
+"endless.tip" = "اقفز فوق الفجوات واجمع الأزرار لتحصل على نقاط إضافية.";
+"endless.best" = "أفضل نتيجة شخصية: %@";
+"endless.start" = "ابدأ الركض";
+"endless.finish" = "انتهى الركض";
+"story.world" = "العالم %@";
+"story.level" = "المستوى %@";
+"story.locked" = "مغلق";
+"story.next" = "المستوى التالي";
+"story.complete" = "اكتملت المغامرة!";
+"story.pick" = "اختر مستوى متاحًا.";
+
+/* Offline privacy notice. */
+"privacy.title" = "الخصوصية";
+"privacy.body" = "تعمل اللعبة دون اتصال بالإنترنت. لا توجد إعلانات أو حسابات أو لوحات ترتيب عبر الإنترنت أو تتبّع. يبقى تقدم القصة وأفضل النتائج على هذا الجهاز.";
+"privacy.close" = "إغلاق";
+
+/* Story chapter names and objectives. */
+"story.world.1" = "غرفة الألعاب";
+"story.world.2" = "غابة الوسائد";
+"story.world.3" = "محطة الليل";
+"story.control.tie" = "اربط";
+"story.hint.tie" = "اقترب من المعبر واضغط على اربط.";
+"story.control.switch" = "حوّل";
+"story.hint.switch" = "اقترب من الذراع واضغط على حوّل.";
+"story.intro" = "اعثر على الزر والقطعة الناقصة، ثم تجاوز العقبة.";
+"story.cleared" = "أُكمل المستوى!";
+"story.unlocked" = "فُتح المستوى التالي.";
