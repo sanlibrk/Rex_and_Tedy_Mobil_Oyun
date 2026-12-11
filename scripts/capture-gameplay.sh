@@ -12,6 +12,52 @@ if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
   brew install ffmpeg
 fi
 
+# Build a capture-only variant of the same native scene; no patch to production sources.
+python3 - <<'SWIFT_CAPTURE'
+from pathlib import Path
+p = Path("Apple/App/AdventureScene.swift")
+s = p.read_text()
+needle = "    override func didChangeSize("
+assert s.count(needle) == 1
+s = s.replace("import SpriteKit\n", "import SpriteKit\nimport UIKit\n", 1)
+addition = '''    #if REX_GAMEPLAY_CAPTURE && targetEnvironment(simulator)
+    private var previewFrameTime: TimeInterval = -.infinity
+    private var previewFrameNumber = 0
+
+    override func didFinishUpdate() {
+        guard captureReplay != nil, let view, size.width > 0, size.height > 0,
+              let time = lastFrame, time - previewFrameTime >= 0.10,
+              previewFrameNumber < 700 else { return }
+        previewFrameTime = time
+        let index = previewFrameNumber
+        previewFrameNumber += 1
+        let crop = CGRect(x: -size.width * anchorPoint.x,
+                          y: -size.height * anchorPoint.y,
+                          width: size.width, height: size.height)
+        guard let frame = view.texture(from: self, crop: crop)?.cgImage() else { return }
+        let filename = String(format: "%05d.jpg", index)
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("rex-preview-frames", isDirectory: true)
+        let url = directory.appendingPathComponent(filename)
+        let scale = min(1, 960 / CGFloat(frame.width))
+        let scaled = CGSize(width: floor(CGFloat(frame.width) * scale),
+                            height: floor(CGFloat(frame.height) * scale))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let jpeg = UIGraphicsImageRenderer(size: scaled, format: format)
+            .jpegData(withCompressionQuality: 0.78) { _ in
+                UIImage(cgImage: frame).draw(in: CGRect(origin: .zero, size: scaled))
+            }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
+        try? jpeg.write(to: url, options: .atomic)
+    }
+    #endif
+
+'''
+p.write_text(s.replace(needle, addition + needle, 1))
+SWIFT_CAPTURE
+
 bundle=com.sanlibrk.rexandteddy
 xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy \
   -configuration Debug -destination 'generic/platform=iOS Simulator' \
@@ -33,69 +79,10 @@ xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$out/build/Build/Products/Debug-iphonesimulator/RexAndTeddy.app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
-cat > "$raw/record.py" <<'RECORD_PY'
-import pathlib, subprocess, sys, time
-
-device, movie, stop = sys.argv[1:]
-stop = pathlib.Path(stop)
-folder = pathlib.Path(movie + ".frames")
-folder.mkdir(exist_ok=True)
-frames = []
-started = time.monotonic()
-errors = []
-while not stop.exists() and time.monotonic() - started < 270:
-    sample = time.monotonic()
-    path = folder / ("%05d.png" % len(frames))
-    try:
-        result = subprocess.run(
-            ["xcrun", "simctl", "io", device, "screenshot", str(path)],
-            capture_output=True, text=True, timeout=6,
-        )
-        if result.returncode == 0 and path.is_file() and path.stat().st_size > 0:
-            frames.append((path.name, sample))
-        else:
-            errors.append(result.stderr.strip())
-    except subprocess.TimeoutExpired:
-        errors.append("Simulator screenshot timed out")
-    if len(errors) >= 5 and len(frames) < 2:
-        break
-    time.sleep(max(0.0, 0.12 - (time.monotonic() - sample)))
-ended = time.monotonic()
-if len(frames) < 10 or not stop.exists():
-    sys.exit("Insufficient Simulator frames (%d): %s" % (len(frames), errors[-5:]))
-times = [t for _, t in frames[1:]] + [ended]
-playlist = folder / "frames.ffconcat"
-with playlist.open("w") as f:
-    f.write("ffconcat version 1.0\n")
-    for (name, timepoint), next_time in zip(frames, times):
-        f.write("file '%s'\nduration %.4f\n" % (name, max(0.04, next_time - timepoint)))
-    f.write("file '%s'\n" % frames[-1][0])
-print("Captured %d actual frames over %.2f seconds" % (len(frames), ended-started), flush=True)
-subprocess.run(
-    ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
-     "-i", str(playlist), "-vf", "fps=24,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "19", "-pix_fmt", "yuv420p", movie],
-    check=True, timeout=180,
-)
-RECORD_PY
-record_pid=
-record_stop=
-stop_recording() {
-  if [ -n "$record_pid" ]; then
-    local code=0
-    : > "$record_stop"
-    wait "$record_pid" || code=$?
-    record_pid=
-    return "$code"
-  fi
-}
-trap 'stop_recording || true' EXIT
-trap 'exit 130' INT TERM
-
 {
   printf 'Source: %s\n' "$(git rev-parse HEAD)"
   printf 'Simulator: %s\n' "$device"
-  printf '%s\n' 'Actual iPhone Simulator display frames with measured capture timing; fixed 60 Hz automated inputs; not a physical device.'
+  printf '%s\n' 'Actual SpriteKit scene render from iPhone Simulator using automated controls; HUD excluded. Not a physical device.'
 } > "$out/capture-report.txt"
 : > "$raw/playlist.txt"
 
@@ -104,7 +91,9 @@ capture() {
   local marker movie status="" start=0 payload=""
   marker="$container/Documents/rex-capture-$clip.txt"
   movie="$raw/$clip.mov"
+  xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
   rm -f "$marker" "$movie"
+  rm -rf "$container/Documents/rex-preview-frames"
   if [ -r "scripts/replays/$clip.json" ]; then
     payload=$(cat "scripts/replays/$clip.json")
   fi
@@ -113,11 +102,8 @@ capture() {
     -AppleLanguages '(tr)' -AppleLocale tr_TR --rex-capture "$clip"
   # Start after iOS changes the display to the game's landscape orientation.
   sleep 2
-  record_stop="$raw/$clip.stop"
-  rm -f "$record_stop"
-  printf 'Recording %s\n' "$clip"
-  python3 "$raw/record.py" "$device" "$movie" "$record_stop" > "$raw/$clip.log" 2>&1 &
-  record_pid=$!
+  frames="$container/Documents/rex-preview-frames"
+  printf 'Recording %s from native SpriteKit renderer\n' "$clip"
   if [ -z "$expected" ]; then
     sleep "$finishing"
     status="menu"
@@ -127,7 +113,6 @@ capture() {
         status=$(cat "$marker")
         break
       fi
-      kill -0 "$record_pid" || { cat "$raw/$clip.log" >&2; exit 1; }
       sleep 1
     done
     case "$status" in
@@ -136,10 +121,12 @@ capture() {
     esac
     sleep "$finishing"
   fi
-  printf 'Finalizing %s\n' "$clip"
-  stop_recording || { cat "$raw/$clip.log" >&2; exit 1; }
-  test -s "$movie" || { cat "$raw/$clip.log" >&2; exit 1; }
-  cat "$raw/$clip.log"
+  xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
+  count=$(find "$frames" -name '*.jpg' | wc -l)
+  printf 'Captured %s native scene frames for %s\n' "$count" "$clip"
+  test "$count" -ge 40
+  ffmpeg -nostdin -v error -y -framerate 10 -pattern_type glob -i "$frames/*.jpg" \
+    -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2' -c:v libx264 -preset ultrafast -crf 19 -pix_fmt yuv420p "$movie"
   if [ "$trim" -gt 0 ]; then
     start=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$movie" \
       | awk -v keep="$trim" '{ if ($0 > keep) printf "%.3f", $0-keep; else print 0 }')
