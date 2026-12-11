@@ -46,15 +46,15 @@ jobs:
           for scene in menu tutorial chase rex; do
             xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
             if [ "$scene" = menu ]; then
-              args=()
+              args=(-AppleLanguages '(tr)' -AppleLocale tr_TR)
               replay=""
             else
-              args=(--rex-capture "$scene")
+              args=(-AppleLanguages '(tr)' -AppleLocale tr_TR --rex-capture "$scene")
               replay=""
               if [ -f "scripts/replays/$scene.json" ]; then replay=$(cat "scripts/replays/$scene.json"); fi
             fi
             SIMCTL_CHILD_REX_CAPTURE_ROUTE="$replay" xcrun simctl launch "$device" "$bundle" \
-              -AppleLanguages '(tr)' -AppleLocale tr_TR "${args[@]}"
+              "${args[@]}"
             case "$scene" in chase) sleep 12 ;; *) sleep 5 ;; esac
             python3 - "$device" "$out/$scene.png" <<'STILL'
           import subprocess, sys
