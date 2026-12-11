@@ -72,6 +72,6 @@
 "story.room.switches.title" = "Verborgener Übergang";
 "story.room.switches.hint" = "Betätige die leuchtenden Hebel der Reihe nach, um den Übergang zu öffnen.";
 "story.room.switches.control" = "Ziehen";
-"story.world.1.ending" = "Der letzte Raum führt zu einem Tunnel unter den Kissen. Eine neue Spur weist in den Wald.";
-"story.world.2.ending" = "Die Spuren führen Rex aus dem Wald. Hinter dem letzten Übergang wartet der Nachtbahnhof.";
-"story.world.3.ending" = "Rex und Teddy sind wieder zusammen. Am anderen Ende des Tunnels leuchtet ein neues Licht.";
+"story.world.1.ending" = "Teddy hat den Knopf nicht verloren. Sie ließ ihn an den Gleisen zurück. Ihre Spur führt Rex in den Kissenwald.";
+"story.world.2.ending" = "Teddy zieht drinnen am Hebel und öffnet den Durchgang. Jetzt ist der Weg zum Nachtbahnhof frei.";
+"story.world.3.ending" = "Rex findet Teddy. Auf ihrem Heimweg flackert am Ende des Tunnels ein kleines Licht.";

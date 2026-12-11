@@ -72,6 +72,6 @@
 "story.room.switches.title" = "Le passage caché";
 "story.room.switches.hint" = "Actionne les leviers lumineux dans l’ordre pour ouvrir le passage.";
 "story.room.switches.control" = "Tirer";
-"story.world.1.ending" = "La dernière salle donne sur un tunnel sous les coussins. Un nouvel indice montre le chemin de la forêt.";
-"story.world.2.ending" = "Les indices guident Rex hors de la forêt. Au-delà du dernier passage se trouve la gare nocturne.";
-"story.world.3.ending" = "Rex et Teddy sont de nouveau ensemble. Une nouvelle lumière brille au bout du tunnel.";
+"story.world.1.ending" = "Teddy n’a pas perdu le bouton. Elle l’a laissé près des rails pour que Rex retrouve sa piste vers la Forêt de coussins.";
+"story.world.2.ending" = "De l’intérieur, Teddy actionne le levier et ouvre le passage. Rex peut enfin rejoindre la Gare nocturne.";
+"story.world.3.ending" = "Rex retrouve Teddy. Sur le chemin du retour, une petite lumière vacille au bout du tunnel.";

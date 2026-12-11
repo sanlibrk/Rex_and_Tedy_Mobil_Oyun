@@ -72,6 +72,6 @@
 "story.room.switches.title" = "Gizli geçit";
 "story.room.switches.hint" = "Geçidi açmak için parlayan kolları sırayla çek.";
 "story.room.switches.control" = "Çek";
-"story.world.1.ending" = "Son oda yastıkların altındaki bir tünele açılıyor. Yeni bir ipucu ormanı işaret ediyor.";
-"story.world.2.ending" = "İpuçları Rex’i ormandan çıkarıyor. Son geçidin ötesinde gece istasyonu bekliyor.";
-"story.world.3.ending" = "Rex ve Teddy yeniden bir arada. Tünelin öbür ucunda yeni bir ışık yanıyor.";
+"story.world.1.ending" = "Teddy düğmeyi kaybetmemişti. Rex izini bulsun diye onu raylara bırakmıştı. İz, Yastık Ormanı’na uzanıyor.";
+"story.world.2.ending" = "Teddy içeriden kolu çekip geçidi açtı. Rex’in Gece İstasyonu’na giden yolu artık açık.";
+"story.world.3.ending" = "Rex, Teddy’yi buldu. Birlikte eve dönerlerken tünelin ucunda küçük bir ışık yanıp söndü.";

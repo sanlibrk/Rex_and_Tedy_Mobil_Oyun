@@ -33,7 +33,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.sanlibrk.rexandteddy
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist"
-          lipo -verify_arch arm64 "$app/RexAndTeddy"
+          xcrun lipo "$app/RexAndTeddy" -verify_arch arm64
           ditto -c -k --keepParent "$RUNNER_TEMP/RexAndTeddy.xcarchive" "$RUNNER_TEMP/RexAndTeddy-unsigned.xcarchive.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -65,7 +65,7 @@ jobs:
           print(next(v["udid"] for name in choices for v in devices if v["name"].startswith(name)))')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
-          xcrun simctl status_bar "$id" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl status_bar "$id" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState discharging --batteryLevel 100
           xcrun simctl install "$id" "$RUNNER_TEMP/rex-build/Build/Products/Release-iphonesimulator/RexAndTeddy.app"
           xcrun simctl launch "$id" com.sanlibrk.rexandteddy
           sleep 4

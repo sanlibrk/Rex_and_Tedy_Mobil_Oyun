@@ -72,6 +72,6 @@
 "story.room.switches.title" = "The hidden crossing";
 "story.room.switches.hint" = "Activate the glowing levers in order to open the crossing.";
 "story.room.switches.control" = "Pull";
-"story.world.1.ending" = "The last room opens onto a tunnel under the pillows. A fresh clue points into the forest.";
-"story.world.2.ending" = "The clues lead Rex out of the forest. Beyond the last crossing, the night station waits.";
-"story.world.3.ending" = "Rex and Teddy are together again. A new light glows at the far end of the tunnel.";
+"story.world.1.ending" = "Teddy hadn’t lost the button. She left it by the tracks so Rex could follow her trail into the Pillow Forest.";
+"story.world.2.ending" = "Teddy pulls a lever from inside and opens the way for Rex. He can reach the Night Station now.";
+"story.world.3.ending" = "Rex finds Teddy, and they head home together. At the far end of the tunnel, a little light flickers.";

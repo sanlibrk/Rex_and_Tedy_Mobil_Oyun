@@ -1,6 +1,6 @@
 # Rex and Teddy · App Store gönderim dosyası
 
-Durum: mağaza metinleri taslak. Bu belge bir Apple kaydı, yükleme, inceleme başvurusu veya yayın değildir. Hazırlanan aday reklamsızdır; reklam sağlayıcısı, üçüncü taraf reklam yazılımı ve canlı reklam bu paketin dışındadır.
+Durum: mağaza metinleri taslak. Bu belge bir Apple kaydı, yükleme, inceleme başvurusu veya yayın değildir. İlk ticari yayın **ücretsiz ve reklamlı** planlanıyor. Reklamsız cihaz arşivi yalnız teknik doğrulama ve oynanış önizlemesi içindir; yayın adayı değildir. Çevrimdışı iki mod da çalışır ve hesap gerekmez.
 
 ## Sürüm
 
@@ -55,13 +55,13 @@ Un tren de juguete lleva a Teddy a un túnel misterioso. Sigue las pistas con Re
 ### العربية
 يأخذ قطار ألعاب تيدي إلى نفق غامض. ساعد ريكس على تتبع الأدلة عبر 30 مرحلة وإصلاح الجسور وحل الألغاز البسيطة. اختر ريكس أو تيدي في الركض بلا نهاية وحاول تحطيم رقمك القياسي. يعمل النمطان دون اتصال أو حساب.
 
-## Apple inceleme notu (taslak)
+## Apple inceleme notu (reklamsız teknik önizleme taslağı)
 
 No login or network connection is required. From the main menu, select Story Mode to play the first chapter, or choose Rex or Teddy under Endless Run and start a run. The current build candidate has no ads, tracking SDKs, in-app purchases, external leaderboards, or account features. Local progress and best scores can be checked by relaunching the app. Both iPhone and iPad use landscape orientation.
 
 ## Gizlilik ve destek
 
-Yayınlanacak gizlilik bildirimi taslağı: “Rex and Teddy herhangi bir hesap gerektirmez. Oyun ilerlemesi, her karakterin en yüksek puanı ve ses tercihi cihazda saklanır. Bu sürüm uygulama üzerinden kişisel veri toplamaz, reklam sunmaz ve üçüncü taraf izleme yazılımı içermez.” Sürüm arşivini doğrulamadan Apple gizlilik formunda kesin beyanda bulunma. Desteğe ulaşılabilen sayfa ve gizlilik metni için herkese açık, oturumsuz HTTPS adresleri ayarla; ikisini dışarıdan açarak doğrula. Onaylanmamış iletişim bilgilerini kamuya ekleme.
+Yalnızca reklamsız teknik önizlemeyi tarif eden, yayımlanmamış gizlilik taslağı: “Rex and Teddy herhangi bir hesap gerektirmez. Oyun ilerlemesi, her karakterin en yüksek puanı ve ses tercihi cihazda saklanır. Bu sürüm uygulama üzerinden kişisel veri toplamaz, reklam sunmaz ve üçüncü taraf izleme yazılımı içermez.” Sürüm arşivini doğrulamadan Apple gizlilik formunda kesin beyanda bulunma. Desteğe ulaşılabilen sayfa ve gizlilik metni için herkese açık, oturumsuz HTTPS adresleri ayarla; ikisini dışarıdan açarak doğrula. Onaylanmamış iletişim bilgilerini kamuya ekleme.
 
 ## Gönderim öncesi tamamlanacaklar
 
@@ -69,6 +69,7 @@ Yayınlanacak gizlilik bildirimi taslağı: “Rex and Teddy herhangi bir hesap 
 2. Gerçek oyun içi yatay ekran görüntülerini üret: ana menü, Hikâye Modu ve Sonsuz Koşu. Apple’ın desteklediği iPhone ve iPad boyutlarından doğrudan al; menü görüntüsünü oyun içi kanıt olarak etiketleme.
 3. En az bir eski iPhone ve bir iPad’de temiz kurulum, uçak modu, kayıtların yeniden açılışta korunması, dokunma, ses, Arapça yerleşim ve akıcılık kontrolü. iPhone 8 ve eski iPad uyumluluk iddiası test bekliyor.
 4. App Store Connect uygulama kaydı, ücretsiz fiyat, ülke uygunluğu, derecelendirme, gizlilik/destek URL’leri ve inceleme irtibatını doldur. Satış bölgeleri veya hukuki statü hakkında tahminli beyan verme.
-5. Hazırlık ve Apple’a gönderim ayrı adımlardır. Reklam ekleme veya incelemeye gönderme bu hazırlık adımının kapsamında değildir.
+5. Canlı reklam için ücret gerektirmeyen ve Türkiye’de bireysel yayıncıya ödeme yapabilen sağlayıcıyı doğrula. Apple 1.3’e uygun insan incelemesi, bağlamsal reklam, kapatılabilirlik, ebeveyn kontrolü ve iletilen veri son imzalı arşivde doğrulanmalı. Reklam hazır değilse oyuna devam edilir; çevrimdışı oyun durmaz. Gizlilik beyanını ve inceleme notunu nihai sağlayıcı ve son paketle yeniden yaz.
+6. Oyunun gerçek oynanış videosunu özel olarak değerlendir. Kullanıcı videoyu görüp onaylamadan Apple’a yükleme veya incelemeye gönderim yapma.
 
 Kaynaklar: [Apple ekran boyutları](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/), [uygulama bilgileri](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/), [SDK şartları](https://developer.apple.com/support/upcoming-requirements/), [App Review](https://developer.apple.com/app-store/review/guidelines/).
