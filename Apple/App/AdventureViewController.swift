@@ -213,6 +213,12 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         }
         switch phase {
         case .intro:
+            if scene.roomNumber > 1 {
+                // Rooms are checkpoints inside a chapter, not separate menus.
+                roomHint(scene.roomObjective.hintKey ?? "hint.button")
+                scene.begin()
+                return
+            }
             if let key = scene.roomObjective.introKey {
                 let details = scene.roomObjective.hintKey.map(L) ?? L("story.intro")
                 let body = roomLabel() + " • " + details

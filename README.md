@@ -8,7 +8,9 @@ Rex ve Teddy birlikte bir oyuncak tren yolu kurar. Gece tren kendi kendine harek
 
 ## İki oyun modu
 
-**Hikâye Modu:** Oyuncak Odası, Yastık Ormanı ve Gece İstasyonu’nda otuz bölüm. Rayları takip et, köprüleri onar ve Teddy’nin izini sür.
+**Hikâye Modu:** Oyuncak Odası, Yastık Ormanı ve Gece İstasyonu’nda 30 bölüm, toplam 315 bağlantılı oda. Düğmeleri topla, hareketli platformları kullan, kurmalı oyuncaktan kaç ve sinyal kulübesinde mahsur kalan Teddy’yi kurtar. Rex’in ateşi fenerleri yakar ve kasaları kırar; kasadan çıkan kalkan veya ek hava sıçraması süreli ve tek kullanımlıktır.
+
+**Yıldızlar:** Bölümü bitirmek ve yeterli düğmeyi toplamak bir yıldız kazandırır. İki ve üç yıldız için daha çok düğme ve bölümün süre hedefi gerekir. Bir yıldız almadan sonraki bölüm açılmaz; bölüm seçimi her bölümün en iyi yıldızını gösterir.
 
 **Sonsuz Koşu:** Rex’i veya Teddy’yi seç, giderek hızlanan rotada kendi rekorunu geç. İlerleme ve rekorlar cihazda kalır; hesap açmak gerekmez.
 

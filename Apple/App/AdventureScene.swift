@@ -215,7 +215,9 @@ final class AdventureScene: SKScene {
             if game.phase == .finished && roomNumber < roomCount {
                 bankedButtons += game.collectedButtonIndices.count
                 bankedActiveTime += game.activePlayTime
+                let carriedMovement = held.intersection([.left, .right])
                 configureRoom(index: roomIndex + 1)
+                held = carriedMovement
                 return
             }
         }
