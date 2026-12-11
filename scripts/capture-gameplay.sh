@@ -34,35 +34,49 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$out/build/Build/Products/Debug-iphonesimulator/RexAndTeddy.app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 cat > "$raw/record.py" <<'RECORD_PY'
-import os, signal, subprocess, sys, time
+import pathlib, subprocess, sys, time
 
-# Bash background jobs inherit ignored SIGINT. Reset it before spawning simctl.
-signal.signal(signal.SIGINT, signal.SIG_DFL)
 device, movie, stop = sys.argv[1:]
-with subprocess.Popen(
-    ["xcrun", "simctl", "io", device, "recordVideo", "--codec=h264", movie],
-    stdin=subprocess.DEVNULL,
-) as recorder:
-    expires = time.monotonic() + 300
-    while not os.path.exists(stop):
-        if recorder.poll() is not None:
-            sys.exit("Recorder exited before the stop request: %s" % recorder.returncode)
-        if time.monotonic() >= expires:
-            recorder.kill()
-            sys.exit("Recorder exceeded its capture deadline")
-        time.sleep(0.2)
-    recorder.send_signal(signal.SIGINT)
+stop = pathlib.Path(stop)
+folder = pathlib.Path(movie + ".frames")
+folder.mkdir(exist_ok=True)
+frames = []
+started = time.monotonic()
+errors = []
+while not stop.exists() and time.monotonic() - started < 270:
+    sample = time.monotonic()
+    path = folder / ("%05d.png" % len(frames))
     try:
-        result = recorder.wait(timeout=18)
+        result = subprocess.run(
+            ["xcrun", "simctl", "io", device, "screenshot", str(path)],
+            capture_output=True, text=True, timeout=6,
+        )
+        if result.returncode == 0 and path.is_file() and path.stat().st_size > 0:
+            frames.append((path.name, sample))
+        else:
+            errors.append(result.stderr.strip())
     except subprocess.TimeoutExpired:
-        recorder.terminate()
-        try:
-            recorder.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            recorder.kill()
-        sys.exit("Recorder did not finalize after SIGINT")
-    if result not in (0, -signal.SIGINT, 130):
-        sys.exit("Recorder failed to finalize: %s" % result)
+        errors.append("Simulator screenshot timed out")
+    if len(errors) >= 5 and len(frames) < 2:
+        break
+    time.sleep(max(0.0, 0.12 - (time.monotonic() - sample)))
+ended = time.monotonic()
+if len(frames) < 10 or not stop.exists():
+    sys.exit("Insufficient Simulator frames (%d): %s" % (len(frames), errors[-5:]))
+times = [t for _, t in frames[1:]] + [ended]
+playlist = folder / "frames.ffconcat"
+with playlist.open("w") as f:
+    f.write("ffconcat version 1.0\n")
+    for (name, timepoint), next_time in zip(frames, times):
+        f.write("file '%s'\nduration %.4f\n" % (name, max(0.04, next_time - timepoint)))
+    f.write("file '%s'\n" % frames[-1][0])
+print("Captured %d actual frames over %.2f seconds" % (len(frames), ended-started), flush=True)
+subprocess.run(
+    ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0",
+     "-i", str(playlist), "-vf", "fps=24,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "19", "-pix_fmt", "yuv420p", movie],
+    check=True, timeout=180,
+)
 RECORD_PY
 record_pid=
 record_stop=
@@ -81,7 +95,7 @@ trap 'exit 130' INT TERM
 {
   printf 'Source: %s\n' "$(git rev-parse HEAD)"
   printf 'Simulator: %s\n' "$device"
-  printf '%s\n' 'Revised SpriteKit/UIKit; fixed 60 Hz input replays, genuine button/star results, selected story rooms. Not a physical device.'
+  printf '%s\n' 'Actual iPhone Simulator display frames with measured capture timing; fixed 60 Hz automated inputs; not a physical device.'
 } > "$out/capture-report.txt"
 : > "$raw/playlist.txt"
 
@@ -125,6 +139,7 @@ capture() {
   printf 'Finalizing %s\n' "$clip"
   stop_recording || { cat "$raw/$clip.log" >&2; exit 1; }
   test -s "$movie" || { cat "$raw/$clip.log" >&2; exit 1; }
+  cat "$raw/$clip.log"
   if [ "$trim" -gt 0 ]; then
     start=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$movie" \
       | awk -v keep="$trim" '{ if ($0 > keep) printf "%.3f", $0-keep; else print 0 }')
