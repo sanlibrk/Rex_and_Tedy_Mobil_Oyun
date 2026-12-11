@@ -1,0 +1,78 @@
+name: Verify App Store candidate
+on:
+  push:
+    paths:
+      - '.github/workflows/app-store-candidate.yml'
+      - 'Apple/**'
+      - 'RexAndTeddy.xcodeproj/**'
+      - 'Sources/**'
+      - 'Package.swift'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-device:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned Release archive for iPhone and iPad
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/RexAndTeddy.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          app="$RUNNER_TEMP/RexAndTeddy.xcarchive/Products/Applications/RexAndTeddy.app"
+          test -d "$app"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.sanlibrk.rexandteddy
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist"
+          lipo -verify_arch arm64 "$app/RexAndTeddy"
+          ditto -c -k --keepParent "$RUNNER_TEMP/RexAndTeddy.xcarchive" "$RUNNER_TEMP/RexAndTeddy-unsigned.xcarchive.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-and-teddy-unsigned-device-archive
+          path: ${{ runner.temp }}/RexAndTeddy-unsigned.xcarchive.zip
+          if-no-files-found: error
+
+  storefront-captures:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Simulator target and capture the real launch screen
+        env:
+          DEVICE_CLASS: ${{ matrix.device }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/rex-build" CODE_SIGNING_ALLOWED=NO build
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json, os, sys
+          data = json.load(sys.stdin)["devices"]
+          devices = [v for k, a in reversed(list(data.items())) if "SimRuntime.iOS" in k for v in a]
+          kind = os.environ["DEVICE_CLASS"]
+          choices = ("iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone 17 Pro", "iPhone 16 Pro") if kind == "iphone" else ("iPad Pro 13-inch", "iPad Air 13-inch")
+          print(next(v["udid"] for name in choices for v in devices if v["name"].startswith(name)))')
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl status_bar "$id" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl install "$id" "$RUNNER_TEMP/rex-build/Build/Products/Release-iphonesimulator/RexAndTeddy.app"
+          xcrun simctl launch "$id" com.sanlibrk.rexandteddy
+          sleep 4
+          xcrun simctl io "$id" screenshot "rex-and-teddy-$DEVICE_CLASS-menu.png"
+          sips -g pixelWidth -g pixelHeight "rex-and-teddy-$DEVICE_CLASS-menu.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-and-teddy-${{ matrix.device }}-native-menu
+          path: rex-and-teddy-${{ matrix.device }}-menu.png
+          if-no-files-found: error
