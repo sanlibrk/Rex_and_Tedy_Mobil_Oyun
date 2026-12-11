@@ -4,7 +4,7 @@
 "control.repair.label" = "Repair the bridge";
 "control.jump" = "Jump";
 "intro.title" = "Rex and Teddy: The Lost Button";
-"intro.body" = "At midnight, the toy train started on its own and took Teddy into a hidden tunnel. Rex must find the lost button beside the tracks.";
+"intro.body" = "The wind-up station guard went haywire and started the toy train. Teddy jumped clear but got trapped in the signal booth. Find the button by the tracks and follow Teddy’s trail.";
 "intro.start" = "Start the adventure";
 "hint.button" = "Follow the tracks to find Teddy’s button.";
 "hint.plank" = "Jump onto the crates to pick up the bridge piece.";
@@ -14,7 +14,7 @@
 "lost.body" = "Rex is waiting. You can start over for free.";
 "lost.retry" = "Try again";
 "finished.title" = "Teddy is safe!";
-"finished.body" = "Rex and Teddy are together again. But a new light is glowing at the other end of the tunnel.";
+"finished.body" = "Rex opened the last signal and freed Teddy from the locked booth. On their way home, a tiny light flickered at the end of the tunnel.";
 "finished.replay" = "Play again";
 
 /* Mode selector, story navigation and endless run. */
@@ -74,4 +74,13 @@
 "story.room.switches.control" = "Pull";
 "story.world.1.ending" = "Teddy hadn’t lost the button. She left it by the tracks so Rex could follow her trail into the Pillow Forest.";
 "story.world.2.ending" = "Teddy pulls a lever from inside and opens the way for Rex. He can reach the Night Station now.";
-"story.world.3.ending" = "Rex finds Teddy, and they head home together. At the far end of the tunnel, a little light flickers.";
+"story.world.3.ending" = "Rex opened the last signal and freed Teddy from the locked booth. On their way home, a tiny light flickered at the end of the tunnel.";
+
+"story.score.metrics" = "Buttons: %1$@/%2$@ · Time: %3$@";
+"story.score.stars" = "%1$@ of 3 stars";
+"story.score.notPassed" = "No star earned";
+"story.score.minimum" = "Collect at least %1$@ buttons to unlock the next stage.";
+"story.fire" = "Fire";
+"story.fire.hint" = "Tap Fire to light the lantern.";
+"story.power.hint" = "Break the crate and pick up the power.";
+"story.chase.hint" = "Run from the clockwork toy!";

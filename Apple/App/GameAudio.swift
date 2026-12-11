@@ -4,7 +4,7 @@ import AVFoundation
 /// microphone access. Ambient playback honors the hardware silent switch.
 @MainActor
 final class GameAudio {
-    enum Cue: Hashable { case jump, completed, finished }
+    enum Cue: Hashable { case jump, completed, finished, pickup, fire }
     static let shared = GameAudio()
     private let key = "game.settings.soundOn.v1"
     private var clips: [Cue: AVAudioPlayer] = [:]
@@ -35,6 +35,8 @@ final class GameAudio {
             let tones: [(Double, Double)] = {
                 switch cue {
                 case .jump: return [(480, 0.045), (670, 0.065)]
+                case .pickup: return [(690, 0.035), (920, 0.06)]
+                case .fire: return [(170, 0.045), (130, 0.065)]
                 case .completed: return [(500, 0.065), (630, 0.065), (800, 0.14)]
                 case .finished: return [(580, 0.06), (450, 0.10)]
                 }

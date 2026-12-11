@@ -39,7 +39,7 @@ public struct StoryStageID: Hashable, Codable {
         self.number = number
     }
 
-    fileprivate var saveKey: String { "\(world.rawValue)-\(number)" }
+    var saveKey: String { "\(world.rawValue)-\(number)" }
 }
 
 public struct StoryStage {
@@ -257,44 +257,4 @@ public enum StoryCampaign {
               [.init(670, 160), .init(352, 169, 66), .init(410, 166, 104), .init(350, 174, 75), .init(404, 174, 43), .init(480, 160, 76), .init(730, 0, 52)],
               speed: 352, ferry: moving(848, 980, 98, travel: 49, period: 4.4))
     ]
-}
-
-public struct StoryProgress: Equatable {
-    public private(set) var cleared: Set<StoryStageID> = []
-
-    public init() {}
-
-    fileprivate init(stored: [String]) {
-        // Only retain a contiguous prefix of known authored stages.
-        let known = Set(stored)
-        cleared = Set(StoryCampaign.levels.prefix { known.contains($0.id.saveKey) }.map(\.id))
-    }
-
-    public func isUnlocked(_ id: StoryStageID) -> Bool {
-        guard let index = StoryCampaign.levels.firstIndex(where: { $0.id == id }) else { return false }
-        return index == 0 || cleared.contains(StoryCampaign.levels[index - 1].id)
-    }
-
-    @discardableResult
-    public mutating func complete(_ id: StoryStageID) -> Bool {
-        guard isUnlocked(id) else { return false }
-        return cleared.insert(id).inserted
-    }
-}
-
-public struct StoryProgressStore {
-    private let storage: UserDefaults
-    private let key = "RexAndTeddy.story.progress.v1"
-
-    public init(storage: UserDefaults = .standard) { self.storage = storage }
-
-    public func load() -> StoryProgress {
-        StoryProgress(stored: storage.stringArray(forKey: key) ?? [])
-    }
-
-    public func save(_ progress: StoryProgress) {
-        storage.set(progress.cleared.map(\.saveKey).sorted(), forKey: key)
-    }
-
-    public func reset() { storage.removeObject(forKey: key) }
 }

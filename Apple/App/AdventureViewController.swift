@@ -12,6 +12,15 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private var currentPhase: Phase = .intro
     private var gamePaused = false
     private let narration = UILabel()
+    private let runCounters = UILabel()
+    private let starResult = UILabel()
+    private let resultMetrics = UILabel()
+    private let resultAction = UIButton(type: .system)
+    private let panelActions = UIStackView()
+    private var resultActionHandler: (() -> Void)?
+    private var hasAirJump = false
+    private var hasShield = false
+    private var lastCounters = (buttons: 0, seconds: 0)
     private let panel = UIStackView()
     private let titleLabel = UILabel()
     private let prompt = UILabel()
@@ -73,6 +82,17 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         narration.backgroundColor = UIColor(white: 0.04, alpha: 0.78)
         view.addSubview(narration)
 
+        runCounters.translatesAutoresizingMaskIntoConstraints = false
+        runCounters.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
+        runCounters.textAlignment = .center
+        runCounters.textColor = UIColor(red: 1, green: 0.86, blue: 0.54, alpha: 1)
+        runCounters.adjustsFontSizeToFitWidth = true
+        runCounters.minimumScaleFactor = 0.72
+        runCounters.backgroundColor = UIColor(white: 0.04, alpha: 0.82)
+        runCounters.layer.cornerRadius = 12
+        runCounters.layer.masksToBounds = true
+        view.addSubview(runCounters)
+
         controls.translatesAutoresizingMaskIntoConstraints = false
         controls.axis = .horizontal
         // Preserve the same spatial controls in every language; labels follow the system RTL direction.
@@ -83,9 +103,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             control("▶", label: L("control.right"), action: .right)
         ])
         moveGroup.spacing = 12
-        actionGroup.spacing = 12
+        actionGroup.spacing = 8
         actionGroup.addArrangedSubview(control(L("control.repair"), label: L("control.repair.label"), action: .interact))
         actionGroup.addArrangedSubview(control("↑", label: L("control.jump"), action: .jump))
+        actionGroup.addArrangedSubview(control("♨", label: L("story.fire"), action: .fire))
         [moveGroup, UIView(), actionGroup].forEach { controls.addArrangedSubview($0) }
         view.addSubview(controls)
 
@@ -115,11 +136,29 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         primary.contentEdgeInsets = UIEdgeInsets(top: 6, left: 18, bottom: 6, right: 18)
         primary.layer.cornerRadius = 12
         primary.addTarget(self, action: #selector(primaryTapped), for: .touchUpInside)
-        [titleLabel, prompt, primary].forEach { panel.addArrangedSubview($0) }
+        starResult.font = .systemFont(ofSize: 28, weight: .bold)
+        starResult.textColor = UIColor(red: 1, green: 0.79, blue: 0.37, alpha: 1)
+        starResult.textAlignment = .center
+        starResult.isAccessibilityElement = true
+        resultMetrics.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
+        resultMetrics.textColor = UIColor(white: 0.96, alpha: 1)
+        resultMetrics.textAlignment = .center
+        resultMetrics.numberOfLines = 2
+        ModeSelectionViewController.configure(resultAction, title: L("finished.replay"))
+        resultAction.addTarget(self, action: #selector(resultTapped), for: .touchUpInside)
+        panelActions.axis = .horizontal
+        panelActions.spacing = 8
+        [primary, resultAction].forEach { panelActions.addArrangedSubview($0) }
+        [titleLabel, starResult, resultMetrics, prompt, panelActions].forEach { panel.addArrangedSubview($0) }
         view.addSubview(panel)
 
         NSLayoutConstraint.activate([
-            narration.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            narration.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 70),
+            narration.trailingAnchor.constraint(equalTo: runCounters.leadingAnchor, constant: -8),
+            runCounters.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -10),
+            runCounters.topAnchor.constraint(equalTo: guide.topAnchor, constant: 9),
+            runCounters.widthAnchor.constraint(equalToConstant: 142),
+            runCounters.heightAnchor.constraint(equalToConstant: 36),
             narration.topAnchor.constraint(equalTo: guide.topAnchor, constant: 9),
             narration.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -32),
             narration.heightAnchor.constraint(greaterThanOrEqualToConstant: 36),
@@ -136,7 +175,12 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     private func control(_ title: String, label: String, action: AdventureScene.Action) -> UIButton {
         let button = GameButton(type: .custom)
-        button.setTitle(title, for: .normal)
+        if action == .fire {
+            button.setImage(UIImage(systemName: "flame.fill"), for: .normal)
+            button.tintColor = UIColor(red: 1, green: 0.62, blue: 0.32, alpha: 1)
+        } else {
+            button.setTitle(title, for: .normal)
+        }
         button.accessibilityLabel = label
         button.setTitleColor(.white, for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 20, weight: .bold)
@@ -158,6 +202,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         if phase == .findButton && currentPhase != .findButton { breakID = UUID() }
         currentPhase = phase
         narration.isHidden = false
+        runCounters.isHidden = false
         controls.isHidden = false
         panel.isHidden = true
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
@@ -181,21 +226,37 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         case .findButton: roomHint(scene.roomObjective.hintKey ?? "hint.button")
         case .findPlank: roomHint("hint.plank")
         case .repairBridge: roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
-        case .escape: roomHint("hint.escape")
+        case .escape: roomHint("story.chase.hint")
         case .lost:
             showPanel(L("lost.title"), L("lost.body"), L("lost.retry")) { [weak self] in self?.scene.restart() }
         case .finished:
+            let rules = stage.ratingRules
+            let result = rules.rate(activeTime: scene.stageActiveTime, buttonsCollected: scene.stageButtonsCollected)
+            guard result.stars > 0 else {
+                let goal = String.localizedStringWithFormat(L("story.score.minimum"), rules.minimumButtonsForOneStar.formatted())
+                showPanel(L("story.score.notPassed"), goal, L("lost.retry")) { [weak self] in self?.restartCurrentGame() }
+                showResult(result)
+                return
+            }
+
             var progress = progressStore.load()
-            if progress.complete(stage.id) { progressStore.save(progress) }
+            if progress.record(result, for: stage.id) { progressStore.save(progress) }
             if let next = StoryCampaign.next(after: stage.id), progress.isUnlocked(next.id) {
                 showPanel(L("story.cleared"), stage.completionStoryKey.map(L) ?? L("story.unlocked"), L("story.next")) { [weak self] in
                     self?.play(next)
                 }
-            } else {
+                resultActionHandler = { [weak self] in self?.restartCurrentGame() }
+                resultAction.isHidden = false
+            } else if stage.isFinale {
                 showPanel(L("story.complete"), stage.completionStoryKey.map(L) ?? L("finished.body"), L("finished.replay")) { [weak self] in
-                    self?.scene.reset()
+                    self?.restartCurrentGame()
+                }
+            } else {
+                showPanel(L("story.cleared"), stage.completionStoryKey.map(L) ?? "", L("finished.replay")) { [weak self] in
+                    self?.restartCurrentGame()
                 }
             }
+            showResult(result)
             if !gamePaused { GameAudio.shared.play(.completed) }
             let event = GameBreak(id: breakID, kind: .stageCompleted)
             ads.offer(event, from: self) { [weak self] in
@@ -210,13 +271,70 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         show(phase: .intro)
     }
 
+    private func timeString(_ seconds: Int) -> String {
+        "\((seconds / 60).formatted(.number.grouping(.never))):\((seconds % 60).formatted(.number.precision(.integerLength(2))))"
+    }
+
+    func updateRunHUD(buttons: Int, seconds: Int) {
+        lastCounters = (buttons, seconds)
+        let count = stage.ratingRules.totalButtons
+        let power = (hasAirJump ? " ↑" : "") + (hasShield ? " ◈" : "")
+        runCounters.text = "◉ \(buttons.formatted())/\(count.formatted())   \(timeString(seconds))" + power
+        runCounters.accessibilityLabel = runSummary(buttons: buttons, seconds: seconds)
+    }
+
+    func updatePowerHUD(airJump: Bool, shield: Bool) {
+        hasAirJump = airJump
+        hasShield = shield
+        updateRunHUD(buttons: lastCounters.buttons, seconds: lastCounters.seconds)
+    }
+
+    func didLightRoomLamp() {
+        roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
+    }
+
+    private func runSummary(buttons: Int, seconds: Int) -> String {
+        String.localizedStringWithFormat(L("story.score.metrics"), buttons.formatted(),
+                                          stage.ratingRules.totalButtons.formatted(), timeString(seconds))
+    }
+
+    private func showResult(_ result: StoryStageResult) {
+        starResult.text = Self.starsText(result.stars)
+        starResult.accessibilityLabel = String.localizedStringWithFormat(L("story.score.stars"), result.stars.formatted())
+        let goalSeconds = Int(stage.ratingRules.threeStarTimeLimit.rounded(.down))
+        resultMetrics.text = runSummary(buttons: result.buttonsCollected, seconds: Int(result.activeTime))
+            + "\n★★★ ≤ " + timeString(goalSeconds) + " · ◉ " + stage.ratingRules.totalButtons.formatted()
+        starResult.isHidden = false
+        resultMetrics.isHidden = false
+    }
+
+    static func starsText(_ stars: Int) -> String {
+        let filled = min(3, max(0, stars))
+        return String(repeating: "★", count: filled) + String(repeating: "☆", count: 3 - filled)
+    }
+
+    @objc private func resultTapped() {
+        guard !gamePaused else { return }
+        breakID = UUID()
+        resultActionHandler?()
+    }
+
     private func roomLabel() -> String {
         String.localizedStringWithFormat(L("story.room.number"), scene.roomNumber.formatted(), scene.roomCount.formatted())
     }
 
     private func roomHint(_ key: String) {
         let message = L(key)
-        hint(scene.roomCount > 1 ? roomLabel() + " • " + message : message)
+        let isFirstPowerRoom = stage.id == StoryCampaign.first.id && scene.roomNumber == 1 && key == "hint.button"
+        let shortHint: String
+        if scene.hasRequiredLamp && !scene.isRequiredLampLit {
+            shortHint = L("story.fire.hint")
+        } else if isFirstPowerRoom && scene.hasCrates {
+            shortHint = message + " • " + L("story.power.hint")
+        } else {
+            shortHint = message
+        }
+        hint(scene.roomCount > 1 ? roomLabel() + " • " + shortHint : shortHint)
     }
 
     private func hint(_ value: String) {
@@ -227,6 +345,11 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private func showPanel(_ title: String, _ details: String, _ button: String, action: @escaping () -> Void) {
         controls.isHidden = true
         narration.isHidden = true
+        runCounters.isHidden = true
+        starResult.isHidden = true
+        resultMetrics.isHidden = true
+        resultAction.isHidden = true
+        resultActionHandler = nil
         panel.isHidden = false
         titleLabel.text = title
         prompt.text = details
@@ -276,6 +399,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             case .keyboardRightArrow, .keyboardD: scene.set(.right, pressed: pressed)
             case .keyboardSpacebar, .keyboardUpArrow, .keyboardW: scene.set(.jump, pressed: pressed)
             case .keyboardE: scene.set(.interact, pressed: pressed)
+            case .keyboardF: scene.set(.fire, pressed: pressed)
             case .keyboardReturnOrEnter where pressed && !panel.isHidden: primaryTapped()
             default: continue
             }

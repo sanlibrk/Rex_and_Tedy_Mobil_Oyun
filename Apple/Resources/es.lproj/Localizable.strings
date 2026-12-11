@@ -4,7 +4,7 @@
 "control.repair.label" = "Reparar el puente";
 "control.jump" = "Saltar";
 "intro.title" = "Rex and Teddy: El botón perdido";
-"intro.body" = "A medianoche, el tren de juguete arrancó solo y se llevó a Teddy a un túnel secreto. Rex debe encontrar el botón perdido junto a las vías.";
+"intro.body" = "El guardia de cuerda puso en marcha el tren de juguete. Teddy saltó, pero quedó atrapada en la caseta de señales. Encuentra el botón junto a las vías y sigue su rastro.";
 "intro.start" = "Empezar la aventura";
 "hint.button" = "Sigue las vías para encontrar el botón de Teddy.";
 "hint.plank" = "Salta sobre las cajas para recoger la pieza del puente.";
@@ -14,7 +14,7 @@
 "lost.body" = "Rex te espera. Puedes volver a empezar gratis.";
 "lost.retry" = "Volver a intentar";
 "finished.title" = "¡Teddy está a salvo!";
-"finished.body" = "Rex y Teddy están juntos de nuevo. Pero al otro extremo del túnel brilla una luz nueva.";
+"finished.body" = "Rex abrió la última señal y liberó a Teddy de la caseta. De vuelta a casa, una lucecita parpadeó al fondo del túnel.";
 "finished.replay" = "Volver a jugar";
 
 /* Mode selector, story navigation and endless run. */
@@ -74,4 +74,13 @@
 "story.room.switches.control" = "Tirar";
 "story.world.1.ending" = "Teddy no perdió el botón. Lo dejó junto a las vías para que Rex siguiera su rastro hasta el Bosque de almohadas.";
 "story.world.2.ending" = "Teddy acciona una palanca desde dentro y abre el paso. Rex ya puede llegar a la Estación nocturna.";
-"story.world.3.ending" = "Rex encuentra a Teddy. Mientras vuelven a casa, una lucecita parpadea al fondo del túnel.";
+"story.world.3.ending" = "Rex abrió la última señal y liberó a Teddy de la caseta. De vuelta a casa, una lucecita parpadeó al fondo del túnel.";
+
+"story.score.metrics" = "Botones: %1$@/%2$@ · Tiempo: %3$@";
+"story.score.stars" = "%1$@ de 3 estrellas";
+"story.score.notPassed" = "No conseguiste estrellas";
+"story.score.minimum" = "Recoge al menos %1$@ botones para abrir el siguiente nivel.";
+"story.fire" = "Fuego";
+"story.fire.hint" = "Toca Fuego para encender el farol.";
+"story.power.hint" = "Rompe la caja y recoge el poder.";
+"story.chase.hint" = "¡Huye del juguete de cuerda!";

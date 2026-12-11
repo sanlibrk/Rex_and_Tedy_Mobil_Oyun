@@ -4,7 +4,7 @@
 "control.repair.label" = "Köprüyü onar";
 "control.jump" = "Zıpla";
 "intro.title" = "Rex and Teddy: Kayıp Düğme";
-"intro.body" = "Gece yarısı oyuncak tren kendi kendine çalıştı ve Teddy’yi gizli bir tünele götürdü. Rex, rayların yanındaki kayıp düğmeyi bulmalı.";
+"intro.body" = "Kurmalı istasyon bekçisi bozulup oyuncak treni kendi başına çalıştırdı. Teddy trenden kaçtı ama sinyal kulübesinde mahsur kaldı. Rayların yanındaki düğmeyi bul ve Teddy’nin izini sür.";
 "intro.start" = "Maceraya başla";
 "hint.button" = "Teddy’nin düğmesini bulmak için rayları takip et.";
 "hint.plank" = "Köprü parçasını almak için sandıkların üzerine zıpla.";
@@ -14,7 +14,7 @@
 "lost.body" = "Rex seni bekliyor. Ücretsiz olarak baştan başlayabilirsin.";
 "lost.retry" = "Tekrar dene";
 "finished.title" = "Teddy kurtuldu!";
-"finished.body" = "Rex ve Teddy yeniden bir arada. Ama tünelin diğer ucunda yeni bir ışık parlıyor.";
+"finished.body" = "Rex son sinyali açtı ve Teddy’yi kilitli kulübeden kurtardı. Eve dönerlerken tünelin ucunda küçük bir ışık yanıp söndü.";
 "finished.replay" = "Tekrar oyna";
 
 /* Mode selector, story navigation and endless run. */
@@ -74,4 +74,13 @@
 "story.room.switches.control" = "Çek";
 "story.world.1.ending" = "Teddy düğmeyi kaybetmemişti. Rex izini bulsun diye onu raylara bırakmıştı. İz, Yastık Ormanı’na uzanıyor.";
 "story.world.2.ending" = "Teddy içeriden kolu çekip geçidi açtı. Rex’in Gece İstasyonu’na giden yolu artık açık.";
-"story.world.3.ending" = "Rex, Teddy’yi buldu. Birlikte eve dönerlerken tünelin ucunda küçük bir ışık yanıp söndü.";
+"story.world.3.ending" = "Rex son sinyali açtı ve Teddy’yi kilitli kulübeden kurtardı. Eve dönerlerken tünelin ucunda küçük bir ışık yanıp söndü.";
+
+"story.score.metrics" = "Düğme: %1$@/%2$@ · Süre: %3$@";
+"story.score.stars" = "%1$@ / 3 yıldız";
+"story.score.notPassed" = "Yıldız kazanamadın";
+"story.score.minimum" = "Sonraki bölüm için en az %1$@ düğme topla.";
+"story.fire" = "Ateş";
+"story.fire.hint" = "Feneri yakmak için Ateş’e dokun.";
+"story.power.hint" = "Kutuyu kır, çıkan gücü al.";
+"story.chase.hint" = "Yaklaşan oyuncaktan kaç!";

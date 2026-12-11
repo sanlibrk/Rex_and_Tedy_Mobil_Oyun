@@ -4,7 +4,7 @@
 "control.repair.label" = "Ripara il ponte";
 "control.jump" = "Salta";
 "intro.title" = "Rex and Teddy: Il bottone perduto";
-"intro.body" = "A mezzanotte il trenino è partito da solo e ha portato Teddy in un tunnel segreto. Rex deve trovare il bottone perduto accanto ai binari.";
+"intro.body" = "Il custode a molla ha messo in moto il trenino. Teddy è saltata giù, ma è rimasta chiusa nella cabina dei segnali. Trova il bottone vicino ai binari e segui le sue tracce.";
 "intro.start" = "Inizia l’avventura";
 "hint.button" = "Segui i binari per trovare il bottone di Teddy.";
 "hint.plank" = "Salta sulle casse per raccogliere il pezzo del ponte.";
@@ -14,7 +14,7 @@
 "lost.body" = "Rex ti aspetta. Puoi ricominciare gratis.";
 "lost.retry" = "Riprova";
 "finished.title" = "Teddy è salvo!";
-"finished.body" = "Rex e Teddy sono di nuovo insieme. Ma in fondo al tunnel brilla una nuova luce.";
+"finished.body" = "Rex ha aperto l’ultimo segnale e liberato Teddy. Tornando a casa, hanno visto una piccola luce lampeggiare in fondo al tunnel.";
 "finished.replay" = "Gioca di nuovo";
 
 /* Mode selector, story navigation and endless run. */
@@ -74,4 +74,13 @@
 "story.room.switches.control" = "Tira";
 "story.world.1.ending" = "Teddy non ha perso il bottone. L’ha lasciato vicino ai binari perché Rex seguisse le sue tracce nel Bosco dei cuscini.";
 "story.world.2.ending" = "Teddy tira una leva dall’interno e apre il passaggio. Rex può raggiungere la Stazione notturna.";
-"story.world.3.ending" = "Rex ritrova Teddy. Sulla via di casa, una lucina tremola in fondo al tunnel.";
+"story.world.3.ending" = "Rex ha aperto l’ultimo segnale e liberato Teddy. Tornando a casa, hanno visto una piccola luce lampeggiare in fondo al tunnel.";
+
+"story.score.metrics" = "Bottoni: %1$@/%2$@ · Tempo: %3$@";
+"story.score.stars" = "%1$@ stelle su 3";
+"story.score.notPassed" = "Nessuna stella ottenuta";
+"story.score.minimum" = "Raccogli almeno %1$@ bottoni per aprire il prossimo livello.";
+"story.fire" = "Fuoco";
+"story.fire.hint" = "Tocca Fuoco per accendere la lanterna.";
+"story.power.hint" = "Rompi la cassa e raccogli il potere.";
+"story.chase.hint" = "Scappa dal giocattolo a molla!";

@@ -33,12 +33,16 @@ final class StoryCampaignTests: XCTestCase {
         var progress = store.load()
         XCTAssertTrue(progress.isUnlocked(ids[0]))
         XCTAssertFalse(progress.isUnlocked(ids[1]))
-        XCTAssertFalse(progress.complete(ids[1]))
-        XCTAssertFalse(progress.complete(.init(world: .toyRoom, number: -1)))
+        let lockedRules = StoryCampaign.levels[1].ratingRules
+        let lockedResult = lockedRules.rate(activeTime: 1, buttonsCollected: lockedRules.totalButtons)
+        XCTAssertFalse(progress.record(lockedResult, for: ids[1]))
+        XCTAssertFalse(progress.record(lockedResult, for: .init(world: .toyRoom, number: -1)))
 
         for (index, id) in ids.enumerated() {
-            XCTAssertTrue(progress.complete(id))
-            XCTAssertFalse(progress.complete(id))
+            let rules = StoryCampaign.levels[index].ratingRules
+            let earned = rules.rate(activeTime: 1, buttonsCollected: rules.totalButtons)
+            XCTAssertTrue(progress.record(earned, for: id))
+            XCTAssertFalse(progress.record(earned, for: id))
             if index + 1 < ids.count {
                 XCTAssertEqual(StoryCampaign.next(after: id)?.id, ids[index + 1])
                 XCTAssertTrue(progress.isUnlocked(ids[index + 1]))

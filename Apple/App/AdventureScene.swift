@@ -3,14 +3,22 @@ import RexGameCore
 
 protocol AdventureSceneHUD: AnyObject {
     func show(phase: Phase)
+    func updateRunHUD(buttons: Int, seconds: Int)
+    func updatePowerHUD(airJump: Bool, shield: Bool)
+    func didLightRoomLamp()
 }
 
 final class AdventureScene: SKScene {
-    enum Action: Hashable { case left, right, jump, interact }
+    enum Action: Hashable { case left, right, jump, interact, fire }
     weak var hud: AdventureSceneHUD?
     private var game = Adventure()
     private(set) var stage: StoryStage?
     private var activeRooms: [StoryRoom] = []
+    private var bankedButtons = 0
+    private var bankedActiveTime: Double = 0
+    private var lastRunHUD: (buttons: Int, seconds: Int)?
+    var stageButtonsCollected: Int { bankedButtons + game.collectedButtonIndices.count }
+    var stageActiveTime: Double { bankedActiveTime + game.activePlayTime }
     private var roomIndex = 0
     var roomNumber: Int { roomIndex + 1 }
     var roomCount: Int { max(1, activeRooms.count) }
@@ -28,6 +36,19 @@ final class AdventureScene: SKScene {
     private let shadow = SKNode()
     private var ferryNodes: [SKNode] = []
     private var objectiveNodes: [SKNode] = []
+    private var bonusNodes: [SKNode] = []
+    private var fire = StoryFireState()
+    private var power = StoryPowerState()
+    private var fireNodes: [String: SKNode] = [:]
+    private var dropNodes: [String: SKNode] = [:]
+    private var litLampNodes: [SKNode] = []
+    private var rescueShutter: SKNode?
+    private var requiredFireTargets: Set<String> = []
+    private var lastPowerHUD: (air: Bool, shield: Bool)?
+    var hasRequiredLamp: Bool { !requiredFireTargets.isEmpty }
+    var isRequiredLampLit: Bool { fire.requiredTargetsResolved(requiredFireTargets) }
+    var hasCrates: Bool { !power.crates.isEmpty }
+    private var isRescueRoom: Bool { stage?.isFinale == true && roomNumber == roomCount }
     private let teddy = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private let rex = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private lazy var rexFrames = ["Rex", "RexRunA", "RexRunB", "RexJump"].map(SKTexture.init(imageNamed:))
@@ -43,6 +64,7 @@ final class AdventureScene: SKScene {
     func configure(stage: StoryStage) {
         self.stage = stage
         activeRooms = stage.rooms
+        resetRunTotals()
         configureRoom(index: 0)
     }
 
@@ -50,6 +72,7 @@ final class AdventureScene: SKScene {
         roomIndex = index
         let room = activeRooms[index]
         game = Adventure(level: room.level, challenge: room.challenge)
+        configureProps()
         lastPhase = nil
         lastFrame = nil
         accumulator = 0
@@ -59,6 +82,11 @@ final class AdventureScene: SKScene {
         [button, plank, bridge, shadow].forEach { $0.removeAllChildren() }
         ferryNodes.removeAll()
         objectiveNodes.removeAll()
+        bonusNodes.removeAll()
+        fireNodes.removeAll()
+        dropNodes.removeAll()
+        litLampNodes.removeAll()
+        rescueShutter = nil
         buildStage()
     }
 
@@ -68,6 +96,9 @@ final class AdventureScene: SKScene {
         addBackdrop()
         addTerrain()
         addStoryProps()
+        addBonusButtons()
+        addFireAndPowerProps()
+        if isRescueRoom { addRescueBooth() }
         for texture in rexFrames { texture.filteringMode = .linear }
         rex.size = CGSize(width: 88, height: 88)
         // The art is deliberately padded. Move its anchor so its paws meet the terrain.
@@ -110,8 +141,18 @@ final class AdventureScene: SKScene {
     }
 
     func begin() { game.start(); clearActions() }
-    func restart() { game.retry(); clearActions() }
+    func restart() {
+        game.retry()
+        fire.reset()
+        power.reset()
+        dropNodes.values.forEach { $0.removeFromParent() }
+        dropNodes.removeAll()
+        litLampNodes.forEach { $0.removeFromParent() }
+        litLampNodes.removeAll()
+        clearActions()
+    }
     func reset() {
+        resetRunTotals()
         if !activeRooms.isEmpty {
             configureRoom(index: 0)
         } else {
@@ -119,6 +160,12 @@ final class AdventureScene: SKScene {
             game.start()
             clearActions()
         }
+    }
+
+    private func resetRunTotals() {
+        bankedButtons = 0
+        bankedActiveTime = 0
+        lastRunHUD = nil
     }
 
     private func clearActions() {
@@ -136,17 +183,38 @@ final class AdventureScene: SKScene {
         accumulator += min(max(elapsed, 0), 1.0 / 15.0)
         while accumulator >= step {
             let direction = Double((held.contains(.right) ? 1 : 0) - (held.contains(.left) ? 1 : 0))
-            let formerY = game.position.y
+            let before = game.position
             let wasGrounded = game.grounded
-            game.step(step, input: Controls(direction: direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0),
-                                            jump: tapped.contains(.jump), interact: tapped.contains(.interact)))
-            if wasGrounded && game.position.y > formerY && !game.grounded {
+            let move = direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0)
+            let active = game.phase != .intro && game.phase != .lost && game.phase != .finished
+            if active {
+                fire.advance(step)
+                power.advance(step)
+                if tapped.contains(.fire) { breathe(direction: move != 0 ? move : game.facing) }
+            }
+            let beforeCount = game.collectedButtonIndices.count
+            game.step(step, input: Controls(direction: move, jump: tapped.contains(.jump),
+                                            interact: tapped.contains(.interact), allowExit: isRequiredLampLit,
+                                            airJump: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0))
+            if game.didAirJump { power.consumeAirJump() }
+            if game.didConsumeShield { power.consumeShield() }
+            if active && game.phase != .lost {
+                if let drop = power.stomp(from: before, to: game.position) { reveal(drop) }
+                if let item = power.collect(near: Position(game.position.x, game.position.y + 24)) {
+                    dropNodes.removeValue(forKey: item.crateID)?.removeFromParent()
+                    playCue(.pickup)
+                }
+            }
+            if game.collectedButtonIndices.count > beforeCount { playCue(.pickup) }
+            if (wasGrounded || game.didAirJump) && game.position.y > before.y && !game.grounded {
                 DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
             }
             tapped.removeAll()
             accumulator -= step
             // A room is a free checkpoint, and only the last room unlocks the next stage.
             if game.phase == .finished && roomNumber < roomCount {
+                bankedButtons += game.collectedButtonIndices.count
+                bankedActiveTime += game.activePlayTime
                 configureRoom(index: roomIndex + 1)
                 return
             }
@@ -183,7 +251,27 @@ final class AdventureScene: SKScene {
             marker.alpha = collected ? 0.32 : (index == game.completedTargets ? 1 : 0.6)
             marker.setScale(collected ? 0.9 : 1)
         }
+        for (index, marker) in bonusNodes.enumerated() {
+            marker.isHidden = game.collectedButtonIndices.contains(index)
+        }
         shadow.position.x = CGFloat(game.collapseX)
+        let pursuerFloor = game.level.terrain.filter { $0.x0 <= game.collapseX && $0.x1 >= game.collapseX }
+            .map(\.y).min() ?? game.level.spawn.y
+        shadow.position.y = CGFloat(pursuerFloor)
+        for (id, node) in fireNodes {
+            node.isHidden = power.isBroken(id) || (fire.isResolved(id) && id != "signal-lamp")
+        }
+        if let shutter = rescueShutter { shutter.isHidden = game.crossingOpen }
+        let charge = (air: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0)
+        if lastPowerHUD?.air != charge.air || lastPowerHUD?.shield != charge.shield {
+            lastPowerHUD = charge
+            hud?.updatePowerHUD(airJump: charge.air, shield: charge.shield)
+        }
+        let counters = (buttons: stageButtonsCollected, seconds: Int(stageActiveTime))
+        if lastRunHUD?.buttons != counters.buttons || lastRunHUD?.seconds != counters.seconds {
+            lastRunHUD = counters
+            hud?.updateRunHUD(buttons: counters.buttons, seconds: counters.seconds)
+        }
         if lastPhase != game.phase {
             lastPhase = game.phase
             hud?.show(phase: game.phase)
@@ -312,7 +400,16 @@ final class AdventureScene: SKScene {
         }
         world.addChild(bridge)
         world.addChild(shadow)
-        box(shadow, x: -35, y: -20, w: 90, h: 112, radius: 12, fill: 0x4B3042)
+        // A visible original winding engine replaces the old anonymous collapse bar.
+        box(shadow, x: -28, y: 25, w: 69, h: 32, radius: 9, fill: 0x9F5247)
+        box(shadow, x: -48, y: 48, w: 32, h: 28, radius: 5, fill: 0xBD7454)
+        box(shadow, x: -7, y: 44, w: 12, h: 21, radius: 3, fill: 0x5D4655)
+        for wheel in [-49.0, -13.0] {
+            disk(shadow, x: wheel, y: 10, radius: 13, fill: 0x222638)
+            disk(shadow, x: wheel, y: 10, radius: 5, fill: 0xF1B85E)
+        }
+        disk(shadow, x: 5, y: 29, radius: 10, fill: 0xFEBC60)
+        disk(shadow, x: 6, y: 29, radius: 4, fill: 0xFFF1B4)
         shadow.zPosition = 2
         let span = CGFloat(game.level.bridge.x1 - game.level.bridge.x0)
         let pieceCount = max(Int((span / 15).rounded(.up)), 0)
@@ -325,6 +422,157 @@ final class AdventureScene: SKScene {
                 h: 16, radius: 2, fill: ix % 2 == 0 ? even : odd, z: 1)
         }
         bridge.isHidden = true
+    }
+
+    private func configureProps() {
+        requiredFireTargets = []
+        let start = game.level.spawn
+        let support = game.level.terrain
+            .filter { abs($0.y - start.y) < 3 && $0.x0 <= start.x && $0.x1 > start.x + 78 }
+            .max { $0.x1 < $1.x1 }
+        var crates: [StorySupplyCrate] = []
+        var targets: [StoryFireTarget] = []
+        if let support {
+            if case .switches = roomObjective, (roomIndex + (stage?.id.number ?? 0)).isMultiple(of: 3), !isRescueRoom {
+                let x = min(start.x + 94, support.x1 - 22)
+                targets.append(.init(id: "signal-lamp", kind: .lamp, center: Position(x, support.y + 25)))
+                requiredFireTargets.insert("signal-lamp")
+            } else {
+                let x = min(start.x + 96, support.x1 - 23)
+                let reward: StoryPowerReward = roomObjective.isBridgeRepair ? .shield : .airJump
+                let supply = StorySupplyCrate(id: "supply", center: Position(x, support.y + 18), reward: reward)
+                crates.append(supply)
+                targets.append(.init(id: supply.id, kind: .supplyCrate, center: supply.center, radius: 23))
+            }
+        }
+        // A later pickup preserves usefulness after a long platform section.
+        if roomObjective.isBridgeRepair {
+            let repair = game.level.repair
+            if game.level.terrain.contains(where: { abs($0.y - repair.y) < 1 && $0.x0 + 16 <= repair.x - 62 && $0.x1 - 16 >= repair.x - 62 }),
+               !crates.contains(where: { abs($0.center.x - (repair.x - 62)) < 58 }) {
+                let supply = StorySupplyCrate(id: "chase-supply", center: Position(repair.x - 62, repair.y + 18), reward: .shield)
+                crates.append(supply)
+                targets.append(.init(id: supply.id, kind: .supplyCrate, center: supply.center, radius: 23))
+            }
+        }
+        fire = StoryFireState(targets: targets)
+        power = StoryPowerState(crates: crates)
+        lastPowerHUD = nil
+    }
+
+    private func addFireAndPowerProps() {
+        for target in fire.targets {
+            let prop = SKNode()
+            prop.position = worldPoint(target.center)
+            prop.zPosition = 4
+            if target.kind == .lamp {
+                box(prop, x: 0, y: -15, w: 11, h: 28, radius: 4, fill: 0x815B62)
+                box(prop, x: 0, y: 1, w: 34, h: 22, radius: 5, fill: 0xCDD7EA)
+                disk(prop, x: 0, y: 1, radius: 8, fill: 0x64708B)
+            } else {
+                box(prop, x: 0, y: 0, w: 38, h: 36, radius: 4, fill: 0xB57849)
+                box(prop, x: 0, y: 0, w: 36, h: 6, radius: 2, fill: 0xF3CC8E).zRotation = .pi / 4
+                box(prop, x: 0, y: 0, w: 36, h: 6, radius: 2, fill: 0xE9B673).zRotation = -.pi / 4
+                disk(prop, x: 0, y: 0, radius: 4, fill: 0xFEDE83)
+            }
+            fireNodes[target.id] = prop
+            world.addChild(prop)
+        }
+    }
+
+    private func breathe(direction: Double) {
+        let facing: StoryFireFacing = direction < 0 ? .left : .right
+        let origin = Position(game.position.x + 19 * facing.rawValue, game.position.y + 24)
+        guard let burst = fire.breathe(from: origin, facing: facing, occludedAt: fireOcclusion(from: origin, facing: facing),
+                                      excluding: power.brokenCrateIDs) else { return }
+        let flame = SKNode()
+        flame.position = worldPoint(burst.origin)
+        flame.zPosition = 7
+        let rawDistance = abs(burst.end.x - burst.origin.x)
+        let length = CGFloat(max(5, rawDistance))
+        let colorSign = CGFloat(facing.rawValue)
+        box(flame, x: length / 2 * colorSign, y: 0, w: length, h: 12, radius: 6, fill: 0xFF6F46)
+        box(flame, x: length / 2 * colorSign, y: 0, w: max(3, length * 0.9), h: 5, radius: 2, fill: 0xFFE398)
+        world.addChild(flame)
+        flame.run(.sequence([.fadeOut(withDuration: 0.18), .removeFromParent()]))
+        playCue(.fire)
+        if let hit = burst.resolvedTargetID {
+            if hit == "signal-lamp", let lamp = fireNodes[hit] {
+                litLampNodes.append(disk(lamp, x: 0, y: 2, radius: 13, fill: 0xFFBB53, z: 2))
+                hud?.didLightRoomLamp()
+            } else if let drop = power.breakCrate(hit, using: .flame) {
+                reveal(drop)
+            }
+        }
+    }
+
+    private func playCue(_ cue: GameAudio.Cue) {
+        DispatchQueue.main.async { [weak self] in
+            if self?.isPaused == false { GameAudio.shared.play(cue) }
+        }
+    }
+
+    private func fireOcclusion(from origin: Position, facing: StoryFireFacing) -> Double? {
+        var surfaces = game.level.terrain + game.level.movingTerrain.map { $0.platform(at: game.elapsed) }
+        if game.crossingOpen { surfaces.append(game.level.bridge) }
+        return surfaces.compactMap { platform -> Double? in
+            guard abs(platform.y - origin.y) < 7 else { return nil }
+            let edge = facing == .right ? platform.x0 : platform.x1
+            let distance = (edge - origin.x) * facing.rawValue
+            return distance >= 0 ? distance : nil
+        }.min()
+    }
+
+    private func reveal(_ drop: StoryPowerDrop) {
+        guard dropNodes[drop.crateID] == nil else { return }
+        let marker = SKNode()
+        marker.position = worldPoint(drop.position)
+        marker.zPosition = 6
+        disk(marker, x: 0, y: 0, radius: 13, fill: drop.reward == .shield ? 0x85C9FD : 0xB6E487)
+        let glyph = SKLabelNode(text: drop.reward == .shield ? "◈" : "↑")
+        glyph.fontSize = 14
+        glyph.fontColor = color(0x182C48)
+        glyph.verticalAlignmentMode = .center
+        marker.addChild(glyph)
+        dropNodes[drop.crateID] = marker
+        world.addChild(marker)
+    }
+
+    private func addRescueBooth() {
+        let origin = game.level.destination
+        let booth = SKNode()
+        booth.position = worldPoint(origin)
+        box(booth, x: 4, y: 60, w: 108, h: 118, radius: 9, fill: 0x674D62, z: -1)
+        box(booth, x: 4, y: 46, w: 78, h: 90, radius: 5, fill: 0x282443, z: 0)
+        box(booth, x: 4, y: 116, w: 119, h: 16, radius: 6, fill: 0xDF9A68, z: 2)
+        let shutter = SKNode()
+        shutter.zPosition = 6
+        for x in stride(from: -35.0, through: 42.0, by: 13) {
+            box(shutter, x: x, y: 42, w: 5, h: 84, radius: 2, fill: 0xE8B982)
+        }
+        box(shutter, x: 4, y: 48, w: 82, h: 7, radius: 3, fill: 0xC28B63)
+        booth.addChild(shutter)
+        rescueShutter = shutter
+        world.addChild(booth)
+    }
+
+    private func addBonusButtons() {
+        bonusNodes = game.bonusButtons.map { position in
+            let marker = SKNode()
+            marker.position = worldPoint(position)
+            marker.position.y += 16
+            marker.zPosition = 4
+            let rim = SKShapeNode(circleOfRadius: 12)
+            rim.fillColor = color(0xFEBF47)
+            rim.strokeColor = color(0xFFF0AF)
+            rim.lineWidth = 2
+            marker.addChild(rim)
+            for x in [CGFloat(-3), CGFloat(3)] {
+                for y in [CGFloat(-3), CGFloat(3)] { disk(marker, x: x, y: y, radius: 1.45, fill: 0x8F521F) }
+            }
+            world.addChild(marker)
+            return marker
+        }
     }
 
     private func addStoryProps() {
