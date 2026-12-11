@@ -299,14 +299,16 @@ final class AdventureScene: SKScene {
         return shape
     }
 
+    @discardableResult
     private func disk(_ parent: SKNode, x: CGFloat, y: CGFloat, radius: CGFloat,
-                      fill: UInt32, z: CGFloat = 0) {
+                      fill: UInt32, z: CGFloat = 0) -> SKShapeNode {
         let shape = SKShapeNode(circleOfRadius: radius)
         shape.fillColor = color(fill)
         shape.strokeColor = .clear
         shape.position = CGPoint(x: x, y: y)
         shape.zPosition = z
         parent.addChild(shape)
+        return shape
     }
 
     private var palette: (sky: UInt32, horizon: UInt32, ground: UInt32, ledge: UInt32, trim: UInt32) {
