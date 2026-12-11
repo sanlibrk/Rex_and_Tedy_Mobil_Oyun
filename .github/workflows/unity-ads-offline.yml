@@ -1,7 +1,7 @@
-name: Verify native Unity Ads integration offline
+name: Verify Unity Ads offline and optional approved test
 on:
   push:
-    branches: ['test/unity-ads-integration']
+    branches: ['test/unity-ads-qa']
   workflow_dispatch:
 permissions:
   contents: read
@@ -94,3 +94,60 @@ jobs:
           }
           prove_dark
           prove_dark --rex-unity-ads-test
+
+      - name: Optional approved test-only creative
+        if: ${{ vars.REX_UNITY_QA_CHILD_DIRECTED == 'verified' && vars.REX_UNITY_QA_FORCE_TEST_ON == 'verified' && vars.REX_UNITY_QA_TEST_DEVICE_ROUTE == 'verified' }}
+        shell: bash
+        env:
+          SIMCTL_CHILD_REX_UNITY_QA_CHILD_DIRECTED: ${{ vars.REX_UNITY_QA_CHILD_DIRECTED }}
+          SIMCTL_CHILD_REX_UNITY_QA_FORCE_TEST_ON: ${{ vars.REX_UNITY_QA_FORCE_TEST_ON }}
+          SIMCTL_CHILD_REX_UNITY_QA_TEST_DEVICE_ROUTE: ${{ vars.REX_UNITY_QA_TEST_DEVICE_ROUTE }}
+          SIMCTL_CHILD_REX_UNITY_QA_GAME_ID: ${{ secrets.REX_UNITY_QA_GAME_ID }}
+          SIMCTL_CHILD_REX_UNITY_QA_PLACEMENT_ID: ${{ secrets.REX_UNITY_QA_PLACEMENT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SIMCTL_CHILD_REX_UNITY_QA_GAME_ID" || -z "$SIMCTL_CHILD_REX_UNITY_QA_PLACEMENT_ID" ]]; then
+            echo 'QA fixture is not configured; no SDK request made.'
+            exit 0
+          fi
+          app="$RUNNER_TEMP/rex-unity-build/Build/Products/Debug-iphonesimulator/RexAndTeddy.app"
+          bundle=org.example.rexunityads
+          device=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if "SimRuntime.iOS" in k for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl uninstall "$device" "$bundle"
+          xcrun simctl install "$device" "$app"
+          trap 'xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true' EXIT
+          # Values travel only in the synthetic process environment. No screenshots,
+          # SDK logs, device information, identifier echo, or creative interaction.
+          xcrun simctl launch "$device" "$bundle" --rex-unity-ads-test
+          data=$(xcrun simctl get_app_container "$device" "$bundle" data)
+          marker="$data/Documents/rex-unity-qa-states.txt"
+          for n in $(seq 1 80); do
+            if [ -s "$marker" ]; then
+              case "$(tail -1 "$marker")" in
+                closed|initializationFailed|loadUnavailable|displayFailed|timedOut|observationEnded|unexpectedInteraction) break ;;
+              esac
+            fi
+            sleep 1
+          done
+          python3 - "$marker" <<'PY'
+          from pathlib import Path
+          import sys
+          file = Path(sys.argv[1])
+          if not file.is_file():
+              raise SystemExit("No approved test evidence produced")
+          states = file.read_text().splitlines()
+          allowed = {"testConfigured", "loadRequested", "loaded", "presentationRequested",
+                     "displayed", "closed", "initializationFailed", "loadUnavailable", "displayFailed",
+                     "timedOut", "observationEnded", "unexpectedInteraction"}
+          assert states and set(states) <= allowed
+          if "loadRequested" in states:
+              assert states[:2] == ["testConfigured", "loadRequested"]
+          if "displayed" in states:
+              assert states[:5] == ["testConfigured", "loadRequested", "loaded", "presentationRequested", "displayed"]
+          print("Sanitized Unity test states: " + " -> ".join(states))
+          print("Loaded: " + ("yes" if "loaded" in states else "not observed"))
+          print("Displayed: " + ("yes" if "displayed" in states else "not observed"))
+          print("Closed: " + ("yes" if "closed" in states else "not observed"))
+          if "unexpectedInteraction" in states:
+              raise SystemExit("Unexpected creative interaction; do not retry")
+          PY
