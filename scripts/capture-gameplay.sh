@@ -33,15 +33,49 @@ xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$out/build/Build/Products/Debug-iphonesimulator/RexAndTeddy.app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
+cat > "$raw/record.py" <<'RECORD_PY'
+import os, signal, subprocess, sys, time
+
+# Bash background jobs inherit ignored SIGINT. Reset it before spawning simctl.
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+device, movie, stop = sys.argv[1:]
+with subprocess.Popen(
+    ["xcrun", "simctl", "io", device, "recordVideo", "--codec=h264", movie],
+    stdin=subprocess.DEVNULL,
+) as recorder:
+    expires = time.monotonic() + 300
+    while not os.path.exists(stop):
+        if recorder.poll() is not None:
+            sys.exit("Recorder exited before the stop request: %s" % recorder.returncode)
+        if time.monotonic() >= expires:
+            recorder.kill()
+            sys.exit("Recorder exceeded its capture deadline")
+        time.sleep(0.2)
+    recorder.send_signal(signal.SIGINT)
+    try:
+        result = recorder.wait(timeout=18)
+    except subprocess.TimeoutExpired:
+        recorder.terminate()
+        try:
+            recorder.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            recorder.kill()
+        sys.exit("Recorder did not finalize after SIGINT")
+    if result not in (0, -signal.SIGINT, 130):
+        sys.exit("Recorder failed to finalize: %s" % result)
+RECORD_PY
 record_pid=
+record_stop=
 stop_recording() {
   if [ -n "$record_pid" ]; then
-    kill -INT "$record_pid" 2>/dev/null || true
-    wait "$record_pid" || true
+    local code=0
+    : > "$record_stop"
+    wait "$record_pid" || code=$?
     record_pid=
+    return "$code"
   fi
 }
-trap stop_recording EXIT
+trap 'stop_recording || true' EXIT
 trap 'exit 130' INT TERM
 
 {
@@ -65,7 +99,10 @@ capture() {
     -AppleLanguages '(tr)' -AppleLocale tr_TR --rex-capture "$clip"
   # Start after iOS changes the display to the game's landscape orientation.
   sleep 2
-  xcrun simctl io "$device" recordVideo --codec=h264 "$movie" > "$raw/$clip.log" 2>&1 &
+  record_stop="$raw/$clip.stop"
+  rm -f "$record_stop"
+  printf 'Recording %s\n' "$clip"
+  python3 "$raw/record.py" "$device" "$movie" "$record_stop" > "$raw/$clip.log" 2>&1 &
   record_pid=$!
   if [ -z "$expected" ]; then
     sleep "$finishing"
@@ -76,7 +113,7 @@ capture() {
         status=$(cat "$marker")
         break
       fi
-      kill -0 "$record_pid"
+      kill -0 "$record_pid" || { cat "$raw/$clip.log" >&2; exit 1; }
       sleep 1
     done
     case "$status" in
@@ -85,7 +122,8 @@ capture() {
     esac
     sleep "$finishing"
   fi
-  stop_recording
+  printf 'Finalizing %s\n' "$clip"
+  stop_recording || { cat "$raw/$clip.log" >&2; exit 1; }
   test -s "$movie" || { cat "$raw/$clip.log" >&2; exit 1; }
   if [ "$trim" -gt 0 ]; then
     start=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$movie" \
