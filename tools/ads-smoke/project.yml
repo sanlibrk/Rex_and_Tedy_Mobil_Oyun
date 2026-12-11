@@ -1,0 +1,27 @@
+name: RexAdsSmoke
+options:
+  deploymentTarget:
+    iOS: "15.0"
+packages:
+  AwesomeAds:
+    url: https://github.com/superawesome-org/sa-mobile-sdk-ios-spm
+    exactVersion: 10.2.6
+targets:
+  RexAdsSmoke:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources: [SmokeApp.swift]
+    dependencies:
+      - package: AwesomeAds
+        product: SuperAwesome
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.rexadsmoke
+        CODE_SIGNING_ALLOWED: NO
+        SUPPORTED_PLATFORMS: iphonesimulator
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
