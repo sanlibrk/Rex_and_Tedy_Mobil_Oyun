@@ -1,0 +1,165 @@
+name: Deliver verified Rex 0.1.0 to Apple
+on:
+  push:
+    branches: [release/ios-signed-0.1.0]
+    paths: [release-authorization/rex-010-apple-upload.ready]
+permissions:
+  contents: read
+jobs:
+  sign:
+    environment: rex-010-apple-upload
+    runs-on: macos-26
+    timeout-minutes: 48
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1f469caafb63329797d0d8c2bd769393a642c91a
+      - name: Generate ephemeral signing request
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-sign"
+          mkdir -p "$d/request"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 \
+            -keyout "$d/receive.key" -out "$d/request/receive.pem" \
+            -subj '/CN=Rex signing runner one-time wrapping certificate' 2>/dev/null
+          printf '%s\n' "$GITHUB_RUN_ID" > "$d/request/run-id.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-upload-wrapping-certificate
+          path: ${{ runner.temp }}/rex-sign/request
+          if-no-files-found: error
+          retention-days: 1
+      - name: Receive encrypted certificate and provisioning profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-sign"
+          incoming="release-upload-response/$GITHUB_RUN_ID.cms.b64"
+          for i in $(seq 1 114); do
+            if git fetch -q --depth=1 origin release/ios-signed-0.1.0 && \
+               git show "FETCH_HEAD:$incoming" > "$d/response.b64" 2>/dev/null && \
+               test -s "$d/response.b64"; then
+              break
+            fi
+            sleep 15
+          done
+          test -s "$d/response.b64" || { echo 'No signed response received'; exit 1; }
+          base64 -D -i "$d/response.b64" -o "$d/response.cms"
+          openssl smime -decrypt -binary -inform DER -in "$d/response.cms" \
+            -recip "$d/request/receive.pem" -inkey "$d/receive.key" -out "$d/response.tgz"
+          test "$(tar -tzf "$d/response.tgz" | LC_ALL=C sort)" = "$(printf 'apple-signing.key\ndistribution.cer\nprovision.mobileprovision\nuploader-account.txt')"
+          tar -xzf "$d/response.tgz" -C "$d" apple-signing.key distribution.cer provision.mobileprovision uploader-account.txt
+          openssl x509 -inform DER -in "$d/distribution.cer" -out "$d/distribution.pem"
+          openssl x509 -in "$d/distribution.pem" -pubkey -noout > "$d/cert-public.pem"
+          openssl pkey -in "$d/apple-signing.key" -pubout > "$d/key-public.pem"
+          cmp -s "$d/key-public.pem" "$d/cert-public.pem"
+          security cms -D -i "$d/provision.mobileprovision" > "$d/profile.plist"
+          p="/usr/libexec/PlistBuddy"
+          team=$("$p" -c 'Print :TeamIdentifier:0' "$d/profile.plist")
+          uuid=$("$p" -c 'Print :UUID' "$d/profile.plist")
+          test "$("$p" -c 'Print :Entitlements:application-identifier' "$d/profile.plist")" = "$team.com.sanlibrk.rexandteddy"
+          test "$("$p" -c 'Print :Entitlements:get-task-allow' "$d/profile.plist")" = false
+          profile_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profile_dir"
+          cp "$d/provision.mobileprovision" "$profile_dir/$uuid.mobileprovision"
+          cp "$d/provision.mobileprovision" "$d/$uuid.mobileprovision"
+          printf '%s\n' "$team" > "$d/team.txt"
+          printf '%s\n' "$uuid" > "$d/uuid.txt"
+      - name: Build and validate App Store IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-sign"
+          keychain="$d/signing.keychain-db"
+          keychain_password=$(openssl rand -hex 24)
+          p12_password=$(openssl rand -hex 24)
+          cleanup() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            rm -f "$d"/*.key "$d"/*.p12 "$d/response.tgz"
+          }
+          trap cleanup EXIT
+          openssl pkcs12 -export -inkey "$d/apple-signing.key" -in "$d/distribution.pem" \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 \
+            -out "$d/distribution.p12" -passout "pass:$p12_password" -name 'Rex iOS Distribution'
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security import "$d/distribution.p12" -k "$keychain" -P "$p12_password" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          issuer=$(openssl x509 -in "$d/distribution.pem" -noout -issuer)
+          if printf '%s' "$issuer" | grep -q 'G3'; then
+            curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$d/apple-wwdr-g3.cer"
+            security import "$d/apple-wwdr-g3.cer" -k "$keychain" >/dev/null
+          fi
+          identity=$(openssl x509 -in "$d/distribution.pem" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
+          test "${#identity}" -eq 40
+          security find-identity -v -p codesigning "$keychain" | grep -Fq "$identity"
+          team=$(cat "$d/team.txt")
+          uuid=$(cat "$d/uuid.txt")
+          xcodebuild -quiet -project RexAndTeddy.xcodeproj -scheme RexAndTeddy \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$d/RexAndTeddy.xcarchive" \
+            DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$identity" \
+            PROVISIONING_PROFILE="$uuid" archive
+          python3 - "$d/export.plist" "$team" "$uuid" "$identity" <<'EXPORT'
+          import plistlib, sys
+          with open(sys.argv[1], 'wb') as f:
+              plistlib.dump(dict(method='app-store-connect', destination='export', signingStyle='manual',
+                  teamID=sys.argv[2], signingCertificate=sys.argv[4],
+                  provisioningProfiles={'com.sanlibrk.rexandteddy':sys.argv[3]},
+                  manageAppVersionAndBuildNumber=False), f)
+          EXPORT
+          xcodebuild -quiet -exportArchive -archivePath "$d/RexAndTeddy.xcarchive" \
+            -exportPath "$d/export" -exportOptionsPlist "$d/export.plist"
+          test -s "$d/export/RexAndTeddy.ipa"
+          mkdir -p "$d/check"
+          unzip -q "$d/export/RexAndTeddy.ipa" -d "$d/check"
+          app="$d/check/Payload/RexAndTeddy.app"
+          codesign --verify --deep --strict "$app"
+          p="/usr/libexec/PlistBuddy"
+          test "$("$p" -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.sanlibrk.rexandteddy
+          test "$("$p" -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = 0.1.0
+          test "$("$p" -c 'Print :NSPrivacyTracking' "$app/PrivacyInfo.xcprivacy")" = false
+          test "$("$p" -c 'Print :CFBundleVersion' "$app/Info.plist")" = 1
+          echo 'PASS: Verified signed Rex build 0.1.0 (1).'
+      - name: Upload only Rex 0.1.0 (1) to App Store Connect
+        shell: bash
+        env:
+          REX_APPLE_UPLOAD_PASSWORD: ${{ secrets.REX_APPLE_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-sign"
+          app="$d/check/Payload/RexAndTeddy.app"
+          trap 'rm -f "$d/uploader-account.txt" "$d/apple-response.xml"' EXIT
+          test -n "$REX_APPLE_UPLOAD_PASSWORD" || { echo 'No temporary upload credential configured'; exit 1; }
+          account=$(cat "$d/uploader-account.txt")
+          test -n "$account"
+          printf '::add-mask::%s\n' "$account"
+          p=/usr/libexec/PlistBuddy
+          test "$("$p" -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.sanlibrk.rexandteddy
+          test "$("$p" -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = 0.1.0
+          test "$("$p" -c 'Print :CFBundleVersion' "$app/Info.plist")" = 1
+          codesign --verify --deep --strict "$app"
+          if xcrun altool --upload-app -f "$d/export/RexAndTeddy.ipa" -t ios -u "$account"             -p @env:REX_APPLE_UPLOAD_PASSWORD --output-format xml > "$d/apple-response.xml" 2>&1; then
+            echo 'Apple accepted the Rex 0.1.0 build 1 upload. Processing and review submission are separate.'
+          else
+            python3 - "$d/apple-response.xml" <<'APPLE'
+          import os, re, sys
+          raw=open(sys.argv[1], errors='replace').read()
+          secret=os.environ.get('REX_APPLE_UPLOAD_PASSWORD','')
+          if secret:
+              raw=raw.replace(secret,'[redacted]')
+          raw=re.sub(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[address]', raw)
+          if re.search('authentication|unauthorized|password|token', raw, re.I):
+              print('Apple upload did not authenticate or was not authorized.')
+          else:
+              print('Apple refused this upload. Codes:', ', '.join(sorted(set(re.findall(r'ITMS-[0-9]+', raw)))) or '(none)')
+          APPLE
+            exit 1
+          fi
