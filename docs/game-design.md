@@ -1,6 +1,6 @@
 # Oyun tasarımı
 
-Bu belge ilk ticari sürümün kapsamını tarif eder. Her iki modun ilk geliştirme sürümü depodadır. Bölüm derinliği, cihaz testleri, reklam entegrasyonu ve mağaza yayını ayrı iş kalemleridir.
+Bu belge Apple incelemesine gönderilen, ücretsiz ve reklamsız 0.1.0 sürümünün oynanışını tarif eder. Hikâye ve Sonsuz Koşu ilk sürümde birlikte yer alır.
 
 ## Hikâye Modu
 
@@ -28,4 +28,4 @@ Hikâyeden bağımsız açılır. Oyuncu **Rex** veya **Teddy** ile koşar, enge
 
 - Çocukların kolay okuyacağı sade arayüz, yetişkinler için isteğe bağlı zor rotalar.
 - iPhone 8 ve eski iPad’lerde gerçek cihaz doğrulaması, sekiz dil ve Arapça sağdan sola metin.
-- Ücretsiz App Store yayını. Tek ücretsiz uygulama. Uygun reklam varsa yalnız doğal aralarda gösterilir; ağ yoksa veya reklam yüklenmemişse oyun kesintisiz devam eder. Prototip canlı reklam içermez.
+- İlk sürüm ücretsiz ve reklamsızdır. İki mod da çevrimdışı oynanır ve ücretsiz tekrar denemeyi destekler.
