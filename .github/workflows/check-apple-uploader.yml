@@ -15,7 +15,7 @@ jobs:
           set -u
           xcodebuild -version
           echo '== altool options =='
-          xcrun altool --help 2>&1 | grep -Ei 'upload-app|upload-package|apple-id|bundle-id|@env|@keychain' | head -40 || true
+          xcrun altool --help 2>&1 | grep -A14 -E '^--upload-package|^--upload-app' | head -33 || true
           t=$(xcrun --find iTMSTransporter 2>/dev/null || true)
           if test ! -x "$t"; then
             for d in "$(xcode-select -p)/../SharedFrameworks" "/Applications/Transporter.app/Contents" "/usr/local/itms"; do
@@ -28,8 +28,9 @@ jobs:
           if test -x "$t"; then
             echo "== Transporter: $t =="
             file "$t"
-            "$t" -help > "$RUNNER_TEMP/rex-tool-help.txt" 2>&1
-            echo "Transporter diagnostic exit status: $?"
+            rc=0
+            "$t" -help > "$RUNNER_TEMP/rex-tool-help.txt" 2>&1 || rc=$?
+            echo "Transporter diagnostic exit status: $rc"
             head -60 "$RUNNER_TEMP/rex-tool-help.txt"
           else
             echo 'No executable standalone Transporter found.'
