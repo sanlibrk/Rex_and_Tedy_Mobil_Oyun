@@ -1,1 +1,1 @@
-Approved limited Apple retry for exact ad-free Rex 0.1.0 (1). First run did not authenticate; App Store version still has no build. Upload only; no certificate changes or App Store review mutations in CI.
+Authorized Rex 0.1.0 (1) App Store Connect delivery after owner saved a corrected Apple app-specific password. Only upload the exact free ad-free build; no App Review mutation in CI.
