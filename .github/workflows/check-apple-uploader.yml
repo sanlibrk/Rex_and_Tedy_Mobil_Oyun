@@ -1,0 +1,38 @@
+name: Diagnose Apple uploader without credentials
+on:
+  push:
+    branches: [release/ios-signed-0.1.0]
+    paths: [.github/workflows/check-apple-uploader.yml]
+permissions: {}
+jobs:
+  inspect:
+    timeout-minutes: 7
+    runs-on: macos-26
+    steps:
+      - name: Inspect local Apple upload tools without an account
+        shell: bash
+        run: |
+          set -u
+          xcodebuild -version
+          echo '== altool options =='
+          xcrun altool --help 2>&1 | grep -Ei 'upload-app|upload-package|apple-id|bundle-id|@env|@keychain' | head -40 || true
+          t=$(xcrun --find iTMSTransporter 2>/dev/null || true)
+          if test ! -x "$t"; then
+            for d in "$(xcode-select -p)/../SharedFrameworks" "/Applications/Transporter.app/Contents" "/usr/local/itms"; do
+              if test -d "$d"; then
+                t=$(find "$d" -type f -name iTMSTransporter -perm -111 -print -quit 2>/dev/null || true)
+                test ! -x "$t" || break
+              fi
+            done
+          fi
+          if test -x "$t"; then
+            echo "== Transporter: $t =="
+            file "$t"
+            "$t" -help > "$RUNNER_TEMP/rex-tool-help.txt" 2>&1
+            echo "Transporter diagnostic exit status: $?"
+            head -60 "$RUNNER_TEMP/rex-tool-help.txt"
+          else
+            echo 'No executable standalone Transporter found.'
+          fi
+          echo '== Apple official installer index HTTP response =='
+          curl --max-time 15 -LsSOI -w '\\nHTTP %{http_code} type %{content_type}\\n' -o /dev/null 'https://itunesconnect.apple.com/WebObjects/iTunesConnect.woa/ra/resources/download/public/Transporter__OSX/bin/' || true
