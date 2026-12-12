@@ -1,1 +1,1 @@
-Authorized Rex 0.1.0 (1) App Store Connect delivery after owner saved a corrected Apple app-specific password. Only upload the exact free ad-free build; no App Review mutation in CI.
+Owner confirmed GitHub secret entry complete. Single Apple delivery only for the exact ad-free Rex 0.1.0 (1); use fresh runner, keep existing certificate, no review submission in CI.
