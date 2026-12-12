@@ -1,0 +1,96 @@
+name: Deliver the existing signed Rex package
+on:
+  push:
+    branches: [release/ios-signed-0.1.0]
+    paths: [release-authorization/rex-existing-signed-ipa.ready]
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: macos-26
+    environment: rex-010-apple-upload
+    timeout-minutes: 37
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create one-time recipient for the signed app, not signing keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-package"
+          mkdir -p "$d/request"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 \
+            -keyout "$d/receive.key" -out "$d/request/receive.pem" \
+            -subj '/CN=One-time recipient for signed Rex IPA' 2>/dev/null
+          printf '%s\n' "$GITHUB_RUN_ID" > "$d/request/run-id.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-signed-package-recipient
+          path: ${{ runner.temp }}/rex-package/request
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify the previously signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-package"
+          trap 'rm -f "$d/receive.key" "$d/package.tgz"' EXIT
+          marker=release-authorization/rex-existing-signed-ipa.ready
+          expected=$(tr -d '[:space:]' < "$marker")
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          inbound="release-package-response/$GITHUB_RUN_ID.cms"
+          for n in $(seq 1 100); do
+            if git fetch -q --depth=1 origin release/ios-signed-0.1.0 && \
+              git show "FETCH_HEAD:$inbound" > "$d/package.cms" 2>/dev/null && test -s "$d/package.cms"; then
+              break
+            fi
+            sleep 15
+          done
+          test -s "$d/package.cms"
+          openssl smime -decrypt -binary -inform DER -in "$d/package.cms" \
+            -recip "$d/request/receive.pem" -inkey "$d/receive.key" -out "$d/package.tgz"
+          test "$(tar tzf "$d/package.tgz" | LC_ALL=C sort)" = "$(printf 'RexAndTeddy.ipa\nuploader-account.txt')"
+          tar xzf "$d/package.tgz" -C "$d" RexAndTeddy.ipa uploader-account.txt
+          printf '%s  %s\n' "$expected" "$d/RexAndTeddy.ipa" | shasum -a 256 -c -
+          mkdir "$d/check"
+          unzip -q "$d/RexAndTeddy.ipa" -d "$d/check"
+          app="$d/check/Payload/RexAndTeddy.app"
+          p=/usr/libexec/PlistBuddy
+          codesign --verify --deep --strict "$app"
+          test "$("$p" -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.sanlibrk.rexandteddy
+          test "$("$p" -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = 0.1.0
+          test "$("$p" -c 'Print :CFBundleVersion' "$app/Info.plist")" = 1
+          test "$("$p" -c 'Print :NSPrivacyTracking' "$app/PrivacyInfo.xcprivacy")" = false
+          echo 'Exact App Store build 0.1.0 (1) verified; no signing key was supplied.'
+      - name: Send only the verified package using Xcode altool
+        shell: bash
+        env:
+          REX_APPLE_UPLOAD_PASSWORD: ${{ secrets.REX_APPLE_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/rex-package"
+          trap 'rm -f "$d/response.xml" "$d/uploader-account.txt" "$d/RexAndTeddy.ipa"' EXIT
+          account=$(tr -d '\r\n' < "$d/uploader-account.txt")
+          [[ "$account" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]]
+          printf '::add-mask::%s\n' "$account"
+          tok=$(printf '%s' "$REX_APPLE_UPLOAD_PASSWORD" | tr -d '[:space:]')
+          [[ "$tok" =~ ^[a-zA-Z0-9]{4}(-[a-zA-Z0-9]{4}){3}$ ]]
+          printf '::add-mask::%s\n' "$tok"
+          export REX_APPLE_UPLOAD_PASSWORD="$tok"
+          unset tok
+          if xcrun altool --upload-package "$d/RexAndTeddy.ipa" -u "$account" \
+            -p @env:REX_APPLE_UPLOAD_PASSWORD --output-format xml > "$d/response.xml" 2>&1; then
+            echo 'Apple accepted the Rex 0.1.0 (1) delivery. Verify processing in App Store Connect.'
+          else
+            python3 - "$d/response.xml" <<'APPLE'
+          import re,sys
+          s=open(sys.argv[1], errors='replace').read()
+          codes=sorted(set(re.findall(r'ITMS-[0-9]+|[A-Z]+_ERROR(?:[.][A-Z_]+)+|(?<=status: )[456][0-9]{2}|(?<=Code=)-?[0-9]{3,6}',s)))
+          print('Apple delivery diagnostic codes:',', '.join(codes) or '(none)')
+          for fragment in ('Unable to generate an Apple Connect token','Invalid username and password','Failed to determine the appleID','There was an error uploading to the App Store','could not connect','not authorized','already been used','Unknown option'):
+              if fragment.lower() in s.lower(): print(fragment)
+          APPLE
+            exit 1
+          fi
