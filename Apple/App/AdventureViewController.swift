@@ -7,8 +7,6 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private let scene = AdventureScene()
     private var stage: StoryStage
     private let progressStore: StoryProgressStore
-    private let ads: GameBreakAdHost
-    private var breakID = UUID()
     private var currentPhase: Phase = .intro
     private var gamePaused = false
     private let narration = UILabel()
@@ -29,10 +27,9 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private let actionGroup = UIStackView()
     private var primaryAction: (() -> Void)?
 
-    init(stage: StoryStage, progressStore: StoryProgressStore, ads: GameBreakAdHost) {
+    init(stage: StoryStage, progressStore: StoryProgressStore) {
         self.stage = stage
         self.progressStore = progressStore
-        self.ads = ads
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -199,7 +196,6 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     }
 
     func show(phase: Phase) {
-        if phase == .findButton && currentPhase != .findButton { breakID = UUID() }
         currentPhase = phase
         narration.isHidden = false
         runCounters.isHidden = false
@@ -264,10 +260,6 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             }
             showResult(result)
             if !gamePaused { GameAudio.shared.play(.completed) }
-            let event = GameBreak(id: breakID, kind: .stageCompleted)
-            ads.offer(event, from: self) { [weak self] in
-                self?.gamePaused == false && self?.currentPhase == .finished && self?.breakID == event.id
-            }
         }
     }
 
@@ -321,7 +313,6 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     @objc private func resultTapped() {
         guard !gamePaused else { return }
-        breakID = UUID()
         resultActionHandler?()
     }
 
@@ -365,9 +356,6 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     @objc private func primaryTapped() {
         guard !gamePaused else { return }
-        // Reject a queued presentation at the instant the player leaves results,
-        // before the scene's next frame updates the reported phase.
-        if currentPhase == .finished { breakID = UUID() }
         primaryAction?()
     }
 
@@ -391,7 +379,6 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     }
 
     func restartCurrentGame() {
-        breakID = UUID()
         scene.reset()
     }
 

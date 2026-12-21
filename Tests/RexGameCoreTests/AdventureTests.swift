@@ -47,18 +47,19 @@ final class AdventureTests: XCTestCase {
         XCTAssertEqual(game.position, Position(66, 30))
     }
 
-    func testNoRewardByDefaultAndFailedCompletionDoesNotSpendReward() {
-        var policy = SecondChancePolicy()
+    func testLostBridgeRunCanRetryForFreeOnEveryAttempt() {
         var game = Adventure()
-        XCTAssertFalse(policy.canOffer(providerAvailable: false))
-        XCTAssertFalse(policy.applyReward(true, to: &game))
-        reachBridge(&game)
-        ticks(230, Controls(), &game)
-        XCTAssertFalse(policy.applyReward(false, to: &game))
-        XCTAssertTrue(policy.applyReward(true, to: &game))
-        XCTAssertEqual(game.phase, .escape)
-        ticks(230, Controls(), &game)
-        XCTAssertFalse(policy.applyReward(true, to: &game))
+        for _ in 0..<2 {
+            reachBridge(&game)
+            XCTAssertEqual(game.phase, .escape)
+            ticks(230, Controls(), &game)
+            XCTAssertEqual(game.phase, .lost)
+
+            game.retry()
+            XCTAssertEqual(game.phase, .findButton)
+            XCTAssertEqual(game.position, game.level.spawn)
+            XCTAssertFalse(game.crossingOpen)
+        }
     }
 
     func testNonFiniteOrPausedFramesCannotMovePlayer() {

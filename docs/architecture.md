@@ -3,7 +3,7 @@
 - **Oyun kuralları — `Sources/RexGameCore`:** Bölüm, hareket ve görev durumları SpriteKit ve UIKit’ten bağımsız Swift kodunda tutulur. Sabit zaman adımı, ekran yenileme hızından bağımsız bir oyun akışı sağlar.
 - **Sahne — `Apple/App/AdventureScene.swift`:** Oyun durumunu SpriteKit nesnelerine yansıtır. Karakter, kamera, raylar, platformlar ve arka plan burada çizilir.
 - **Etkileşim ve metin — `AdventureViewController.swift`, `Apple/Resources`:** Dokunmatik ve klavye girişleri, erişilebilir düğme etiketleri ve sekiz dilin metinleri ayrı tutulur. Arapça metin sağdan sola okunur; fiziksel sol ve sağ kontroller yer değiştirmez.
-- **İkinci şans — `SecondChance.swift`:** İsteğe bağlı bir sağlayıcı için arayüz ve ödülün ne zaman kullanılabileceğini belirleyen kural vardır. Canlı sağlayıcı, reklam veya izleme entegre edilmemiştir; ücretsiz tekrar deneme reklamdan bağımsızdır.
+- **Ücretsiz tekrar deneme:** Başarısız bir deneme her zaman yeniden başlatılabilir. iOS/iPadOS uygulamasında reklam, ödüllü reklam sağlayıcısı veya uzaktan etkinleştirme yoktur.
 
 - **Hikâye kataloğu ve ilerleme — `StoryCampaign.swift`:** Üç dünyadaki otuz bölümü ve cihazda saklanan bölüm kilitlerini yönetir.
 - **Sonsuz Koşu — `EndlessRun.swift` ve `EndlessScene.swift`:** Üretilebilir engel dizileri, hız sınırı, mesafe puanı ve yerel rekorları Hikâye Modu’ndan ayrı tutar.

@@ -170,7 +170,6 @@ public struct Adventure {
     private var velocityY = 0.0
     private var jumpBuffer = 0.0
     private var groundGrace = 0.0
-    private var reachedRepair = false
 
     public init(level: Level = .lostButton, challenge: StoryRoomChallenge = .bridgeRepair) {
         self.level = level
@@ -185,26 +184,15 @@ public struct Adventure {
         phase = challenge.openingPhase
     }
 
-    // Free retry remains available regardless of any optional reward capability.
     public mutating func retry() {
         guard phase == .lost else { return }
         position = level.spawn
         elapsed = 0
         collectedButtonIndices.removeAll()
         resetMotion()
-        reachedRepair = false
         completedTargets = 0
         rodeMovingSupport = false
         phase = challenge.openingPhase
-    }
-
-    // Wired only once an eligible, explicit reward path is configured by the app.
-    mutating func resumeFromRepair() -> Bool {
-        guard phase == .lost, reachedRepair, challenge.isBridgeRepair else { return false }
-        position = Position(level.repair.x, level.repair.y)
-        resetMotion()
-        phase = .escape
-        return true
     }
 
     private mutating func resetMotion() {
@@ -300,7 +288,6 @@ public struct Adventure {
         case .findPlank where near(level.plank, x: 28, y: 32):
             phase = .repairBridge
         case .repairBridge where input.interact && near(level.repair, x: 45, y: 36):
-            reachedRepair = true
             phase = .escape
             collapseX = level.repair.x - 90
         case .escape:

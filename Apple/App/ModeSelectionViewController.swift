@@ -3,7 +3,6 @@ import RexGameCore
 
 final class ModeSelectionViewController: UIViewController {
     private let store = EndlessRecordStore()
-    private let ads = GameBreakAdHost()
     private let rex = UIButton(type: .system)
     private let teddy = UIButton(type: .system)
 
@@ -113,12 +112,12 @@ final class ModeSelectionViewController: UIViewController {
     }
 
     @objc private func openStory() {
-        let selector = StorySelectionViewController(ads: ads)
+        let selector = StorySelectionViewController()
         selector.modalPresentationStyle = .fullScreen
         present(selector, animated: false)
     }
-    @objc private func openRex() { showGame(EndlessViewController(character: .rex, store: store, ads: ads)) }
-    @objc private func openTeddy() { showGame(EndlessViewController(character: .teddy, store: store, ads: ads)) }
+    @objc private func openRex() { showGame(EndlessViewController(character: .rex, store: store)) }
+    @objc private func openTeddy() { showGame(EndlessViewController(character: .teddy, store: store)) }
 
     private func showGame(_ game: UIViewController & PauseableGame) {
         let page = PlayModeContainer(game: game)

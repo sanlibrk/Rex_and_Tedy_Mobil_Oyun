@@ -7,6 +7,7 @@ on:
       - 'RexAndTeddy.xcodeproj/**'
       - 'Sources/**'
       - 'Package.swift'
+      - 'tools/verify-offline-app.py'
   workflow_dispatch:
 
 permissions:
@@ -30,6 +31,7 @@ jobs:
           test -d "$app"
           test -f "$app/PrivacyInfo.xcprivacy"
           test -f "$app/Assets.car"
+          python3 tools/verify-offline-app.py "$app"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.sanlibrk.rexandteddy
           /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$app/Info.plist"
