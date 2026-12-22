@@ -1,0 +1,114 @@
+name: Mac Build 3 native gameplay gallery
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/professional-gameplay-revision]
+    paths: ['.github/workflows/mac-native-gallery.yml']
+permissions:
+  contents: read
+jobs:
+  native-gallery:
+    if: github.event.repository.visibility == 'public'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact Build 3 product parity and temporary Mac test configuration
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          git diff --exit-code cacbf67570ed24d3056bfed7dc519fe3d3734cbf HEAD -- Apple/App Apple/Platform Apple/Resources Apple/Assets.xcassets Apple/TV Sources Package.swift RexAndTeddy.xcodeproj tools/verify-offline-app.py
+          # Change only the test target and test harness in this disposable runner.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('RexAndTeddy.xcodeproj/project.pbxproj')
+          txt = p.read_text()
+          lines = txt.splitlines()
+          count = 0
+          for i, line in enumerate(lines):
+              if 'PRODUCT_BUNDLE_IDENTIFIER = com.sanlibrk.rexandteddy.uitests;' in line:
+                  assert 'SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";' in line
+                  lines[i] = line.replace('SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";', 'SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"; SUPPORTS_MACCATALYST = YES; DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;')
+                  count += 1
+          assert count == 2
+          p.write_text('\n'.join(lines)+'\n')
+          t = Path('Apple/UITests/RexFlowTests.swift')
+          s = t.read_text()
+          assert s.count('XCUIDevice.shared.orientation = .landscapeLeft') == 1
+          assert s.count('XCUIScreen.main.screenshot()') == 1
+          t.write_text(s.replace('        XCUIDevice.shared.orientation = .landscapeLeft\n','').replace('XCUIScreen.main.screenshot()', 'app.windows.firstMatch.screenshot()'))
+          PY
+          git diff --exit-code -- Apple/App Apple/Platform Apple/Resources Apple/Assets.xcassets Apple/TV Sources Package.swift
+      - name: Compile and genuinely launch Mac game
+        run: |
+          set -euo pipefail
+          destination='platform=macOS,variant=Mac Catalyst,arch=arm64'
+          derived="$RUNNER_TEMP/rex-mac-gallery"
+          xcodebuild -quiet build-for-testing -project RexAndTeddy.xcodeproj -scheme RexAndTeddy-UI \
+            -configuration Release -destination "$destination" -derivedDataPath "$derived" \
+            -parallel-testing-enabled NO ARCHS=arm64 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+          products="$derived/Build/Products"
+          app="$products/Release-maccatalyst/RexAndTeddy.app"
+          test -d "$app"
+          test "$(lipo -archs "$app/Contents/MacOS/RexAndTeddy")" = arm64
+          codesign --verify --deep --strict "$app"
+          python3 tools/verify-offline-app.py "$app"
+          shopt -s nullglob
+          runs=("$products"/*.xctestrun)
+          [[ ${#runs[@]} -eq 1 ]]
+          python3 - "${runs[0]}" "$app" <<'PY'
+          import pathlib,plistlib,sys
+          run,app=map(pathlib.Path,sys.argv[1:])
+          data=plistlib.loads(run.read_bytes())
+          configs=data.get('TestConfigurations')
+          targets=[t for c in configs for t in c['TestTargets']] if configs else list(data.values())
+          rows=[t for t in targets if isinstance(t,dict) and t.get('UITargetAppPath')]
+          assert len(rows)==1 and pathlib.Path(rows[0]['UITargetAppPath']).name==app.name
+          rows[0]['UITargetAppPath']=str(app.resolve(strict=True))
+          host=rows[0].get('TestHostPath')
+          assert host and pathlib.Path(host.replace('__TESTROOT__',str(run.parent))).exists()
+          run.write_bytes(plistlib.dumps(data))
+          PY
+          open -n "$app"
+          binary="$app/Contents/MacOS/RexAndTeddy"
+          pid=""
+          for i in {1..20}; do
+            pid="$(ps -axww -o pid=,command= | awk -v binary="$binary" '{pid=$1; sub(/^[[:space:]]*[0-9]+[[:space:]]+/,""); if ($0==binary || index($0,binary " ")==1){print pid;exit}}')"
+            [[ -n "$pid" ]] && break
+            sleep 1
+          done
+          [[ -n "$pid" ]]
+          kill "$pid"
+          for i in {1..10}; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$pid" 2>/dev/null; then exit 1; fi
+          echo "RUN_CONFIG=${runs[0]}" >> "$GITHUB_ENV"
+      - name: Genuine Mac UI interactions and window screenshots
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet test-without-building -xctestrun "$RUN_CONFIG" \
+            -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64' \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/rex-mac-gallery.xcresult" \
+            -only-testing:RexAndTeddyUITests/RexFlowTests/testMenuAudioPauseContinueAndEndless
+      - name: Extract actual native window captures
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rex-mac-gallery-out"
+          printf "Run %s; verify test results before storefront use.\n" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rex-mac-gallery-out/run.txt"
+          if [ -d "$RUNNER_TEMP/rex-mac-gallery.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/rex-mac-gallery.xcresult" --output-path "$RUNNER_TEMP/rex-mac-gallery-out"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rex-mac-native-gallery
+          path: |
+            ${{ runner.temp }}/rex-mac-gallery-out
+            ${{ runner.temp }}/rex-mac-gallery.xcresult
+          retention-days: 3
