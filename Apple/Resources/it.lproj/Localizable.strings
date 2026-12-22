@@ -89,3 +89,8 @@
 "story.room.relay.hint" = "Cambia eroe a terra e aziona la prossima leva con il personaggio giusto.";
 "story.room.relay.swap" = "Cambia eroe";
 "story.room.relay.complete" = "Passaggio aperto. Raggiungi l’uscita.";
+
+"story.hearts.count" = "Vite rimanenti: %@";
+"story.hearts.retry" = "Restano %@ vite. Riprendi dall’ultimo punto di controllo.";
+"story.hearts.exhausted" = "Hai perso tre vite. Ricomincia il capitolo con tre vite.";
+"story.checkpoint.continue" = "Continua la storia";

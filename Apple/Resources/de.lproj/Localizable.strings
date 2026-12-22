@@ -89,3 +89,8 @@
 "story.room.relay.hint" = "Wechsle am Boden; betätige den nächsten Hebel mit der passenden Figur.";
 "story.room.relay.swap" = "Figur wechseln";
 "story.room.relay.complete" = "Tor offen. Erreiche den Ausgang.";
+
+"story.hearts.count" = "Verbleibende Leben: %@";
+"story.hearts.retry" = "%@ Leben übrig. Weiter am letzten Kontrollpunkt.";
+"story.hearts.exhausted" = "Alle drei Leben verloren. Kapitel mit drei Leben neu starten.";
+"story.checkpoint.continue" = "Weiterspielen";

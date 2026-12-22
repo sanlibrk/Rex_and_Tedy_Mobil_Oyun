@@ -89,3 +89,8 @@
 "story.room.relay.hint" = "Yerdeyken karakter değiştir; sıradaki kolu eşleşen kahramanla çek.";
 "story.room.relay.swap" = "Karakter değiştir";
 "story.room.relay.complete" = "Geçit açık. Çıkışa ilerle.";
+
+"story.hearts.count" = "Kalan can: %@";
+"story.hearts.retry" = "%@ can kaldı. Son kontrol noktasından devam et.";
+"story.hearts.exhausted" = "Üç can bitti. Bölüm baştan ve üç canla başlayacak.";
+"story.checkpoint.continue" = "Kaldığın yerden devam et";

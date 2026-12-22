@@ -166,3 +166,99 @@ public struct StoryProgressStore {
         storage.removeObject(forKey: legacyKey)
     }
 }
+
+/// A chapter owns exactly three lives. Room transitions never replenish them.
+public struct ChapterHearts: Equatable, Codable {
+    public static let maximum = 3
+    public private(set) var remaining: Int
+
+    public init(remaining: Int = ChapterHearts.maximum) {
+        self.remaining = max(0, min(Self.maximum, remaining))
+    }
+
+    /// Called once for a transition into the lost phase, not on every frame.
+    @discardableResult
+    public mutating func lose() -> Bool {
+        guard remaining > 0 else { return false }
+        remaining -= 1
+        return true
+    }
+
+    public var exhausted: Bool { remaining == 0 }
+    public mutating func restartChapter() { remaining = Self.maximum }
+}
+
+/// Save only a safe room boundary and banked results, never transient physics.
+public struct ChapterCheckpoint: Codable, Equatable {
+    private let schema: Int
+    public let stageID: StoryStageID
+    public let roomIndex: Int
+    public let bankedButtons: Int
+    public let activeTime: Double
+    public let remainingHearts: Int
+
+    public init(stageID: StoryStageID, roomIndex: Int, bankedButtons: Int,
+                activeTime: Double, remainingHearts: Int) {
+        schema = 1
+        self.stageID = stageID
+        self.roomIndex = roomIndex
+        self.bankedButtons = bankedButtons
+        self.activeTime = activeTime
+        self.remainingHearts = remainingHearts
+    }
+
+    public var isValid: Bool {
+        guard schema == 1, let stage = StoryCampaign.stage(stageID),
+              stage.rooms.indices.contains(roomIndex), (0...ChapterHearts.maximum).contains(remainingHearts),
+              bankedButtons >= 0, activeTime.isFinite, activeTime >= 0 else { return false }
+        if remainingHearts == 0 { return roomIndex == 0 && bankedButtons == 0 && activeTime == 0 }
+        let possible = stage.rooms.prefix(roomIndex).reduce(0) {
+            $0 + $1.level.collectibleButtons(for: $1.challenge).count
+        }
+        return bankedButtons <= possible
+    }
+}
+
+public struct ChapterCheckpointStore {
+    private struct Envelope: Codable {
+        var records: [String: ChapterCheckpoint] = [:]
+        var latest: StoryStageID?
+    }
+    private let storage: UserDefaults
+    private let key = "RexAndTeddy.story.checkpoints.v1"
+    public init(storage: UserDefaults = .standard) { self.storage = storage }
+
+    private func envelope() -> Envelope {
+        guard let data = storage.data(forKey: key),
+              let decoded = try? JSONDecoder().decode(Envelope.self, from: data)
+        else { return Envelope() }
+        return decoded
+    }
+
+    public func load(for id: StoryStageID) -> ChapterCheckpoint? {
+        guard let value = envelope().records[id.saveKey], value.stageID == id,
+              value.isValid else { return nil }
+        return value
+    }
+
+    public func latest() -> ChapterCheckpoint? {
+        guard let id = envelope().latest else { return nil }
+        return load(for: id)
+    }
+
+    // One encoded value keeps chapter progress, life count and last-played identity together.
+    public func save(_ checkpoint: ChapterCheckpoint) {
+        guard checkpoint.isValid else { return }
+        var value = envelope()
+        value.records[checkpoint.stageID.saveKey] = checkpoint
+        value.latest = checkpoint.stageID
+        if let data = try? JSONEncoder().encode(value) { storage.set(data, forKey: key) }
+    }
+
+    public func clear(for stage: StoryStageID) {
+        var value = envelope()
+        value.records.removeValue(forKey: stage.saveKey)
+        if value.latest == stage { value.latest = nil }
+        if let data = try? JSONEncoder().encode(value) { storage.set(data, forKey: key) }
+    }
+}

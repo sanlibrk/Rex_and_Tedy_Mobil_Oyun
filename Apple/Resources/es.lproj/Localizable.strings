@@ -89,3 +89,8 @@
 "story.room.relay.hint" = "Cambia de héroe en el suelo y acciona la siguiente palanca con el personaje correcto.";
 "story.room.relay.swap" = "Cambiar de héroe";
 "story.room.relay.complete" = "Paso abierto. Llega a la salida.";
+
+"story.hearts.count" = "Vidas restantes: %@";
+"story.hearts.retry" = "Quedan %@ vidas. Continúa desde el último punto de control.";
+"story.hearts.exhausted" = "Has perdido las tres vidas. Reinicia el capítulo con tres vidas.";
+"story.checkpoint.continue" = "Continuar historia";

@@ -89,3 +89,8 @@
 "story.room.relay.hint" = "Swap on solid ground; pull the next lever with the matching hero.";
 "story.room.relay.swap" = "Switch hero";
 "story.room.relay.complete" = "Gate open. Reach the exit.";
+
+"story.hearts.count" = "Lives remaining: %@";
+"story.hearts.retry" = "%@ lives left. Continue from the last checkpoint.";
+"story.hearts.exhausted" = "All three lives lost. Restart the chapter with three lives.";
+"story.checkpoint.continue" = "Continue story";

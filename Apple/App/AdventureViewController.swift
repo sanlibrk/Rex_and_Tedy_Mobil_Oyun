@@ -7,6 +7,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private let scene = AdventureScene()
     private var stage: StoryStage
     private let progressStore: StoryProgressStore
+    private let checkpointStore = ChapterCheckpointStore()
     private var currentPhase: Phase = .intro
     private var gamePaused = false
     private let narration = UILabel()
@@ -51,11 +52,12 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             canvas.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         scene.scaleMode = .resizeFill
-        scene.configure(stage: stage)
+        scene.configure(stage: stage, checkpoint: checkpointStore.load(for: stage.id))
         scene.hud = self
         makeHUD()
         canvas.presentScene(scene)
         show(phase: .intro)
+        if let save = scene.safeCheckpoint() { checkpointChanged(save) }
     }
 
     override var prefersStatusBarHidden: Bool { true }
@@ -240,8 +242,14 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         case .repairBridge: roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
         case .escape: roomHint("story.chase.hint")
         case .lost:
-            showPanel(L("lost.title"), L("lost.body"), L("lost.retry")) { [weak self] in self?.scene.restart() }
+            let exhausted = scene.remainingHearts == 0
+            let details = exhausted ? L("story.hearts.exhausted")
+                : String.localizedStringWithFormat(L("story.hearts.retry"), scene.remainingHearts.formatted())
+            showPanel(L("lost.title"), details, exhausted ? L("pause.restart") : L("lost.retry")) { [weak self] in
+                self?.scene.restart()
+            }
         case .finished:
+            checkpointStore.clear(for: stage.id)
             let rules = stage.ratingRules
             let result = rules.rate(activeTime: scene.stageActiveTime, buttonsCollected: scene.stageButtonsCollected)
             guard result.stars > 0 else {
@@ -275,7 +283,8 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     private func play(_ next: StoryStage) {
         stage = next
-        scene.configure(stage: next)
+        scene.configure(stage: next, checkpoint: checkpointStore.load(for: next.id))
+        if let save = scene.safeCheckpoint() { checkpointChanged(save) }
         show(phase: .intro)
     }
 
@@ -298,8 +307,16 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         lastCounters = (buttons, seconds)
         let count = stage.ratingRules.totalButtons
         let power = (hasAirJump ? " ↑" : "") + (hasShield ? " ◈" : "")
-        runCounters.text = "◉ \(buttons.formatted())/\(count.formatted())   \(timeString(seconds))" + power
-        runCounters.accessibilityLabel = runSummary(buttons: buttons, seconds: seconds)
+        let hearts = String(repeating: "♥", count: scene.remainingHearts)
+            + String(repeating: "♡", count: ChapterHearts.maximum - scene.remainingHearts)
+        runCounters.text = hearts + "  ◉ \(buttons.formatted())/\(count.formatted())   \(timeString(seconds))" + power
+        runCounters.accessibilityLabel = String.localizedStringWithFormat(L("story.hearts.count"), scene.remainingHearts.formatted())
+            + " • " + runSummary(buttons: buttons, seconds: seconds)
+    }
+
+    func checkpointChanged(_ checkpoint: ChapterCheckpoint) {
+        checkpointStore.save(checkpoint)
+        updateRunHUD(buttons: scene.stageButtonsCollected, seconds: Int(scene.stageActiveTime))
     }
 
     func updatePowerHUD(airJump: Bool, shield: Bool) {
@@ -397,6 +414,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     func setGamePaused(_ paused: Bool) {
         gamePaused = paused
         scene.suspendForMenu(paused)
+        if paused, let save = scene.safeCheckpoint() { checkpointChanged(save) }
     }
 
     func restartCurrentGame() {

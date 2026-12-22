@@ -89,3 +89,8 @@
 "story.room.relay.hint" = "بدّل الشخصية على الأرض وحرّك الذراع التالية بالبطل المناسب.";
 "story.room.relay.swap" = "تبديل البطل";
 "story.room.relay.complete" = "الممر مفتوح. توجّه إلى المخرج.";
+
+"story.hearts.count" = "الأرواح المتبقية: %@";
+"story.hearts.retry" = "تبقت %@ أرواح. تابع من آخر نقطة حفظ.";
+"story.hearts.exhausted" = "نفدت الأرواح الثلاث. ابدأ الفصل من جديد بثلاث أرواح.";
+"story.checkpoint.continue" = "متابعة القصة";

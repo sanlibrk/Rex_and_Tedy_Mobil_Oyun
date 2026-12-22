@@ -7,6 +7,7 @@ protocol AdventureSceneHUD: AnyObject {
     func updatePowerHUD(airJump: Bool, shield: Bool)
     func didLightRoomLamp()
     func updateRelayHUD(hero: RelayHero, expected: RelayHero?)
+    func checkpointChanged(_ checkpoint: ChapterCheckpoint)
 }
 
 final class AdventureScene: SKScene {
@@ -15,6 +16,8 @@ final class AdventureScene: SKScene {
     private var game = Adventure()
     private(set) var stage: StoryStage?
     private var activeRooms: [StoryRoom] = []
+    private var hearts = ChapterHearts()
+    var remainingHearts: Int { hearts.remaining }
     private var bankedButtons = 0
     private var bankedActiveTime: Double = 0
     private var lastRunHUD: (buttons: Int, seconds: Int)?
@@ -64,11 +67,32 @@ final class AdventureScene: SKScene {
         if world.parent == nil { addChild(world); buildStage() }
     }
 
-    func configure(stage: StoryStage) {
+    func configure(stage: StoryStage, checkpoint: ChapterCheckpoint? = nil) {
         self.stage = stage
         activeRooms = stage.rooms
         resetRunTotals()
-        configureRoom(index: 0)
+        if let save = checkpoint, save.stageID == stage.id, save.isValid, save.remainingHearts > 0 {
+            bankedButtons = save.bankedButtons
+            bankedActiveTime = save.activeTime
+            hearts = ChapterHearts(remaining: save.remainingHearts)
+            configureRoom(index: save.roomIndex)
+        } else {
+            configureRoom(index: 0)
+        }
+    }
+
+    func safeCheckpoint() -> ChapterCheckpoint? {
+        guard let stage, game.phase != .finished else { return nil }
+        if hearts.exhausted {
+            return ChapterCheckpoint(stageID: stage.id, roomIndex: 0, bankedButtons: 0,
+                                     activeTime: 0, remainingHearts: 0)
+        }
+        return ChapterCheckpoint(stageID: stage.id, roomIndex: roomIndex, bankedButtons: bankedButtons,
+                                 activeTime: stageActiveTime, remainingHearts: hearts.remaining)
+    }
+
+    private func reportCheckpoint() {
+        if let safe = safeCheckpoint() { hud?.checkpointChanged(safe) }
     }
 
     private func configureRoom(index: Int) {
@@ -146,6 +170,8 @@ final class AdventureScene: SKScene {
 
     func begin() { game.start(); clearActions() }
     func restart() {
+        guard game.phase == .lost else { return }
+        if hearts.exhausted { reset(); return }
         game.retry()
         fire.reset()
         power.reset()
@@ -159,6 +185,7 @@ final class AdventureScene: SKScene {
         resetRunTotals()
         if !activeRooms.isEmpty {
             configureRoom(index: 0)
+            reportCheckpoint()
         } else {
             game = Adventure(level: game.level)
             game.start()
@@ -167,6 +194,7 @@ final class AdventureScene: SKScene {
     }
 
     private func resetRunTotals() {
+        hearts.restartChapter()
         bankedButtons = 0
         bankedActiveTime = 0
         lastRunHUD = nil
@@ -201,6 +229,10 @@ final class AdventureScene: SKScene {
                                             interact: tapped.contains(.interact), allowExit: isRequiredLampLit,
                                             airJump: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0,
                                             swapHero: tapped.contains(.swapHero)))
+            if active, game.phase == .lost {
+                _ = hearts.lose()
+                reportCheckpoint()
+            }
             if game.didAirJump { power.consumeAirJump() }
             if game.didConsumeShield { power.consumeShield() }
             if active && game.phase != .lost {
@@ -222,6 +254,7 @@ final class AdventureScene: SKScene {
                 bankedActiveTime += game.activePlayTime
                 let carriedMovement = held.intersection([.left, .right])
                 configureRoom(index: roomIndex + 1)
+                reportCheckpoint()
                 held = carriedMovement
                 return
             }

@@ -54,3 +54,22 @@ Ayrı özellik dalında otomatik motor testleri, tüm mevcut oda rotalarının
 regresyonu, karakter/yanlış kumanda/zemin koşulları, iPhone ve iPad
 simülatörü. İleride gerçek cihaz kabulü ve mağaza imzası ayrı yapılır.
 Swift/Xcode sonuçları tamamlanmadan yeni sürüm geçerli ilan edilmez.
+
+## Üç kalp ve kontrol noktaları
+
+Hikâye bölümü üç canla başlar. Kalp sayısı odalar arasında korunur.
+Birinci ve ikinci başarısızlıkta son güvenli oda başına ücretsiz dönülür;
+üçüncüde bölüm baştan, üç canla yeniden başlar. Ölüm başına yalnız bir
+kalp düşer. Önceki odalardan kazanılan düğmeler korunur; başarısız oda
+tekrarından alınan düğmeler yeniden biriktirilemez. Başarısız denemede
+harcanan süre skor hesabına dahildir. Farklı bölüm başlatma veya isteğe
+bağlı yeniden başlatma ayrı akıştır.
+
+Cihazda kayıt, bölüm kimliğini, güvenli oda indeksini, tamamlanmış oda
+düğmelerini, süreyi ve kalan canı tek sürümlü veri kaydında saklar.
+Kapatıp açmak güvenli oda başından devam ettirir; anlık konum/fizik
+durumu kaydedildiği iddia edilmez. Ana menüdeki devam seçeneği son
+oynanan kayıtlı ve açık bölümü getirir. Sıfır canla çıkılmışsa bölüm
+baştan açılır. Kayıt doğrulaması geçersiz oda, can, süre ve puan
+değerleriyle ilerleme verilmesini engeller. Bu değişiklik cihazda
+yerel çalışır; ağ, hesap, reklam veya ödeme eklemez.

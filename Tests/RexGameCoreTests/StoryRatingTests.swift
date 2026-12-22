@@ -159,3 +159,67 @@ final class StoryRatingTests: XCTestCase {
               repair: .init(132, 30), destination: .init(570, 30), bonusButtons: [])
     }
 }
+
+final class ChapterCheckpointTests: XCTestCase {
+    func testExactlyThreeChapterLivesAndNoUnderflow() {
+        var lives = ChapterHearts()
+        XCTAssertEqual(lives.remaining, 3)
+        XCTAssertTrue(lives.lose())
+        XCTAssertEqual(lives.remaining, 2)
+        XCTAssertTrue(lives.lose())
+        XCTAssertEqual(lives.remaining, 1)
+        XCTAssertTrue(lives.lose())
+        XCTAssertTrue(lives.exhausted)
+        XCTAssertFalse(lives.lose())
+        XCTAssertEqual(lives.remaining, 0)
+        lives.restartChapter()
+        XCTAssertEqual(lives.remaining, 3)
+    }
+
+    func testCheckpointPersistsLivesAndRoomAndReopeningDoesNotRefill() throws {
+        let suite = "Rex.CheckpointTests." + UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { db.removePersistentDomain(forName: suite) }
+        let stage = StoryCampaign.first
+        let store = ChapterCheckpointStore(storage: db)
+        let possible = stage.rooms[0].level.collectibleButtons(for: stage.rooms[0].challenge).count
+        let checkpoint = ChapterCheckpoint(stageID: stage.id, roomIndex: 1, bankedButtons: possible,
+                                           activeTime: 67.5, remainingHearts: 1)
+        XCTAssertTrue(checkpoint.isValid)
+        store.save(checkpoint)
+        let reopened = ChapterCheckpointStore(storage: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        XCTAssertEqual(reopened.load(for: stage.id), checkpoint)
+        XCTAssertEqual(reopened.latest(), checkpoint)
+        let thirdDeath = ChapterCheckpoint(stageID: stage.id, roomIndex: 0, bankedButtons: 0,
+                                           activeTime: 0, remainingHearts: 0)
+        reopened.save(thirdDeath)
+        XCTAssertEqual(store.load(for: stage.id), thirdDeath)
+        XCTAssertEqual(store.latest()?.remainingHearts, 0)
+        store.clear(for: stage.id)
+        XCTAssertNil(reopened.latest())
+    }
+
+    func testInvalidCheckpointsCannotGrantProgressOrLives() throws {
+        let suite = "Rex.CheckpointTests." + UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { db.removePersistentDomain(forName: suite) }
+        let stage = StoryCampaign.first
+        let store = ChapterCheckpointStore(storage: db)
+        let valid = ChapterCheckpoint(stageID: stage.id, roomIndex: 0, bankedButtons: 0,
+                                      activeTime: 12, remainingHearts: 2)
+        store.save(valid)
+        for bad in [
+            ChapterCheckpoint(stageID: stage.id, roomIndex: -1, bankedButtons: 0, activeTime: 0, remainingHearts: 3),
+            ChapterCheckpoint(stageID: stage.id, roomIndex: 0, bankedButtons: 1, activeTime: 0, remainingHearts: 3),
+            ChapterCheckpoint(stageID: stage.id, roomIndex: 1, bankedButtons: 0, activeTime: .infinity, remainingHearts: 3),
+            ChapterCheckpoint(stageID: stage.id, roomIndex: 0, bankedButtons: 0, activeTime: 0, remainingHearts: 4),
+            ChapterCheckpoint(stageID: stage.id, roomIndex: 1, bankedButtons: 0, activeTime: 0, remainingHearts: 0)
+        ] {
+            XCTAssertFalse(bad.isValid)
+            store.save(bad)
+            XCTAssertEqual(store.latest(), valid)
+        }
+        db.set(Data("corrupt".utf8), forKey: "RexAndTeddy.story.checkpoints.v1")
+        XCTAssertNil(store.latest())
+    }
+}
