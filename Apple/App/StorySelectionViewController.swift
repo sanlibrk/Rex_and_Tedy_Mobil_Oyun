@@ -3,6 +3,8 @@ import RexGameCore
 
 final class StorySelectionViewController: UIViewController {
     private let progressStore: StoryProgressStore
+    private let checkpointStore = ChapterCheckpointStore()
+    private var currentColumns = 0
     private let rows = UIStackView()
     private let scroll = UIScrollView()
 
@@ -18,13 +20,16 @@ final class StorySelectionViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.08, green: 0.12, blue: 0.20, alpha: 1)
         let home = UIButton(type: .system)
-        ModeSelectionViewController.configure(home, title: L("mode.home"))
+        ModeSelectionViewController.configure(home, title: L("mode.home"), systemIcon: "chevron.backward")
+        home.setContentHuggingPriority(.required, for: .horizontal)
         home.addTarget(self, action: #selector(goBack), for: .touchUpInside)
         home.translatesAutoresizingMaskIntoConstraints = false
         let title = UILabel()
         title.text = L("mode.story")
         title.textAlignment = .center
-        title.font = .systemFont(ofSize: 25, weight: .bold)
+        title.font = .preferredFont(forTextStyle: .title2)
+        title.adjustsFontForContentSizeCategory = true
+        title.numberOfLines = 0
         title.textColor = .white
         title.accessibilityTraits.insert(.header)
         title.translatesAutoresizingMaskIntoConstraints = false
@@ -41,15 +46,19 @@ final class StorySelectionViewController: UIViewController {
         rows.translatesAutoresizingMaskIntoConstraints = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(rows)
-        [home, title, scroll].forEach { view.addSubview($0) }
+        let header = UIStackView(arrangedSubviews: [home, title])
+        header.axis = .horizontal
+        header.alignment = .center
+        header.spacing = 12
+        header.translatesAutoresizingMaskIntoConstraints = false
+        [header, scroll].forEach { view.addSubview($0) }
         let area = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            home.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 12),
-            home.topAnchor.constraint(equalTo: area.topAnchor, constant: 8),
-            title.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-            title.centerYAnchor.constraint(equalTo: home.centerYAnchor),
-            title.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, multiplier: 0.45),
-            scroll.topAnchor.constraint(equalTo: home.bottomAnchor, constant: 8),
+            header.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 14),
+            header.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -14),
+            header.topAnchor.constraint(equalTo: area.topAnchor, constant: 8),
+            home.widthAnchor.constraint(lessThanOrEqualTo: header.widthAnchor, multiplier: 0.48),
+            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
             scroll.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -6),
             scroll.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 14),
             scroll.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -14),
@@ -63,25 +72,60 @@ final class StorySelectionViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        refreshWorlds(columns: preferredColumns)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let columns = preferredColumns
+        if columns != currentColumns { refreshWorlds(columns: columns) }
+    }
+
+    private var preferredColumns: Int {
+        if traitCollection.preferredContentSizeCategory.isAccessibilityCategory { return 2 }
+        if view.bounds.width < 480 { return 2 }
+        if view.bounds.width < 760 { return 3 }
+        return 5
+    }
+
+    private func refreshWorlds(columns: Int) {
+        currentColumns = columns
         for row in rows.arrangedSubviews.dropFirst() { row.removeFromSuperview() }
         let progress = progressStore.load()
         for world in StoryWorld.allCases {
+            let stages = StoryCampaign.levels.filter { $0.id.world == world }
             let heading = UILabel()
             heading.text = L(world.titleKey)
             heading.font = .preferredFont(forTextStyle: .headline)
+            heading.adjustsFontForContentSizeCategory = true
             heading.textColor = .white
+            heading.numberOfLines = 0
             heading.accessibilityTraits.insert(.header)
-            let stageRows = UIStackView()
+            let completed = stages.filter { progress.bestStars(for: $0.id) > 0 }.count
+            let summary = UILabel()
+            summary.text = String.localizedStringWithFormat(L("story.world.progress"),
+                                completed.formatted(), stages.count.formatted())
+            summary.font = .preferredFont(forTextStyle: .footnote)
+            summary.adjustsFontForContentSizeCategory = true
+            summary.textColor = UIColor(white: 0.88, alpha: 1)
+            summary.numberOfLines = 0
+            let stageRows = UIStackView(arrangedSubviews: [heading, summary])
             stageRows.axis = .vertical
-            stageRows.spacing = 6
-            stageRows.addArrangedSubview(heading)
-            let stages = StoryCampaign.levels.filter { $0.id.world == world }
-            for start in stride(from: 0, to: stages.count, by: 5) {
-                let stagesOnRow = Array(stages[start..<min(start + 5, stages.count)])
-                let buttons = stagesOnRow.map { stage in
-                    makeStageButton(stage, unlocked: progress.isUnlocked(stage.id), stars: progress.bestStars(for: stage.id))
+            stageRows.spacing = 8
+            stageRows.setCustomSpacing(2, after: heading)
+            stageRows.isLayoutMarginsRelativeArrangement = true
+            stageRows.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
+            stageRows.backgroundColor = UIColor(red: 0.13, green: 0.20, blue: 0.30, alpha: 1)
+            stageRows.layer.cornerRadius = 18
+            for start in stride(from: 0, to: stages.count, by: columns) {
+                let stagesOnRow = Array(stages[start..<min(start + columns, stages.count)])
+                var cells: [UIView] = stagesOnRow.map { stage in
+                    let unlocked = progress.isUnlocked(stage.id)
+                    let saved = unlocked ? checkpointStore.load(for: stage.id) : nil
+                    return makeStageButton(stage, unlocked: unlocked, stars: progress.bestStars(for: stage.id), saved: saved)
                 }
-                let line = UIStackView(arrangedSubviews: buttons)
+                while cells.count < columns { cells.append(UIView()) }
+                let line = UIStackView(arrangedSubviews: cells)
                 line.distribution = .fillEqually
                 line.spacing = 6
                 stageRows.addArrangedSubview(line)
@@ -90,21 +134,34 @@ final class StorySelectionViewController: UIViewController {
         }
     }
 
-    private func makeStageButton(_ stage: StoryStage, unlocked: Bool, stars: Int) -> UIButton {
+    private func makeStageButton(_ stage: StoryStage, unlocked: Bool, stars: Int, saved: ChapterCheckpoint?) -> UIButton {
         let label = stage.id.number.formatted()
         let button = UIButton(type: .system)
         ModeSelectionViewController.configure(button, title: label, systemIcon: unlocked ? nil : "lock.fill")
-        var config = button.configuration ?? .plain()
-        config.title = label
-        config.image = unlocked ? nil : UIImage(systemName: "lock.fill")
+        var config = UIButton.Configuration.filled()
+        config.baseBackgroundColor = saved != nil
+            ? UIColor(red: 0.22, green: 0.37, blue: 0.39, alpha: 1)
+            : UIColor(red: 0.17, green: 0.26, blue: 0.37, alpha: 1)
+        let chapterKey = stage.titleKey
+        let translatedTitle = L(chapterKey)
+        let chapterTitle = translatedTitle == chapterKey
+            ? String.localizedStringWithFormat(L("story.level"), label) : translatedTitle
+        config.title = chapterTitle
+        config.titleLineBreakMode = .byWordWrapping
+        config.subtitleLineBreakMode = .byWordWrapping
+        config.image = unlocked ? (saved == nil ? nil : UIImage(systemName: "play.circle.fill")) : UIImage(systemName: "lock.fill")
         config.imagePadding = 3
         config.baseForegroundColor = .white
-        config.subtitle = AdventureViewController.starsText(stars)
+        let score = AdventureViewController.starsText(stars)
+        let countLabel = String.localizedStringWithFormat(L("story.level"), label)
+        let heartBadge = saved.map { " · ♥ " + $0.remainingHearts.formatted() } ?? ""
+        config.subtitle = unlocked ? (countLabel + " · " + score + heartBadge) : countLabel
+        config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
         config.titleAlignment = .center
         config.titlePadding = 3
         config.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var style = incoming
-            style.font = .systemFont(ofSize: 13, weight: .semibold)
+            style.font = .preferredFont(forTextStyle: .caption1)
             style.foregroundColor = UIColor(red: 1, green: 0.80, blue: 0.42, alpha: 1)
             return style
         }
@@ -112,9 +169,17 @@ final class StorySelectionViewController: UIViewController {
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
         button.isEnabled = unlocked
         if !unlocked { button.alpha = 0.50 }
-        let name = String.localizedStringWithFormat(L("story.level"), label)
+        let name = [L(stage.id.world.titleKey), countLabel, chapterTitle].joined(separator: " · ")
         button.accessibilityLabel = unlocked ? name : name + ", " + L("story.locked")
-        button.accessibilityValue = String.localizedStringWithFormat(L("story.score.stars"), stars.formatted())
+        let starsDescription = String.localizedStringWithFormat(L("story.score.stars"), stars.formatted())
+        if let saved {
+            let room = String.localizedStringWithFormat(L("story.room.number"),
+                               (saved.roomIndex + 1).formatted(), stage.rooms.count.formatted())
+            let lives = String.localizedStringWithFormat(L("story.hearts.count"), saved.remainingHearts.formatted())
+            button.accessibilityValue = [L("story.checkpoint.continue"), room, lives, starsDescription].joined(separator: " · ")
+        } else {
+            button.accessibilityValue = unlocked ? starsDescription : nil
+        }
         button.addAction(UIAction { [weak self] _ in self?.play(stage) }, for: .touchUpInside)
         return button
     }

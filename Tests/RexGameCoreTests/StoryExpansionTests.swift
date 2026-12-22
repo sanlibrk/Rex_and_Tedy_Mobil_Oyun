@@ -12,6 +12,12 @@ final class StoryExpansionTests: XCTestCase {
         let extended = stages.flatMap { StoryRoomCatalog.expanded(for: $0.id) }
         XCTAssertEqual(extended.count, 250)
         XCTAssertEqual(stages.flatMap(\.rooms).count, 315)
+        XCTAssertEqual(extended.filter { if case .sentries = $0.challenge { return true }; return false }.count, 30)
+        XCTAssertEqual(extended.filter { $0.challenge.isGuardian }.count, 3)
+        XCTAssertEqual(extended.filter { $0.challenge.isCargo }.count, 12)
+        for world in [StoryWorld.toyRoom, .pillowForest] {
+            XCTAssertTrue(StoryCampaign.stage(.init(world: world, number: 10))?.rooms.last?.challenge.isGuardian == true)
+        }
         XCTAssertTrue(stages.allSatisfy { $0.rooms.count >= 8 })
         let signatures = extended.map { room in
             room.level.terrain.map { "\($0.x0),\($0.x1),\($0.y)" }.joined(separator: "/")
@@ -77,7 +83,9 @@ final class StoryExpansionTests: XCTestCase {
         // Measured engine time for one clean solution, not wall-clock testing
         // or a public promise about how fast a player completes the chapters.
         XCTAssertGreaterThanOrEqual(fastest, 100)
-        XCTAssertGreaterThanOrEqual(minimumJumps, 32)
+        // A timing corridor intentionally replaces repeated jumps. The campaign
+        // must still require platform skill alongside the new mechanics.
+        XCTAssertGreaterThanOrEqual(minimumJumps, 20)
         XCTAssertGreaterThanOrEqual(ferryLandings, 85)
     }
 
@@ -173,6 +181,14 @@ final class StoryExpansionTests: XCTestCase {
             try completeChase(&player)
             return player
         }
+        if !room.challenge.sentryLanes.isEmpty {
+            try completeSentryRoom(&player, room: room)
+            return player
+        }
+        if room.challenge.isCargo {
+            try completeCargo(&player, room: room)
+            return player
+        }
         let banks = room.level.terrain.filter { candidate in
             !room.level.terrain.contains {
                 $0.x0 < candidate.x0 && $0.x1 > candidate.x1
@@ -214,6 +230,55 @@ final class StoryExpansionTests: XCTestCase {
         try walk(&player, to: room.level.destination.x)
         guard player.game.phase == .finished else { throw Failure("Exit not reached", player.game) }
         return player
+    }
+
+    private func completeCargo(_ player: inout Player, room: StoryRoom) throws {
+        for (index, station) in room.challenge.cargoStations.enumerated() {
+            let startsLeft = station.plate.x > station.origin.x
+            try walk(&player, to: station.origin.x - 55)
+            if !startsLeft {
+                try leap(&player, to: station.origin.x + 55)
+                try land(&player, expected: room.level.terrain[0])
+            }
+            try walk(&player, to: station.plate.x + (startsLeft ? -18 : 18))
+            guard player.game.cargoCompleted.contains(index) else { throw Failure("Crate did not settle", player.game) }
+        }
+        guard player.game.crossingOpen else { throw Failure("Pressure plates did not open bridge", player.game) }
+        try walk(&player, to: room.level.destination.x)
+        guard player.game.phase == .finished else { throw Failure("Cargo exit not reached", player.game) }
+    }
+
+    private func completeSentryRoom(_ player: inout Player, room: StoryRoom) throws {
+        let lanes = room.challenge.sentryLanes
+        let gates = room.challenge.relayGates
+        for (index, lane) in lanes.enumerated() {
+            try walk(&player, to: lane.start - 22)
+            let target = lane.end + 22
+            let duration = (target - player.game.position.x + 4) / 210 + 0.08
+            var waited = 0
+            while !lane.clearWindow(at: player.game.elapsed, for: duration), !player.terminal,
+                  waited < Int(lane.period / tick) + 5 {
+                step(&player); waited += 1
+            }
+            guard lane.clearWindow(at: player.game.elapsed, for: duration) else {
+                throw Failure("No safe crossing window", player.game)
+            }
+            try walk(&player, to: target)
+            if gates.indices.contains(index) {
+                let gate = gates[index]
+                try walk(&player, to: gate.position.x)
+                if player.game.activeHero != gate.hero { step(&player, swapHero: true) }
+                step(&player, interact: true)
+                guard player.game.completedTargets == index + 1 else {
+                    throw Failure("Guardian relay not activated", player.game)
+                }
+            }
+        }
+        if room.challenge.isGuardian && !player.game.crossingOpen {
+            throw Failure("Guardian did not open the final bridge", player.game)
+        }
+        try walk(&player, to: room.level.destination.x)
+        guard player.game.phase == .finished else { throw Failure("Sentry exit not reached", player.game) }
     }
 
     private func containing(_ position: Position, _ banks: [Platform]) throws -> Int {

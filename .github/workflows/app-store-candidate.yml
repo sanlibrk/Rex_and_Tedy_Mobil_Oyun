@@ -13,8 +13,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: store-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   release-device:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name != 'feature/professional-gameplay-revision'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +49,7 @@ jobs:
           if-no-files-found: error
 
   storefront-captures:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name != 'feature/professional-gameplay-revision'
     runs-on: macos-26
     strategy:
       fail-fast: false

@@ -6,8 +6,21 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-game-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  core-rules:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify portable Swift rules and deterministic chapter routes
+        run: |
+          swift --version
+          swift test
   core-and-ios:
+    needs: core-rules
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4

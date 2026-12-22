@@ -1,3 +1,56 @@
+/// A physical crate and its corresponding pressure plate; the lane bounds
+/// prevent a misplaced crate falling into a pit or becoming unrecoverable.
+public struct CargoStation: Equatable {
+    public let origin: Position
+    public let plate: Position
+    public let minX: Double
+    public let maxX: Double
+    public init(origin: Position, plate: Position, minX: Double, maxX: Double) {
+        precondition(origin.y == plate.y && minX < maxX && (minX...maxX).contains(origin.x) && (minX...maxX).contains(plate.x))
+        self.origin = origin; self.plate = plate; self.minX = minX; self.maxX = maxX
+    }
+}
+
+/// Telegraph-first clockwork obstacles. A danger lane spans its width only;
+/// safe and warning phases never take a life. An optional high bypass can reward exploration.
+public struct SentryLane: Equatable {
+    public enum Signal: Equatable { case safe, warning, danger }
+    public let start: Double
+    public let end: Double
+    public let safeDuration: Double
+    public let warningDuration: Double
+    public let dangerDuration: Double
+    public let offset: Double
+    public let bypassHeight: Double?
+
+    public init(start: Double, end: Double, safeDuration: Double, warningDuration: Double = 0.32,
+                dangerDuration: Double, offset: Double = 0, bypassHeight: Double? = nil) {
+        precondition(start.isFinite && end.isFinite && end > start && safeDuration > 0 &&
+                     warningDuration > 0 && dangerDuration > 0 && offset >= 0)
+        self.start = start; self.end = end
+        self.safeDuration = safeDuration; self.warningDuration = warningDuration
+        self.dangerDuration = dangerDuration; self.offset = offset; self.bypassHeight = bypassHeight
+    }
+
+    public var period: Double { safeDuration + warningDuration + dangerDuration }
+    private func clock(_ elapsed: Double) -> Double {
+        (max(0, elapsed) + offset).truncatingRemainder(dividingBy: period)
+    }
+    public func signal(at elapsed: Double) -> Signal {
+        let t = clock(elapsed)
+        if t < safeDuration { return .safe }
+        return t < safeDuration + warningDuration ? .warning : .danger
+    }
+    public func clearWindow(at elapsed: Double, for crossingTime: Double) -> Bool {
+        guard crossingTime.isFinite, crossingTime >= 0 else { return false }
+        return clock(elapsed) + crossingTime < safeDuration + warningDuration
+    }
+    public func hits(_ position: Position, at elapsed: Double) -> Bool {
+        guard position.x >= start && position.x <= end, signal(at: elapsed) == .danger else { return false }
+        return bypassHeight.map { position.y < $0 } ?? true
+    }
+}
+
 public struct RelayGate: Equatable {
     public let position: Position
     public let hero: RelayHero
@@ -13,18 +66,31 @@ public enum StoryRoomChallenge {
     case ferry
     case switches([Position])
     case relay([RelayGate])
+    case sentries([SentryLane])
+    case cargo([CargoStation])
+    case guardian([RelayGate], [SentryLane])
 
     public var isBridgeRepair: Bool {
         if case .bridgeRepair = self { return true }
         return false
     }
 
-    public var isRelay: Bool { if case .relay = self { return true }; return false }
+    public var isRelay: Bool { !relayGates.isEmpty }
+    public var cargoStations: [CargoStation] { if case .cargo(let stations) = self { return stations }; return [] }
+    public var isCargo: Bool { !cargoStations.isEmpty }
+    public var isGuardian: Bool { if case .guardian = self { return true }; return false }
+    public var relayGates: [RelayGate] {
+        switch self { case .relay(let gates), .guardian(let gates, _): return gates; default: return [] }
+    }
+    public var sentryLanes: [SentryLane] {
+        switch self { case .sentries(let lanes), .guardian(_, let lanes): return lanes; default: return [] }
+    }
 
     public var targets: [Position] {
         switch self {
         case .clues(let positions), .switches(let positions): return positions
-        case .relay(let gates): return gates.map(\.position)
+        case .relay(let gates), .guardian(let gates, _): return gates.map(\.position)
+        case .cargo(let stations): return stations.map(\.plate)
         default: return []
         }
     }
@@ -36,6 +102,9 @@ public enum StoryRoomChallenge {
         case .ferry: return "story.room.ferry.title"
         case .switches: return "story.room.switches.title"
         case .relay: return "story.room.relay.title"
+        case .sentries: return "story.room.sentries.title"
+        case .cargo: return "story.room.cargo.title"
+        case .guardian: return "story.room.guardian.title"
         }
     }
 
@@ -46,6 +115,9 @@ public enum StoryRoomChallenge {
         case .ferry: return "story.room.ferry.hint"
         case .switches: return "story.room.switches.hint"
         case .relay: return "story.room.relay.hint"
+        case .sentries: return "story.room.sentries.hint"
+        case .cargo: return "story.room.cargo.hint"
+        case .guardian: return "story.room.guardian.hint"
         }
     }
 
@@ -57,7 +129,7 @@ public enum StoryRoomChallenge {
 
     fileprivate var usesBridge: Bool {
         if case .switches = self { return true }
-        return isRelay
+        return isRelay || isCargo
     }
 
     var openingPhase: Phase {
@@ -85,6 +157,10 @@ enum StoryRoomCatalog {
         if stage.world == .nightStation && stage.number == 10 {
             // Teddy's booth lies beyond the final shutter; it is the last room.
             return Array(extended.dropLast()) + familiar + Array(extended.suffix(1))
+        }
+        // Each world's guardian ends the chapter, not a routine coda.
+        if stage.number == 10, let boss = extended.firstIndex(where: { $0.challenge.isGuardian }) {
+            return extended.enumerated().filter { $0.offset != boss }.map { $0.element } + familiar + [extended[boss]]
         }
         return extended + familiar
     }
@@ -163,11 +239,18 @@ enum StoryRoomCatalog {
         // One distinct teamwork encounter replaces the first ordinary signal room
         // in each chapter; other signal rooms and the final rescue remain intact.
         let relaySlot = path.firstIndex { if case .signal = $0 { return true }; return false }
+        let sentrySlot = path.firstIndex { if case .detour = $0 { return true }; return false }
+        let guardianSlot = stage.number == 10 ? path.lastIndex { if case .signal = $0 { return true }; return false } : nil
+        let cargoSlot = [2, 5, 8, 10].contains(stage.number)
+            ? path.firstIndex { if case .fall = $0 { return true }; return false } : nil
         return path.enumerated().map { slot, beat in
             let recipe = RoomRecipe(world: stage.world.rawValue, chapter: stage.number, slot: slot)
             switch beat {
+            case .detour where slot == sentrySlot: return sentryRoom(recipe, guardian: false)
+            case .fall where slot == cargoSlot: return cargoRoom(recipe)
             case .rise, .fall, .wave, .detour: return ledges(beat, recipe: recipe)
             case .ferry: return ferryRoute(recipe)
+            case .signal where slot == guardianSlot && slot != relaySlot: return sentryRoom(recipe, guardian: true)
             case .signal: return signalRoute(recipe, rescue: false, relay: slot == relaySlot)
             case .chase: return chaseRoute(recipe)
             case .rescue: return signalRoute(recipe, rescue: true)
@@ -265,6 +348,80 @@ enum StoryRoomCatalog {
         let last = banks[banks.count - 1]
         return room(terrain: banks + detourShelves(banks: banks, recipe: r),
                     destination: Position(last.x1 - 95, last.y), supports: supports, challenge: .ferry)
+    }
+
+    /// A physical pushing puzzle, not another collectible/lever sequence.
+    /// Alternating plate directions require approaching crates from both sides.
+    private static func cargoRoom(_ r: RoomRecipe) -> StoryRoom {
+        let count = min(5, 3 + r.pressure / 4)
+        var stations: [CargoStation] = []
+        var bonuses: [Position] = [Position(155, 30)]
+        var x = Double(230 + r.variation % 71)
+        for index in 0..<count {
+            let pushRight = (index + r.world + r.chapter).isMultiple(of: 2)
+            let travel = Double(104 + (r.variation + index * 17) % 64)
+            let crate = x + 205
+            let plate = pushRight ? crate + travel : crate - travel
+            stations.append(CargoStation(origin: Position(crate, 30), plate: Position(plate, 30),
+                                        minX: x + 22, maxX: x + 408))
+            bonuses.append(Position(x + 443, 30))
+            x += Double(500 + (r.variation + index * 13) % 61)
+        }
+        let cutoff = x + 125
+        let bridge = Platform(cutoff, cutoff + 245, 30)
+        let terrain = [Platform(0, cutoff, 30), Platform(bridge.x1, bridge.x1 + 340, 30)]
+        let unused = Position(-100, -100)
+        let level = Level(terrain: terrain, bridge: bridge, button: unused, plank: unused,
+                          repair: unused, destination: Position(bridge.x1 + 230, 30),
+                          bonusButtons: bonuses + [Position(bridge.x1 + 120, 30)])
+        return StoryRoom(level: level, challenge: .cargo(stations))
+    }
+
+    /// A flat timing corridor replaces a repeated staircase. Later worlds
+    /// combine shorter windows, uneven spacing, a high bypass and, at the finale,
+    /// a nonviolent clockwork guardian controlled through three alternating relays.
+    private static func sentryRoom(_ r: RoomRecipe, guardian: Bool) -> StoryRoom {
+        let count = guardian ? 3 : min(6, 3 + r.pressure / 3)
+        var x = Double(260 + r.variation % 67)
+        var lanes: [SentryLane] = []
+        var gates: [RelayGate] = []
+        var shelves: [Platform] = []
+        var bonuses: [Position] = [Position(175, 30)]
+        for index in 0..<count {
+            let width = Double(100 + (r.variation + index * 19) % 47)
+            let pace = max(1.20, 1.86 - Double(r.pressure) * 0.05 - Double(index) * 0.04)
+            let bypass = !guardian && index == 1 && r.chapter >= 3
+            let lane = SentryLane(start: x, end: x + width, safeDuration: pace,
+                                  dangerDuration: 0.72 + Double(r.pressure) * 0.07 + Double(index) * 0.08,
+                                  offset: Double((r.variation + index * 37) % 18) / 10,
+                                  bypassHeight: bypass ? 118 : nil)
+            lanes.append(lane)
+            if bypass {
+                shelves.append(Platform(x - 90, x + width + 85, 120))
+                bonuses.append(Position(x + width / 2, 120))
+            }
+            if guardian {
+                let role: RelayHero = (index + r.world).isMultiple(of: 2) ? .rex : .teddy
+                gates.append(RelayGate(Position(x + width + 78, 30), role))
+            }
+            bonuses.append(Position(x + width + (guardian ? 157 : 88), 30))
+            x += width + Double(guardian ? 275 : 225) + Double((r.variation + index * 11) % 65)
+        }
+        let cutoff = x + Double(150 + r.variation % 47)
+        let bridge = guardian ? Platform(cutoff, cutoff + 250, 30) : Platform(0, 0, 30)
+        var terrain = [Platform(0, cutoff, 30)] + shelves
+        let destination: Position
+        if guardian {
+            terrain.append(Platform(bridge.x1, bridge.x1 + 340, 30))
+            destination = Position(bridge.x1 + 240, 30)
+            bonuses.append(Position(bridge.x1 + 120, 30))
+        } else {
+            destination = Position(cutoff - 85, 30)
+        }
+        let unused = Position(-100, -100)
+        let level = Level(terrain: terrain, bridge: bridge, button: unused, plank: unused, repair: unused,
+                          destination: destination, bonusButtons: bonuses)
+        return StoryRoom(level: level, challenge: guardian ? .guardian(gates, lanes) : .sentries(lanes))
     }
 
     private static func signalRoute(_ r: RoomRecipe, rescue: Bool, relay: Bool = false) -> StoryRoom {

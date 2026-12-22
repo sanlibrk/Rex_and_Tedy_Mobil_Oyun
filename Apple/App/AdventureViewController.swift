@@ -211,10 +211,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         runCounters.isHidden = false
         controls.isHidden = false
         relaySwapButton?.isHidden = !scene.roomObjective.isRelay
-        fireButton?.isHidden = scene.roomObjective.isRelay
+        fireButton?.isHidden = scene.roomObjective.isRelay || scene.roomObjective.isCargo
         panel.isHidden = true
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
-            interact.isHidden = phase != .repairBridge
+            interact.isHidden = phase != .repairBridge || scene.roomObjective.isCargo
             let title = L(scene.roomObjective.interactionTitleKey ?? stage.objective.interactionTitleKey)
             interact.setTitle(title, for: .normal)
             interact.accessibilityLabel = title
@@ -235,7 +235,8 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             }
             let first = stage.id == StoryCampaign.first.id
             let chapter = String.localizedStringWithFormat(L("story.level"), stage.id.number.formatted())
-            showPanel(first ? L("intro.title") : chapter, first ? L("intro.body") : L("story.intro"),
+                + " • " + L(stage.titleKey)
+            showPanel(first ? L("intro.title") : chapter, first ? L("intro.body") : L(stage.titleKey + ".intro"),
                       L("intro.start")) { [weak self] in self?.scene.begin() }
         case .findButton: roomHint(scene.roomObjective.hintKey ?? "hint.button")
         case .findPlank: roomHint("hint.plank")
@@ -297,7 +298,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         relaySwapButton?.setTitle(hero == .rex ? "R ⇄ T" : "T ⇄ R", for: .normal)
         relaySwapButton?.accessibilityValue = hero == .rex ? "Rex" : "Teddy"
         if let expected {
-            hint(roomLabel() + " • " + L("story.room.relay.hint") + " • " + (expected == .rex ? "Rex" : "Teddy"))
+            hint(roomLabel() + " • " + L(scene.roomObjective.hintKey ?? "story.room.relay.hint") + " • " + (expected == .rex ? "Rex" : "Teddy"))
         } else {
             hint(roomLabel() + " • " + L("story.room.relay.complete"))
         }

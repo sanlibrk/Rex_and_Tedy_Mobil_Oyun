@@ -151,10 +151,13 @@ public struct Adventure {
     public let level: Level
     public let challenge: StoryRoomChallenge
     public private(set) var completedTargets = 0
+    public private(set) var cargoPositions: [Position] = []
+    public private(set) var cargoCompleted: Set<Int> = []
     public private(set) var activeHero: RelayHero = .rex
     public var canSwapHero: Bool { challenge.isRelay }
     public var expectedRelayHero: RelayHero? {
-        guard case .relay(let gates) = challenge, gates.indices.contains(completedTargets) else { return nil }
+        let gates = challenge.relayGates
+        guard gates.indices.contains(completedTargets) else { return nil }
         return gates[completedTargets].hero
     }
     public private(set) var rodeMovingSupport = false
@@ -162,7 +165,8 @@ public struct Adventure {
         switch challenge {
         case .bridgeRepair: return phase == .escape || phase == .finished
         case .switches(let targets): return completedTargets == targets.count
-        case .relay(let gates): return completedTargets == gates.count
+        case .relay(let gates), .guardian(let gates, _): return completedTargets == gates.count
+        case .cargo(let stations): return cargoCompleted.count == stations.count
         default: return false
         }
     }
@@ -190,6 +194,7 @@ public struct Adventure {
         self.level = level
         self.challenge = challenge
         self.bonusButtons = level.collectibleButtons(for: challenge)
+        cargoPositions = challenge.cargoStations.map(\.origin)
         position = level.spawn
         collapseX = level.repair.x - 90
     }
@@ -206,6 +211,8 @@ public struct Adventure {
         collectedButtonIndices.removeAll()
         resetMotion()
         completedTargets = 0
+        cargoPositions = challenge.cargoStations.map(\.origin)
+        cargoCompleted.removeAll()
         activeHero = .rex
         rodeMovingSupport = false
         phase = challenge.openingPhase
@@ -260,7 +267,10 @@ public struct Adventure {
         let advance = motion * (escaping ? level.runSpeed : 210) * dt + carry
         // Don't let a single horizontal frame skip over key pickups; fixed steps
         // make these small contact windows predictable.
-        let nextX = max(19, min(level.farEdge - 10, position.x + advance))
+        var nextX = max(19, min(level.farEdge - 10, position.x + advance))
+        if grounded, motion != 0, challenge.isCargo {
+            nextX = pushCargo(proposedX: nextX, direction: motion, dt: dt)
+        }
         velocityY -= 1050 * dt
         let oldY = position.y
         let nextY = oldY + velocityY * dt
@@ -294,6 +304,10 @@ public struct Adventure {
         }
 
         if !challenge.isBridgeRepair {
+            if challenge.sentryLanes.contains(where: { $0.hits(position, at: self.elapsed) }) {
+                phase = .lost
+                return
+            }
             stepChallenge(input)
             if position.y < -130, phase != .finished { phase = .lost }
             return
@@ -324,6 +338,31 @@ public struct Adventure {
         if position.y < -130, phase != .finished { phase = .lost }
     }
 
+    private mutating func pushCargo(proposedX: Double, direction: Double, dt: Double) -> Double {
+        let stations = challenge.cargoStations
+        for index in stations.indices where !cargoCompleted.contains(index) {
+            let crate = cargoPositions[index]
+            guard abs(position.y - crate.y) <= 5 else { continue }
+            let sign = direction > 0 ? 1.0 : -1.0
+            let distanceFromFace = (crate.x - position.x) * sign
+            guard distanceFromFace >= 0, distanceFromFace <= 33,
+                  (crate.x - proposedX) * sign <= 27 else { continue }
+            let station = stations[index]
+            let proposedCrate = crate.x + 132 * sign * dt
+            let shifted = max(station.minX, min(station.maxX, proposedCrate))
+            // Snap the matching crate onto its plate, then keep it settled.
+            if abs(shifted - station.plate.x) <= 11 {
+                cargoPositions[index] = station.plate
+                cargoCompleted.insert(index)
+                completedTargets = cargoCompleted.count
+            } else {
+                cargoPositions[index].x = shifted
+            }
+            return max(19, min(level.farEdge - 10, cargoPositions[index].x - sign * 29))
+        }
+        return proposedX
+    }
+
     private mutating func stepChallenge(_ input: Controls) {
         switch challenge {
         case .clues(let clues):
@@ -338,11 +377,15 @@ public struct Adventure {
             if input.interact, completedTargets < switches.count,
                near(switches[completedTargets], x: 42, y: 35) { completedTargets += 1 }
             if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
-        case .relay(let gates):
+        case .relay(let gates), .guardian(let gates, _):
             if input.interact, grounded, gates.indices.contains(completedTargets),
                let hero = expectedRelayHero, hero == activeHero,
                near(gates[completedTargets].position, x: 42, y: 35) { completedTargets += 1 }
             if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+        case .cargo:
+            if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+        case .sentries:
+            if input.allowExit, near(level.destination, x: 45, y: 42) { phase = .finished }
         case .bridgeRepair:
             break
         }

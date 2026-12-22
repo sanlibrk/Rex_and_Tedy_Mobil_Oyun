@@ -63,7 +63,8 @@ public extension StoryStage {
             let targets = Double(room.challenge.targets.count) * 3
             let supports = Double(level.movingTerrain.count) * 4
             let climb = room.challenge.isBridgeRepair ? 8.0 : 0.0
-            return total + traverse + targets + supports + climb + 4
+            let timing = Double(room.challenge.sentryLanes.count) * 2 + Double(room.challenge.cargoStations.count) * 2
+            return total + traverse + targets + supports + climb + timing + 4
         }
         let gold = (max(20, routeSeconds * 1.30 + Double(buttons) * 1.5)).rounded(.up)
         return StoryRatingRules(totalButtons: buttons, threeStarTimeLimit: gold,

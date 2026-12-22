@@ -40,6 +40,8 @@ final class AdventureScene: SKScene {
     private let shadow = SKNode()
     private var ferryNodes: [SKNode] = []
     private var objectiveNodes: [SKNode] = []
+    private var cargoNodes: [SKNode] = []
+    private var sentryNodes: [(lane: SentryLane, beam: SKShapeNode, symbol: SKLabelNode)] = []
     private var bonusNodes: [SKNode] = []
     private var fire = StoryFireState()
     private var power = StoryPowerState()
@@ -110,6 +112,8 @@ final class AdventureScene: SKScene {
         [button, plank, bridge, shadow].forEach { $0.removeAllChildren() }
         ferryNodes.removeAll()
         objectiveNodes.removeAll()
+        sentryNodes.removeAll()
+        cargoNodes.removeAll()
         bonusNodes.removeAll()
         fireNodes.removeAll()
         dropNodes.removeAll()
@@ -123,6 +127,8 @@ final class AdventureScene: SKScene {
         loadThemeBackdrop()
         addBackdrop()
         addTerrain()
+        addSentries()
+        addCargoCrates()
         addStoryProps()
         addBonusButtons()
         addFireAndPowerProps()
@@ -276,6 +282,25 @@ final class AdventureScene: SKScene {
             let bounds = ferry.platform(at: game.elapsed)
             node.position = CGPoint(x: CGFloat((bounds.x0 + bounds.x1) / 2), y: CGFloat(bounds.y))
         }
+        for sentry in sentryNodes {
+            switch sentry.lane.signal(at: game.elapsed) {
+            case .safe:
+                sentry.beam.fillColor = color(0x59BC8A).withAlphaComponent(0.12)
+                sentry.beam.strokeColor = color(0x90EAC4)
+                sentry.symbol.text = "→"
+                sentry.symbol.fontColor = color(0xD5FCE1)
+            case .warning:
+                sentry.beam.fillColor = color(0xF4BA4F).withAlphaComponent(0.28)
+                sentry.beam.strokeColor = color(0xF4BA4F)
+                sentry.symbol.text = "!"
+                sentry.symbol.fontColor = color(0xFFF1C5)
+            case .danger:
+                sentry.beam.fillColor = color(0xC95849).withAlphaComponent(0.58)
+                sentry.beam.strokeColor = color(0xFF9D8A)
+                sentry.symbol.text = "×"
+                sentry.symbol.fontColor = color(0xFFD1C5)
+            }
+        }
         rex.position = worldPoint(game.position)
         rex.xScale = CGFloat(game.facing)
         let running = game.phase == .escape || held.contains(.left) != held.contains(.right) || time < assistUntil
@@ -286,8 +311,11 @@ final class AdventureScene: SKScene {
         plank.isHidden = !roomObjective.isBridgeRepair || game.phase != .findPlank
         bridge.isHidden = !game.crossingOpen
         shadow.isHidden = game.phase != .escape
+        for (node, position) in zip(cargoNodes, game.cargoPositions) {
+            node.position = CGPoint(x: CGFloat(position.x), y: CGFloat(position.y + 21))
+        }
         for (index, marker) in objectiveNodes.enumerated() {
-            let collected = index < game.completedTargets
+            let collected = roomObjective.isCargo ? game.cargoCompleted.contains(index) : index < game.completedTargets
             marker.alpha = collected ? 0.32 : (index == game.completedTargets ? 1 : 0.6)
             marker.setScale(collected ? 0.9 : 1)
         }
@@ -425,6 +453,65 @@ final class AdventureScene: SKScene {
         box(world, x: length / 2, y: -72, w: length, h: 202, radius: 0, fill: 0x121E31, z: -6)
     }
 
+    private func cargoColor(_ index: Int) -> UInt32 {
+        [0xE7BD7C, 0xB5C9EC, 0xC9DFA9, 0xDAAFC8, 0xEED3A9][index % 5]
+    }
+
+    private func addCargoCrates() {
+        for (index, station) in roomObjective.cargoStations.enumerated() {
+            let crate = SKNode()
+            crate.position = CGPoint(x: CGFloat(station.origin.x), y: CGFloat(station.origin.y + 21))
+            crate.zPosition = 4
+            box(crate, x: 0, y: 0, w: 42, h: 42, radius: 5, fill: cargoColor(index))
+            box(crate, x: 0, y: 0, w: 33, h: 33, radius: 3, fill: 0x593B40)
+            let number = SKLabelNode(text: (index + 1).formatted())
+            number.fontName = "HelveticaNeue-Bold"
+            number.fontSize = 24
+            number.fontColor = color(cargoColor(index))
+            number.verticalAlignmentMode = .center
+            number.zPosition = 2
+            crate.addChild(number)
+            world.addChild(crate)
+            cargoNodes.append(crate)
+        }
+    }
+
+    private func addSentries() {
+        for lane in roomObjective.sentryLanes {
+            let mid = CGFloat((lane.start + lane.end) / 2)
+            let top = CGFloat(lane.bypassHeight ?? 345)
+            let height = top - 30
+            let beam = box(world, x: mid, y: 30 + height / 2, w: CGFloat(lane.end - lane.start),
+                           h: height, radius: 4, fill: 0x59BC8A, z: 2)
+            beam.lineWidth = 2.5
+            beam.strokeColor = color(0x90EAC4)
+            let symbol = SKLabelNode(fontNamed: "HelveticaNeue-Bold")
+            symbol.position = CGPoint(x: mid, y: min(top - 27, 103))
+            symbol.fontSize = 34
+            symbol.zPosition = 4
+            symbol.verticalAlignmentMode = .center
+            symbol.text = "→"
+            world.addChild(symbol)
+            sentryNodes.append((lane, beam, symbol))
+        }
+        if roomObjective.isGuardian, let lane = roomObjective.sentryLanes.last {
+            // Original clockwork guardian: an obstacle controller, not a character
+            // that needs to be harmed. Its glowing iris signals the relay trial.
+            let x = CGFloat(lane.end + 120)
+            let guardian = SKNode()
+            guardian.position = CGPoint(x: x, y: 205)
+            guardian.zPosition = -1
+            box(guardian, x: 0, y: 0, w: 158, h: 102, radius: 34, fill: 0x4B5268)
+            disk(guardian, x: 0, y: 4, radius: 38, fill: 0xC7A76C)
+            disk(guardian, x: 0, y: 4, radius: 26, fill: 0x27364C)
+            disk(guardian, x: 0, y: 4, radius: 11, fill: 0xE9D697)
+            for side in [-1.0, 1.0] {
+                box(guardian, x: CGFloat(side * 79), y: -8, w: 25, h: 76, radius: 10, fill: 0x8D6970)
+            }
+            world.addChild(guardian)
+        }
+    }
+
     private func addTerrain() {
         for terrain in game.level.terrain {
             let x0 = CGFloat(terrain.x0), x1 = CGFloat(terrain.x1), y = CGFloat(terrain.y)
@@ -482,7 +569,7 @@ final class AdventureScene: SKScene {
             .max { $0.x1 < $1.x1 }
         var crates: [StorySupplyCrate] = []
         var targets: [StoryFireTarget] = []
-        if let support, !roomObjective.isRelay {
+        if let support, !roomObjective.isRelay, !roomObjective.isCargo {
             if case .switches = roomObjective, (roomIndex + (stage?.id.number ?? 0)).isMultiple(of: 3), !isRescueRoom {
                 let x = min(start.x + 94, support.x1 - 22)
                 targets.append(.init(id: "signal-lamp", kind: .lamp, center: Position(x, support.y + 25)))
@@ -703,7 +790,16 @@ final class AdventureScene: SKScene {
             marker.position = worldPoint(point)
             marker.zPosition = 4
             switch roomObjective {
-            case .relay(let gates):
+            case .cargo:
+                box(marker, x: 0, y: 4, w: 54, h: 8, radius: 4, fill: cargoColor(index))
+                let number = SKLabelNode(text: (index + 1).formatted())
+                number.fontName = "HelveticaNeue-Bold"
+                number.fontSize = 19
+                number.fontColor = color(cargoColor(index))
+                number.position.y = 46
+                number.zPosition = 2
+                marker.addChild(number)
+            case .relay(let gates), .guardian(let gates, _):
                 let hero = gates[index].hero
                 let markerColor: UInt32 = hero == .rex ? 0xD9EC8F : 0xFFD099
                 box(marker, x: 0, y: 23, w: 40, h: 42, radius: 9, fill: markerColor)

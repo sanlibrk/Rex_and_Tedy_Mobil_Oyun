@@ -73,3 +73,19 @@ oynanan kayıtlı ve açık bölümü getirir. Sıfır canla çıkılmışsa bö
 baştan açılır. Kayıt doğrulaması geçersiz oda, can, süre ve puan
 değerleriyle ilerleme verilmesini engeller. Bu değişiklik cihazda
 yerel çalışır; ağ, hesap, reklam veya ödeme eklemez.
+
+## Zamanlama, ağırlık ve dünya muhafızları
+
+30 saatli koridor, 12 fiziksel kutu/baskı levhası atölyesi ve üç dünya
+muhafızı mevcut tekrarlı odaların yerini alır. Ok, ünlem ve çarpı
+göstergeleri ile birlikte renk kullanılan ışıklı koridorlar oyuncuya
+riskin yaklaştığını önceden anlatır; bazı koridorlarda yüksek rota
+alternatifi mevcuttur. Ağırlık atölyelerinde kutu yürüyerek itilir;
+bazı levhalar ters taraftadır, bu yüzden kutuyu aşarak diğer yandan
+itmek gerekir. Eşleşen numaralı kutu levhaya yerleşir ve geçit açılır.
+Her dünyanın son muhafızı üç karaktere özel kontrol ve zamanlama
+gerektirir; oyuncu muhafıza fiziksel zarar vermez. Gece İstasyonu'nda
+kavuşma sahnesi sona kalır. Otuz bölümün ayrı başlıkları ve kısa
+hikâye motivasyonları sekiz dilde yazıldı. Bu kaynak değişiklikleri
+yerel hazırlanmıştır; otomatik fizik/rota ve platform testleri
+sonuçlanmadan tamamlanmış mağaza özelliği olarak beyan edilmez.

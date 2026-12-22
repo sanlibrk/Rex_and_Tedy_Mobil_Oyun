@@ -76,7 +76,7 @@ final class RelayRoomTests: XCTestCase {
     private let dt = 1.0 / 60
     func testThirtyChaptersContainDistinctTeamRelayAndFinalRescueStaysIntact() {
         for stage in StoryCampaign.levels {
-            let relayRooms = stage.rooms.filter { $0.challenge.isRelay }
+            let relayRooms = stage.rooms.filter { if case .relay = $0.challenge { return true }; return false }
             XCTAssertEqual(relayRooms.count, 1, "Chapter \(stage.id)")
             guard let relay = relayRooms.first, case .relay(let gates) = relay.challenge else {
                 XCTFail("Missing team relay"); continue
@@ -131,5 +131,63 @@ final class RelayRoomTests: XCTestCase {
         var legacy = Adventure()
         legacy.start(); legacy.step(dt, input: Controls(swapHero: true))
         XCTAssertEqual(legacy.activeHero, .rex)
+    }
+}
+
+final class SentryLaneTests: XCTestCase {
+    private let dt = 1.0 / 60
+    func testTelegraphedLaneIsHarmlessUntilDangerAndAllowsHighRoute() {
+        let lane = SentryLane(start: 200, end: 300, safeDuration: 1.4,
+                              warningDuration: 0.3, dangerDuration: 0.9, bypassHeight: 118)
+        XCTAssertEqual(lane.signal(at: 0.2), .safe)
+        XCTAssertEqual(lane.signal(at: 1.55), .warning)
+        XCTAssertEqual(lane.signal(at: 1.9), .danger)
+        XCTAssertFalse(lane.hits(Position(250, 30), at: 1.55))
+        XCTAssertTrue(lane.hits(Position(250, 30), at: 1.9))
+        XCTAssertFalse(lane.hits(Position(250, 120), at: 1.9))
+        XCTAssertFalse(lane.hits(Position(199, 30), at: 1.9))
+        XCTAssertTrue(lane.clearWindow(at: 0.25, for: 1.0))
+        XCTAssertFalse(lane.clearWindow(at: 1.5, for: 0.5))
+    }
+
+    func testActiveLaneCostsAnAttemptButRetryRestartsTheRoomClock() {
+        let lane = SentryLane(start: 100, end: 180, safeDuration: 1.4,
+                              dangerDuration: 1, offset: 1.8)
+        let level = Level(terrain: [Platform(0, 400, 30)], bridge: Platform(0, 0, 30),
+                          button: Position(-100,-100), plank: Position(-100,-100),
+                          repair: Position(-100,-100), destination: Position(340,30))
+        var game = Adventure(level: level, challenge: .sentries([lane]))
+        game.start()
+        for _ in 0..<30 where game.phase != .lost {
+            game.step(dt, input: Controls(direction: 1))
+        }
+        XCTAssertEqual(game.phase, .lost)
+        game.retry()
+        XCTAssertEqual(game.elapsed, 0)
+        XCTAssertEqual(game.position, level.spawn)
+        XCTAssertEqual(game.phase, .findButton)
+    }
+}
+
+final class CargoRoomTests: XCTestCase {
+    private let dt = 1.0 / 60
+    func testCratePushLatchesMatchingPlateAndRetryResets() {
+        let station = CargoStation(origin: Position(160, 30), plate: Position(290, 30),
+                                   minX: 100, maxX: 320)
+        let level = Level(terrain: [Platform(0, 400, 30), Platform(650, 1000, 30)],
+                          bridge: Platform(400,650,30), button: Position(-100,-100), plank: Position(-100,-100),
+                          repair: Position(-100,-100), destination: Position(900,30))
+        var game = Adventure(level: level, challenge: .cargo([station]))
+        game.start()
+        XCTAssertFalse(game.crossingOpen)
+        for _ in 0..<300 where !game.crossingOpen && game.phase != .lost {
+            game.step(dt, input: Controls(direction: 1))
+        }
+        XCTAssertEqual(game.cargoPositions[0], station.plate)
+        XCTAssertEqual(game.cargoCompleted, [0])
+        XCTAssertTrue(game.crossingOpen)
+        // A settled crate cannot undo the opened pressure plate.
+        for _ in 0..<10 { game.step(dt, input: Controls(direction: -1)) }
+        XCTAssertEqual(game.cargoPositions[0], station.plate)
     }
 }

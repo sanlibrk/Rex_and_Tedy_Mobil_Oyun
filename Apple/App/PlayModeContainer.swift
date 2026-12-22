@@ -13,6 +13,8 @@ final class PlayModeContainer: UIViewController {
     private let fromStory: Bool
     private let overlay = UIView()
     private let sound = UIButton(type: .system)
+    private let music = UIButton(type: .system)
+    private let resume = UIButton(type: .system)
     private let pause = UIButton(type: .system)
     private var paused = false
 
@@ -25,6 +27,34 @@ final class PlayModeContainer: UIViewController {
     required init?(coder: NSCoder) { return nil }
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if !paused { GameAudio.shared.beginGameplay() }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        GameAudio.shared.endGameplay()
+    }
+
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        paused ? [resume] : [game]
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presentedViewController == nil, presses.contains(where: { press in
+            #if os(tvOS)
+            if press.type == .menu { return true }
+            #endif
+            return press.key?.keyCode == .keyboardEscape
+        }) {
+            if paused { resumeGame() } else { openPause() }
+            return
+        }
+        super.pressesBegan(presses, with: event)
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -75,45 +105,42 @@ final class PlayModeContainer: UIViewController {
         title.adjustsFontForContentSizeCategory = true
         title.textColor = .white
         title.accessibilityTraits.insert(.header)
-        let resume = UIButton(type: .system)
+        title.numberOfLines = 0
         let restart = UIButton(type: .system)
         let exit = UIButton(type: .system)
-        ModeSelectionViewController.configure(resume, title: L("pause.resume"))
+        ModeSelectionViewController.configure(resume, title: L("pause.resume"), systemIcon: "play.fill")
+        resume.backgroundColor = UIColor(red: 0.22, green: 0.37, blue: 0.39, alpha: 1)
         ModeSelectionViewController.configure(restart, title: L("pause.restart"))
         ModeSelectionViewController.configure(sound, title: "")
+        ModeSelectionViewController.configure(music, title: "")
         ModeSelectionViewController.configure(exit, title: L("pause.exit"))
         resume.addTarget(self, action: #selector(resumeGame), for: .touchUpInside)
         restart.addTarget(self, action: #selector(restartGame), for: .touchUpInside)
         sound.addTarget(self, action: #selector(toggleSound), for: .touchUpInside)
+        music.addTarget(self, action: #selector(toggleMusic), for: .touchUpInside)
         exit.addTarget(self, action: #selector(exitGame), for: .touchUpInside)
         let top = UIStackView(arrangedSubviews: [resume, restart])
-        let bottom = UIStackView(arrangedSubviews: [sound, exit])
-        for line in [top, bottom] { line.spacing = 8; line.distribution = .fillEqually }
-        let menu = UIStackView(arrangedSubviews: [title, top, bottom])
+        let audio = UIStackView(arrangedSubviews: [sound, music])
+        for line in [top, audio] { line.spacing = 8; line.distribution = .fillEqually }
+        let menu = UIStackView(arrangedSubviews: [title, top, audio, exit])
         menu.axis = .vertical
-        menu.spacing = 12
-        menu.translatesAutoresizingMaskIntoConstraints = false
-        overlay.addSubview(menu)
-        let guide = overlay.safeAreaLayoutGuide
-        let width = menu.widthAnchor.constraint(equalToConstant: 407)
-        width.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            menu.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            menu.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
-            menu.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -26),
-            width
-        ])
+        menu.spacing = 10
+        ModeSelectionViewController.installScrollableMenu(menu, in: overlay, maxWidth: 460)
     }
 
     @objc private func openPause() {
         guard viewIfLoaded?.window != nil, !paused else { return }
         paused = true
         game.setGamePaused(true)
-        GameAudio.shared.stop()
-        updateSoundTitle()
+        GameAudio.shared.pauseGameplay()
+        updateAudioTitles()
         pause.isHidden = true
         overlay.isHidden = false
-        UIAccessibility.post(notification: .screenChanged, argument: overlay)
+        game.view.accessibilityElementsHidden = true
+        becomeFirstResponder()
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        UIAccessibility.post(notification: .screenChanged, argument: resume)
     }
 
     @objc private func didDeactivate(_ notification: Notification) { openPause() }
@@ -130,6 +157,11 @@ final class PlayModeContainer: UIViewController {
         overlay.isHidden = true
         pause.isHidden = false
         game.setGamePaused(false)
+        game.view.accessibilityElementsHidden = false
+        GameAudio.shared.beginGameplay()
+        game.becomeFirstResponder()
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
         UIAccessibility.post(notification: .screenChanged, argument: pause)
     }
 
@@ -149,16 +181,27 @@ final class PlayModeContainer: UIViewController {
 
     @objc private func toggleSound() {
         GameAudio.shared.enabled.toggle()
-        updateSoundTitle()
+        updateAudioTitles()
     }
 
-    private func updateSoundTitle() {
-        sound.setTitle(L(GameAudio.shared.enabled ? "pause.soundOn" : "pause.soundOff"), for: .normal)
+    @objc private func toggleMusic() {
+        GameAudio.shared.musicEnabled.toggle()
+        updateAudioTitles()
+    }
+
+    private func updateAudioTitles() {
+        let audio = GameAudio.shared
+        let effectsTitle = L(audio.enabled ? "audio.effectsOn" : "audio.effectsOff")
+        let musicTitle = L(audio.musicEnabled ? "audio.musicOn" : "audio.musicOff")
+        sound.setTitle(effectsTitle, for: .normal)
+        music.setTitle(musicTitle, for: .normal)
+        sound.accessibilityLabel = effectsTitle
+        music.accessibilityLabel = musicTitle
     }
 
     @objc private func exitGame() {
         game.setGamePaused(true)
-        GameAudio.shared.stop()
+        GameAudio.shared.endGameplay()
         if fromStory, let root = presentingViewController?.presentingViewController {
             root.dismiss(animated: false)
         } else {
