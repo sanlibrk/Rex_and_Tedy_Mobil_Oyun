@@ -381,7 +381,8 @@ enum StoryRoomCatalog {
     /// combine shorter windows, uneven spacing, a high bypass and, at the finale,
     /// a nonviolent clockwork guardian controlled through three alternating relays.
     private static func sentryRoom(_ r: RoomRecipe, guardian: Bool) -> StoryRoom {
-        let count = guardian ? 3 : min(6, 3 + r.pressure / 3)
+        // Early timing rooms teach several distinct rhythms, later rooms add pressure.
+        let count = guardian ? 3 : min(7, max(5, 4 + r.pressure / 3))
         var x = Double(260 + r.variation % 67)
         var lanes: [SentryLane] = []
         var gates: [RelayGate] = []

@@ -128,6 +128,13 @@ final class PlayModeContainer: UIViewController {
         ModeSelectionViewController.installScrollableMenu(menu, in: overlay, maxWidth: 460)
     }
 
+    func togglePauseFromController() {
+        guard presentedViewController == nil else { return }
+        if paused { resumeGame() } else { openPause() }
+    }
+
+    func pauseFromController() { openPause() }
+
     @objc private func openPause() {
         guard viewIfLoaded?.window != nil, !paused else { return }
         paused = true

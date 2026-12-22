@@ -28,6 +28,8 @@ final class AdventureScene: SKScene {
     var roomCount: Int { max(1, activeRooms.count) }
     var roomObjective: StoryRoomChallenge { game.challenge }
     private var held = Set<Action>()
+    private var controllerHeld = Set<Action>()
+    private var allHeld: Set<Action> { held.union(controllerHeld) }
     private var tapped = Set<Action>()
     private var assistUntil: TimeInterval = 0
     private var assistDirection = 0.0
@@ -164,6 +166,14 @@ final class AdventureScene: SKScene {
         } else { held.remove(action) }
     }
 
+    func setController(_ action: Action, pressed: Bool) {
+        if !pressed { controllerHeld.remove(action); return }
+        guard !isPaused else { return }
+        if controllerHeld.insert(action).inserted { tapped.insert(action) }
+    }
+
+    func clearControllerInput() { controllerHeld.removeAll() }
+
     func tap(_ action: Action) {
         guard !isPaused else { return }
         if action == .left || action == .right {
@@ -208,6 +218,7 @@ final class AdventureScene: SKScene {
 
     private func clearActions() {
         held.removeAll()
+        controllerHeld.removeAll()
         tapped.removeAll()
         assistUntil = 0
     }
@@ -220,7 +231,7 @@ final class AdventureScene: SKScene {
         lastFrame = currentTime
         accumulator += min(max(elapsed, 0), 1.0 / 15.0)
         while accumulator >= step {
-            let direction = Double((held.contains(.right) ? 1 : 0) - (held.contains(.left) ? 1 : 0))
+            let direction = Double((allHeld.contains(.right) ? 1 : 0) - (allHeld.contains(.left) ? 1 : 0))
             let before = game.position
             let wasGrounded = game.grounded
             let move = direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0)
@@ -259,9 +270,11 @@ final class AdventureScene: SKScene {
                 bankedButtons += game.collectedButtonIndices.count
                 bankedActiveTime += game.activePlayTime
                 let carriedMovement = held.intersection([.left, .right])
+                let carriedController = controllerHeld.intersection([.left, .right])
                 configureRoom(index: roomIndex + 1)
                 reportCheckpoint()
                 held = carriedMovement
+                controllerHeld = carriedController
                 return
             }
         }
@@ -303,7 +316,7 @@ final class AdventureScene: SKScene {
         }
         rex.position = worldPoint(game.position)
         rex.xScale = CGFloat(game.facing)
-        let running = game.phase == .escape || held.contains(.left) != held.contains(.right) || time < assistUntil
+        let running = game.phase == .escape || allHeld.contains(.left) != allHeld.contains(.right) || time < assistUntil
         let visibleAnimation = game.phase != .lost && game.phase != .finished
         let frame = !game.grounded && visibleAnimation ? 3 : ((running && visibleAnimation) ? 1 + Int(abs(time) * 10) % 2 : 0)
         rex.texture = (game.activeHero == .teddy ? teddyFrames : rexFrames)[frame]

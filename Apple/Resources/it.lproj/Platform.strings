@@ -1,0 +1,3 @@
+"platform.controller.required" = "Collega un controller di gioco completo compatibile per giocare. Usa il telecomando per i menu.";
+"platform.controller.pause" = "L1 / Menu · Pausa";
+"platform.controller.mapping" = "Stick sinistro / Croce · Muovi     A · Salta     B · Interagisci     X · Fuoco     Y · Cambia eroe";

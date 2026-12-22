@@ -1,0 +1,3 @@
+"platform.controller.required" = "Connecte une manette de jeu compatible pour jouer. Sélectionne les menus avec la télécommande.";
+"platform.controller.pause" = "L1 / Menu · Pause";
+"platform.controller.mapping" = "Stick gauche / Croix · Déplacement     A · Saut     B · Interagir     X · Feu     Y · Changer de héros";

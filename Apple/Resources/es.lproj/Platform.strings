@@ -1,0 +1,3 @@
+"platform.controller.required" = "Conecta un mando de juego completo compatible para jugar. Usa el mando a distancia para los menús.";
+"platform.controller.pause" = "L1 / Menú · Pausa";
+"platform.controller.mapping" = "Stick izquierdo / Cruceta · Mover     A · Saltar     B · Interactuar     X · Fuego     Y · Cambiar de héroe";

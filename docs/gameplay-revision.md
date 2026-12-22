@@ -89,3 +89,10 @@ kavuşma sahnesi sona kalır. Otuz bölümün ayrı başlıkları ve kısa
 hikâye motivasyonları sekiz dilde yazıldı. Bu kaynak değişiklikleri
 yerel hazırlanmıştır; otomatik fizik/rota ve platform testleri
 sonuçlanmadan tamamlanmış mağaza özelliği olarak beyan edilmez.
+
+İlk Linux Swift koşusunda 250 ek odanın tamamı gerçek sabit adım girdileriyle
+geçildi; 47 testten yalnız bir süre eşiği başarısız oldu (en kısa ek bölüm
+98,1 saniye, en uzun 260,1 saniye). Minimum 100 saniyelik mevcut doğrulama
+eşiğini düşürmek yerine zamanlama koridorlarına farklı ritimli ek geçişler
+eklendi. Yeni sonuç ayrı koşuda doğrulanacaktır. Bu süreler otomatik temiz
+rota ölçümüdür, oyuncu süresine garanti verilmez.

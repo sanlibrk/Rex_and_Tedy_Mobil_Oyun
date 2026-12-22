@@ -1,0 +1,3 @@
+"platform.controller.required" = "Oynamak için uyumlu, tam donanımlı bir oyun kumandası bağla. Menülerde uzaktan kumandayı kullan.";
+"platform.controller.pause" = "L1 / Menü · Duraklat";
+"platform.controller.mapping" = "Sol çubuk / Yön tuşları · Hareket     A · Zıpla     B · Etkileşim     X · Ateş     Y · Karakter değiştir";

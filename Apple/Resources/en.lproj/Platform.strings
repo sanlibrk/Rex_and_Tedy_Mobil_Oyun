@@ -1,0 +1,3 @@
+"platform.controller.required" = "Connect a compatible extended game controller to play. Use the remote to select menus.";
+"platform.controller.pause" = "L1 / Menu · Pause";
+"platform.controller.mapping" = "Left stick / D-pad · Move     A · Jump     B · Interact     X · Fire     Y · Switch hero";

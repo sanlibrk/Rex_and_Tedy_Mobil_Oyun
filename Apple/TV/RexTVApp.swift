@@ -1,0 +1,442 @@
+#if os(tvOS)
+import SwiftUI
+import SpriteKit
+import RexGameCore
+
+@main
+struct RexTVApp: App {
+    var body: some Scene {
+        WindowGroup { TVRootView() }
+    }
+}
+
+private enum TVRoute: Identifiable {
+    case story(StoryStageID), endless(RunCharacter)
+    var id: String {
+        switch self {
+        case let .story(id): return "story-\(id.world.rawValue)-\(id.number)"
+        case let .endless(character): return "endless-\(character.rawValue)"
+        }
+    }
+}
+
+@MainActor
+private struct TVRootView: View {
+    @State private var route: TVRoute?
+    @State private var selectingStory = false
+    @State private var showingPrivacy = false
+    private let progress = StoryProgressStore()
+    private let checkpoints = ChapterCheckpointStore()
+    private let records = EndlessRecordStore()
+
+    var body: some View {
+        Group {
+            if let route {
+                TVPlayView(route: route) { self.route = nil }
+                    .id(route.id)
+            } else {
+                ZStack {
+                    Color(red: 0.055, green: 0.09, blue: 0.16).ignoresSafeArea()
+                    GeometryReader { geo in
+                        Image("MainMenuBackdrop").resizable().scaledToFill()
+                            .frame(width: geo.size.width, height: geo.size.height).clipped()
+                            .accessibilityHidden(true)
+                    }.ignoresSafeArea()
+                    Color.black.opacity(0.66).ignoresSafeArea()
+                    if selectingStory { storyPicker }
+                    else { menu }
+                }
+                .alert(L("privacy.title"), isPresented: $showingPrivacy) {
+                    Button(L("privacy.close"), role: .cancel) {}
+                } message: { Text(L("privacy.body")) }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var menu: some View {
+        VStack(spacing: 28) {
+            Text("Rex & Teddy").font(.system(size: 76, weight: .heavy)).foregroundColor(.white)
+            if let save = checkpoints.latest(), progress.load().isUnlocked(save.stageID) {
+                Button(L("story.checkpoint.continue")) { route = .story(save.stageID) }
+            }
+            Button(L("mode.story")) { selectingStory = true }
+            HStack(spacing: 44) {
+                ForEach(RunCharacter.allCases, id: \.rawValue) { character in
+                    Button {
+                        route = .endless(character)
+                    } label: {
+                        VStack {
+                            Text(L("mode.endless") + " · " + (character == .rex ? "Rex" : "Teddy"))
+                            Text(String.localizedStringWithFormat(L("endless.best"), records.best(for: character).formatted()))
+                                .font(.caption)
+                        }
+                    }
+                }
+            }
+            Button(L("privacy.title")) { showingPrivacy = true }
+            Text(PL("platform.controller.required")).font(.callout)
+                .multilineTextAlignment(.center).foregroundColor(.white.opacity(0.88))
+        }
+        .padding(40)
+    }
+
+    private var storyPicker: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Button(L("mode.home")) { selectingStory = false }
+            Text(L("mode.story")).font(.largeTitle.bold())
+            ScrollView {
+                VStack(alignment: .leading, spacing: 34) {
+                    ForEach(StoryWorld.allCases, id: \.rawValue) { world in
+                        Text(L(world.titleKey)).font(.title2.bold())
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: 5), spacing: 24) {
+                            ForEach(StoryCampaign.levels.filter { $0.id.world == world }, id: \.id) { stage in
+                                Button {
+                                    route = .story(stage.id)
+                                } label: {
+                                    VStack {
+                                        Text(String.localizedStringWithFormat(L("story.level"), stage.id.number.formatted()))
+                                        Text(L(stage.titleKey)).font(.caption).lineLimit(2)
+                                        Text(progress.load().isUnlocked(stage.id)
+                                             ? String(repeating: "★", count: progress.load().bestStars(for: stage.id))
+                                               + String(repeating: "☆", count: 3 - progress.load().bestStars(for: stage.id))
+                                             : L("story.locked"))
+                                            .font(.caption)
+                                    }.frame(maxWidth: .infinity)
+                                }.disabled(!progress.load().isUnlocked(stage.id))
+                            }
+                        }
+                    }
+                }.padding(12)
+            }
+        }
+        .padding(54)
+        .onExitCommand { selectingStory = false }
+    }
+}
+
+@MainActor
+private struct TVPlayView: View {
+    @StateObject private var state: TVPlaySession
+    @Environment(\.scenePhase) private var appPhase
+    @FocusState private var playingFocused: Bool
+    private let home: () -> Void
+
+    init(route: TVRoute, home: @escaping () -> Void) {
+        _state = StateObject(wrappedValue: TVPlaySession(route: route))
+        self.home = home
+    }
+
+    var body: some View {
+        ZStack {
+            SpriteView(scene: state.scene)
+                .ignoresSafeArea()
+                .focusable(state.panel == nil)
+                .focused($playingFocused)
+            VStack {
+                HStack(alignment: .top) {
+                    Text(state.counters).font(.title3.monospacedDigit().weight(.bold))
+                        .padding(14).background(Color.black.opacity(0.75)).cornerRadius(12)
+                    Spacer()
+                    Text(PL("platform.controller.pause")).font(.callout)
+                        .padding(10).background(Color.black.opacity(0.75)).cornerRadius(10)
+                }
+                Spacer()
+                VStack(spacing: 9) {
+                    if !state.hint.isEmpty {
+                        Text(state.hint).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    }
+                    Text(PL("platform.controller.mapping")).font(.caption).multilineTextAlignment(.center)
+                }
+                .padding(16).background(Color.black.opacity(0.8)).cornerRadius(12)
+            }.padding(36).allowsHitTesting(false)
+            if let panel = state.panel {
+                Color.black.opacity(0.62).ignoresSafeArea().accessibilityHidden(true)
+                VStack(spacing: 20) {
+                    Text(panel.title).font(.largeTitle.bold())
+                    Text(panel.message).font(.title3).multilineTextAlignment(.center)
+                    if !state.connected {
+                        Text(PL("platform.controller.required")).font(.callout).foregroundColor(.yellow)
+                    }
+                    Button(panel.actionTitle) { state.primary() }.disabled(!state.connected)
+                    if panel.paused {
+                        Button(L("pause.restart")) { state.requestRestart() }
+                    }
+                    HStack {
+                        Button(L(state.soundEnabled ? "pause.soundOn" : "pause.soundOff")) { state.toggleSound() }
+                        Button(L(state.musicEnabled ? "audio.musicOn" : "audio.musicOff")) { state.toggleMusic() }
+                    }
+                    Button(L("pause.exit")) { state.deactivate(); home() }
+                }
+                .padding(38).frame(maxWidth: 1150)
+                .background(Color.black.opacity(0.9)).cornerRadius(25)
+            }
+        }
+        .onAppear { state.activate(); playingFocused = state.panel == nil }
+        .onDisappear { state.deactivate() }
+        .onChange(of: state.panel == nil) { playing in playingFocused = playing }
+        .onChange(of: appPhase) { if $0 != .active { state.pause() } }
+        .onExitCommand { if state.panel == nil { state.pause() } else { state.deactivate(); home() } }
+        .onPlayPauseCommand { if state.panel == nil { state.pause() } else if state.panel?.paused == true { state.primary() } }
+        .confirmationDialog(L("pause.restart"), isPresented: $state.confirmRestart, titleVisibility: .visible) {
+            Button(L("pause.restart"), role: .destructive) { state.restartChapter() }
+            Button(L("pause.cancel"), role: .cancel) {}
+        } message: { Text(L("pause.confirm")) }
+    }
+}
+
+/// TV UI drives the actual same fixed-step scenarios, scores and safe room checkpoints.
+@MainActor
+private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
+    struct Panel {
+        let title: String
+        let message: String
+        let actionTitle: String
+        let paused: Bool
+    }
+
+    @Published var panel: Panel?
+    @Published var counters = ""
+    @Published var hint = ""
+    @Published var connected = false
+    @Published var soundEnabled = true
+    @Published var musicEnabled = true
+    @Published var confirmRestart = false
+    let scene: SKScene
+    private var adventure: AdventureScene?
+    private var endless: EndlessScene?
+    private var stage: StoryStage?
+    private var runner: RunCharacter?
+    private var started = false
+    private var active = false
+    private var airJump = false
+    private var shield = false
+    private var lastCounters = (buttons: 0, seconds: 0)
+    private var primaryAction: (() -> Void)?
+    private let input = GameControllerInput()
+    private let progress = StoryProgressStore()
+    private let checkpoints = ChapterCheckpointStore()
+    private let records = EndlessRecordStore()
+
+    init(route: TVRoute) {
+        switch route {
+        case let .story(id):
+            let view = AdventureScene(size: CGSize(width: 1280, height: 720))
+            scene = view; adventure = view
+            stage = StoryCampaign.stage(id)
+        case let .endless(character):
+            let view = EndlessScene(character: character, seed: UInt64.random(in: UInt64.min...UInt64.max))
+            scene = view; endless = view; runner = character
+        }
+        scene.scaleMode = .resizeFill
+        if let view = adventure, let stage {
+            view.configure(stage: stage, checkpoint: checkpoints.load(for: stage.id))
+            view.hud = self
+            show(phase: .intro)
+        }
+        if let view = endless {
+            view.onChange = { [weak self] phase, score in self?.showEndless(phase: phase, score: score) }
+            showEndless(phase: .ready, score: 0)
+        }
+    }
+
+    func activate() {
+        guard !active else { return }
+        active = true
+        soundEnabled = GameAudio.shared.enabled
+        musicEnabled = GameAudio.shared.musicEnabled
+        GameAudio.shared.beginGameplay()
+        connected = GameControllerInput.hasExtendedGamepad
+        input.onKey = { [weak self] key, pressed in self?.dispatch(key, pressed: pressed) }
+        input.onConnection = { [weak self] available in
+            guard let self else { return }
+            self.connected = available
+            if !available { self.pause() }
+        }
+        input.start()
+        save()
+    }
+
+    func deactivate() {
+        guard active else { return }
+        active = false
+        input.stop()
+        adventure?.suspendForMenu(true)
+        endless?.suspendForMenu(true)
+        save()
+        GameAudio.shared.endGameplay()
+    }
+
+    private func dispatch(_ key: GameControllerInput.Key, pressed: Bool) {
+        guard active else { return }
+        if key == .pause {
+            if pressed && panel == nil { pause() }
+            return
+        }
+        guard panel == nil else { return }
+        if let adventure {
+            let action: AdventureScene.Action
+            switch key {
+            case .left: action = .left
+            case .right: action = .right
+            case .jump: action = .jump
+            case .interact: action = .interact
+            case .fire: action = .fire
+            case .swap: action = .swapHero
+            case .pause: return
+            }
+            adventure.setController(action, pressed: pressed)
+        } else if key == .jump && pressed {
+            endless?.jump()
+        }
+    }
+
+    private func display(_ title: String, _ message: String, _ actionTitle: String,
+                         paused: Bool = false, action: @escaping () -> Void) {
+        input.discardHeldInput()
+        panel = Panel(title: title, message: message, actionTitle: actionTitle, paused: paused)
+        primaryAction = action
+    }
+
+    func primary() {
+        guard connected else { return }
+        let action = primaryAction
+        primaryAction = nil
+        panel = nil
+        input.discardHeldInput()
+        action?()
+    }
+
+    func pause() {
+        guard panel == nil else { return }
+        input.discardHeldInput()
+        adventure?.suspendForMenu(true)
+        endless?.suspendForMenu(true)
+        GameAudio.shared.pauseGameplay()
+        save()
+        display(L("pause.title"), "", L("pause.resume"), paused: true) { [weak self] in
+            self?.adventure?.suspendForMenu(false)
+            self?.endless?.suspendForMenu(false)
+            GameAudio.shared.beginGameplay()
+        }
+    }
+
+    func toggleSound() {
+        GameAudio.shared.enabled.toggle()
+        soundEnabled = GameAudio.shared.enabled
+    }
+
+    func toggleMusic() {
+        GameAudio.shared.musicEnabled.toggle()
+        musicEnabled = GameAudio.shared.musicEnabled
+    }
+
+    func requestRestart() { confirmRestart = true }
+
+    func restartChapter() {
+        panel = nil
+        primaryAction = nil
+        input.discardHeldInput()
+        adventure?.suspendForMenu(false)
+        endless?.suspendForMenu(false)
+        GameAudio.shared.beginGameplay()
+        if let adventure {
+            started = false
+            adventure.reset()
+            save()
+        } else { endless?.restartCurrentRun() }
+    }
+
+    func show(phase: Phase) {
+        guard let view = adventure, let stage else { return }
+        let room = String.localizedStringWithFormat(L("story.room.number"), view.roomNumber.formatted(), view.roomCount.formatted())
+        let clue = view.roomObjective.hintKey.map(L) ?? L("hint.button")
+        switch phase {
+        case .intro:
+            if started && view.roomNumber > 1 && connected && panel == nil {
+                view.begin()
+            } else {
+                display(view.roomObjective.introKey.map(L) ?? L(stage.titleKey),
+                        room + " · " + (view.roomObjective.hintKey.map(L) ?? L(stage.titleKey + ".intro")),
+                        L("story.room.continue")) { [weak self, weak view] in
+                    self?.started = true
+                    view?.begin()
+                }
+            }
+        case .findButton: hint = room + " · " + clue
+        case .findPlank: hint = room + " · " + L("hint.plank")
+        case .repairBridge: hint = room + " · " + (view.roomObjective.hintKey.map(L) ?? L(stage.objective.interactionHintKey))
+        case .escape: hint = room + " · " + L("story.chase.hint")
+        case .lost:
+            let exhausted = view.remainingHearts == 0
+            let detail = exhausted ? L("story.hearts.exhausted") :
+                String.localizedStringWithFormat(L("story.hearts.retry"), view.remainingHearts.formatted())
+            display(L("lost.title"), detail, L(exhausted ? "pause.restart" : "lost.retry")) { [weak self, weak view] in
+                if exhausted { self?.started = false }
+                view?.restart()
+            }
+        case .finished:
+            checkpoints.clear(for: stage.id)
+            let result = stage.ratingRules.rate(activeTime: view.stageActiveTime, buttonsCollected: view.stageButtonsCollected)
+            var completed = progress.load()
+            if completed.record(result, for: stage.id) { progress.save(completed) }
+            let stars = result.stars.formatted() + " / 3 ★"
+            if result.stars > 0, let next = StoryCampaign.next(after: stage.id), completed.isUnlocked(next.id) {
+                display(L("story.cleared"), stars + " · " + (stage.completionStoryKey.map(L) ?? L("story.unlocked")), L("story.next")) { [weak self, weak view] in
+                    self?.stage = next
+                    self?.started = false
+                    view?.configure(stage: next, checkpoint: self?.checkpoints.load(for: next.id))
+                    self?.save()
+                }
+            } else {
+                let title = result.stars == 0 ? L("story.score.notPassed") :
+                    L(stage.isFinale ? "story.complete" : "story.cleared")
+                let detail = result.stars == 0
+                    ? String.localizedStringWithFormat(L("story.score.minimum"), stage.ratingRules.minimumButtonsForOneStar.formatted())
+                    : (stage.completionStoryKey.map(L) ?? "")
+                display(title, stars + " · " + detail, L("finished.replay")) { [weak self] in self?.restartChapter() }
+            }
+        }
+    }
+
+    func updateRunHUD(buttons: Int, seconds: Int) {
+        guard let view = adventure, let stage else { return }
+        lastCounters = (buttons, seconds)
+        let lives = String.localizedStringWithFormat(L("story.hearts.count"), view.remainingHearts.formatted())
+        let clock = String(format: "%d:%02d", seconds / 60, seconds % 60)
+        counters = lives + " · " + String.localizedStringWithFormat(L("story.score.metrics"),
+            buttons.formatted(), stage.ratingRules.totalButtons.formatted(), clock)
+            + (airJump ? " ↑" : "") + (shield ? " ◈" : "")
+    }
+    func updatePowerHUD(airJump: Bool, shield: Bool) {
+        self.airJump = airJump; self.shield = shield
+        updateRunHUD(buttons: lastCounters.buttons, seconds: lastCounters.seconds)
+    }
+    func didLightRoomLamp() { if let stage { hint = L(stage.objective.interactionHintKey) } }
+    func updateRelayHUD(hero: RelayHero, expected: RelayHero?) {
+        hint = (hero == .rex ? "Rex" : "Teddy") + " · " +
+            (expected.map { L(adventure?.roomObjective.hintKey ?? "story.room.relay.hint") + " · " + ($0 == .rex ? "Rex" : "Teddy") } ??
+             L("story.room.relay.complete"))
+    }
+    func checkpointChanged(_ checkpoint: ChapterCheckpoint) { checkpoints.save(checkpoint) }
+
+    private func showEndless(phase: EndlessPhase, score: Int) {
+        counters = String.localizedStringWithFormat(L("endless.points"), score.formatted())
+        guard let character = runner else { return }
+        switch phase {
+        case .ready:
+            display(L("mode.endless"), L("endless.tip"), L("endless.start")) { [weak self] in self?.endless?.start() }
+        case .running:
+            hint = L("endless.tip")
+        case .finished:
+            let best = records.record(score, for: character)
+            display(L("endless.finish"), String.localizedStringWithFormat(L("endless.best"), best.formatted()),
+                    L("lost.retry")) { [weak self] in self?.endless?.retry() }
+        }
+    }
+
+    private func save() {
+        if let checkpoint = adventure?.safeCheckpoint() { checkpoints.save(checkpoint) }
+    }
+}
+#endif

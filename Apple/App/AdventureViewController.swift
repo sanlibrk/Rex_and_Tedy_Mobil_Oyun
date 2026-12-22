@@ -5,6 +5,7 @@ import RexGameCore
 final class AdventureViewController: UIViewController, AdventureSceneHUD, PauseableGame {
     private let canvas = SKView()
     private let scene = AdventureScene()
+    private let gamepad = GameControllerInput()
     private var stage: StoryStage
     private let progressStore: StoryProgressStore
     private let checkpointStore = ChapterCheckpointStore()
@@ -66,6 +67,43 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        gamepad.onKey = { [weak self] key, pressed in self?.controllerInput(key, pressed: pressed) }
+        gamepad.onConnection = { [weak self] connected in
+            guard let self, !connected else { return }
+            self.scene.clearControllerInput()
+            (self.parent as? PlayModeContainer)?.pauseFromController()
+        }
+        gamepad.start()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        gamepad.stop()
+        scene.clearControllerInput()
+        super.viewWillDisappear(animated)
+    }
+
+    private func controllerInput(_ key: GameControllerInput.Key, pressed: Bool) {
+        if key == .pause {
+            if pressed { (parent as? PlayModeContainer)?.togglePauseFromController() }
+            return
+        }
+        if gamePaused { scene.clearControllerInput(); return }
+        if !panel.isHidden {
+            if key == .jump && pressed { primaryTapped() }
+            scene.clearControllerInput()
+            return
+        }
+        let action: AdventureScene.Action
+        switch key {
+        case .left: action = .left
+        case .right: action = .right
+        case .jump: action = .jump
+        case .interact: action = .interact
+        case .fire: action = .fire
+        case .swap: action = .swapHero
+        case .pause: return
+        }
+        scene.setController(action, pressed: pressed)
     }
 
     private func makeHUD() {
@@ -213,6 +251,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         relaySwapButton?.isHidden = !scene.roomObjective.isRelay
         fireButton?.isHidden = scene.roomObjective.isRelay || scene.roomObjective.isCargo
         panel.isHidden = true
+        if phase == .intro || phase == .lost || phase == .finished { gamepad.discardHeldInput() }
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
             interact.isHidden = phase != .repairBridge || scene.roomObjective.isCargo
             let title = L(scene.roomObjective.interactionTitleKey ?? stage.objective.interactionTitleKey)
@@ -414,6 +453,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     func setGamePaused(_ paused: Bool) {
         gamePaused = paused
+        gamepad.discardHeldInput()
         scene.suspendForMenu(paused)
         if paused, let save = scene.safeCheckpoint() { checkpointChanged(save) }
     }

@@ -1,0 +1,3 @@
+"platform.controller.required" = "Verbinde zum Spielen einen kompatiblen, vollwertigen Gamecontroller. Menüs lassen sich mit der Fernbedienung auswählen.";
+"platform.controller.pause" = "L1 / Menü · Pause";
+"platform.controller.mapping" = "Linker Stick / Steuerkreuz · Bewegen     A · Springen     B · Interagieren     X · Feuer     Y · Figur wechseln";

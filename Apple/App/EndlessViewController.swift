@@ -5,6 +5,7 @@ import RexGameCore
 final class EndlessViewController: UIViewController, PauseableGame {
     private let canvas = SKView()
     private let scene: EndlessScene
+    private let gamepad = GameControllerInput()
     private let score = UILabel()
     private let panel = UIStackView()
     private let titleLabel = UILabel()
@@ -102,12 +103,30 @@ final class EndlessViewController: UIViewController, PauseableGame {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         becomeFirstResponder()
+        gamepad.onKey = { [weak self] key, pressed in
+            guard let self, pressed else { return }
+            if key == .pause { (self.parent as? PlayModeContainer)?.togglePauseFromController(); return }
+            if key == .jump && !self.gamePaused {
+                if self.phase == .running { self.queueJump() } else { self.primary() }
+            }
+        }
+        gamepad.onConnection = { [weak self] connected in
+            guard !connected else { return }
+            (self?.parent as? PlayModeContainer)?.pauseFromController()
+        }
+        gamepad.start()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        gamepad.stop()
+        super.viewWillDisappear(animated)
     }
 
     private func update(phase: EndlessPhase, points: Int) {
         score.text = "  " + String.localizedStringWithFormat(L("endless.points"), points.formatted()) + "  "
         guard phase != self.phase else { return }
         self.phase = phase
+        gamepad.discardHeldInput()
         if phase == .ready { bestScore = store.best(for: character) }
         if phase == .finished { bestScore = store.record(points, for: character) }
         jump.isHidden = phase != .running
@@ -130,6 +149,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
 
     func setGamePaused(_ paused: Bool) {
         gamePaused = paused
+        gamepad.discardHeldInput()
         scene.suspendForMenu(paused)
     }
 

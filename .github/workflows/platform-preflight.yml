@@ -1,0 +1,78 @@
+name: Apple platform compatibility preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalyst:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Apple Silicon Catalyst
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy -configuration Release -destination 'platform=macOS,arch=arm64,variant=Mac Catalyst' -derivedDataPath /tmp/rex-mac CODE_SIGNING_ALLOWED=NO build
+          app=/tmp/rex-mac/Build/Products/Release-maccatalyst/RexAndTeddy.app
+          plutil -extract LSApplicationCategoryType raw "$app/Contents/Info.plist" | grep -Fx public.app-category.adventure-games
+          test "$(lipo -archs "$app/Contents/MacOS/RexAndTeddy")" = arm64
+          test -f "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          # Local QA signature only; this must never be reused as a store package.
+          codesign --force --sign - --entitlements Apple/Platform/MacSandbox.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          open -n "$app"
+          sleep 8
+          pgrep -x RexAndTeddy
+          screencapture -x /tmp/rex-mac-launch.png
+          test -s /tmp/rex-mac-launch.png
+          echo 'Catalyst application launch captured; physical controls still require validation.'
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: macOS-launch-smoke
+          path: /tmp/rex-mac-launch.png
+          retention-days: 3
+  television:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile tvOS and run launch smoke
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddyTV -configuration Debug -destination 'generic/platform=tvOS Simulator' -derivedDataPath /tmp/rex-tv CODE_SIGNING_ALLOWED=NO build
+          app=/tmp/rex-tv/Build/Products/Debug-appletvsimulator/RexAndTeddyTV.app
+          test -f "$app/PrivacyInfo.xcprivacy"
+          id="$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for runtime,devices in d.items() if ".tvOS-" in runtime for x in devices if x.get("isAvailable")), ""))')"
+          test -n "$id" || { echo "::error::No available tvOS runtime: launch smoke not run"; exit 1; }
+          xcrun simctl boot "$id" || true
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" "$app"
+          xcrun simctl launch "$id" com.sanlibrk.rexandteddy
+          sleep 8
+          xcrun simctl io "$id" screenshot /tmp/rex-tv-launch.png
+          xcrun simctl terminate "$id" com.sanlibrk.rexandteddy
+          echo 'tvOS launch smoke completed. Physical gamepad gameplay still requires separate validation.'
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: tvOS-launch-smoke
+          path: /tmp/rex-tv-launch.png
+          retention-days: 3
+  vision-compatible-ipad:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify compatibility declarations and iPad compile
+        run: |
+          set -euo pipefail
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/rex-ipad CODE_SIGNING_ALLOWED=NO build
+          app=/tmp/rex-ipad/Build/Products/Debug-iphonesimulator/RexAndTeddy.app
+          plutil -extract GCRequiresControllerUserInteraction.visionOS raw "$app/Info.plist" | grep -Fx true
+          plutil -extract GCSupportsControllerUserInteraction raw "$app/Info.plist" | grep -Fx true
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy -showdestinations
+          xcrun simctl list devices available | grep -i 'Vision' || true
+          echo 'Compatible iPad metadata checked; Vision Pro launch/controllers not tested. No native visionOS target.'
