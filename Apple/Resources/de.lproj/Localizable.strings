@@ -23,7 +23,8 @@
 "mode.best" = "%1$@: %2$@";
 "mode.home" = "Menü";
 "endless.points" = "Punkte: %@";
-"endless.tip" = "Springe über Lücken und sammle Knöpfe für Bonuspunkte.";
+"endless.tip" = "↑ Springen, ↓/✦ rutschen oder Kraft einsetzen. Rex durchbricht blaue Tore, Teddy springt darüber. Tastatur: Leertaste / ↓. Controller: A / B oder X.";
+"endless.skill" = "Rutschen / Kraft";
 "endless.best" = "Bestleistung: %@";
 "endless.start" = "Lauf starten";
 "endless.finish" = "Lauf beendet";

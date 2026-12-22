@@ -286,8 +286,9 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
             case .pause: return
             }
             adventure.setController(action, pressed: pressed)
-        } else if key == .jump && pressed {
-            endless?.jump()
+        } else if pressed {
+            if key == .jump { endless?.jump() }
+            else if key == .fire || key == .interact { endless?.skill() }
         }
     }
 

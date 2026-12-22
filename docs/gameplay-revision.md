@@ -96,3 +96,18 @@ geçildi; 47 testten yalnız bir süre eşiği başarısız oldu (en kısa ek b�
 eşiğini düşürmek yerine zamanlama koridorlarına farklı ritimli ek geçişler
 eklendi. Yeni sonuç ayrı koşuda doğrulanacaktır. Bu süreler otomatik temiz
 rota ölçümüdür, oyuncu süresine garanti verilmez.
+
+
+## Sonsuz Koşu: karar ve karakter ustalığı
+
+Sonsuz koşu, tek düğmeli ve benzer boşluk dizilerinden oluşan eski akış yerine
+seed ile üretilen boşluklar, güvenli geçiş alanları, kısa engeller, alçak
+kirişler ve mavi kapıları içerir. Zıplama, kayma ve Rex'in hücum yeteneği
+ayrı kararlar oluşturur; Teddy daha yüksek sıçrar ve kapıları üstten aşar.
+Aynı anda etkin hareket için süre ve yeniden kullanım bekleme eşiği vardır;
+bu bekleme yalnızca oyun içi yetenek soğumasıdır, ücret/reklam veya yeniden
+oynama kısıtı değildir. Düğmeler isteğe bağlı risk/puan seçimidir. Engeller
+önceden görünür ve işaretlidir. Güvenli geçiş sektörü, azami hızda birbirine
+uymayan hareketlerin zorunlu olarak çakışmasını önler. Fizik, skor ve kişisel
+rekorlar çevrimdışı; dokunma, klavye ve oyun kumandası aynı motoru kullanır.
+Gerçek Swift ve cihaz etkileşim testi tamamlanmadan yayıma hazır sayılmaz.

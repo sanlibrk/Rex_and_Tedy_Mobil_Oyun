@@ -94,7 +94,10 @@ final class RexFlowTests: XCTestCase {
         tap("menu.endless.rex")
         tap("endless.primary")
         XCTAssertTrue(app.buttons["endless.jump"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["endless.skill"].waitForExistence(timeout: 5))
         capture("07-endless-mode")
+        tap("endless.skill")
+        XCTAssertTrue(app.buttons["endless.jump"].isHittable)
         pauseAndExit()
     }
 

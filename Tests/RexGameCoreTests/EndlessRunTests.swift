@@ -8,6 +8,7 @@ final class EndlessRunTests: XCTestCase {
         let c = RunCourse(seed: 33)
         let theoreticalMinJump = EndlessRun.initialSpeed * 2 * EndlessRun.jumpSpeed / EndlessRun.gravity
         var different = 0
+        var hazards = Set<Int>()
         XCTAssertEqual(a.segment(at: 0).gap, 0)
         for index in 1...10_000 {
             let s = a.segment(at: index)
@@ -18,9 +19,17 @@ final class EndlessRunTests: XCTestCase {
             XCTAssertGreaterThan(s.landingEnd - s.start, 280)
             XCTAssertGreaterThan(s.bonusX, s.start)
             XCTAssertLessThan(s.bonusX, s.landingEnd)
+            if let obstacle = s.obstacle {
+                hazards.insert(obstacle.kind.rawValue)
+                XCTAssertEqual(s.gap, 0)
+                XCTAssertEqual(a.segment(at: index - 1).gap, 0)
+                XCTAssertGreaterThan(obstacle.x, s.start + 120)
+                XCTAssertLessThan(obstacle.x + obstacle.width, s.end - 120)
+            }
             if s.gap != c.segment(at: index).gap { different += 1 }
         }
         XCTAssertGreaterThan(different, 1_000)
+        XCTAssertEqual(hazards, Set([0, 1, 2]))
     }
 
     func testRepeatableRunAndUnlimitedFreeRestartForEitherCharacter() {
@@ -43,21 +52,70 @@ final class EndlessRunTests: XCTestCase {
         }
     }
 
-    func testTimedJumpsCanTraverseAHundredSegments() {
-        var run = EndlessRun(character: .teddy, seed: 21)
-        run.start()
-        var maxSpeed = run.speed
-        for _ in 0..<20_000 {
-            let s = run.course.segment(containing: run.position.x)
-            let jump = s.gap > 0 && run.grounded && run.position.x >= s.landingEnd - 28
-            run.tick(1.0 / 60.0, jump: jump)
-            maxSpeed = max(maxSpeed, run.speed)
-            guard run.phase != .finished else { break }
+    func testBothHeroesCanTraverseVariedChallengeCourses() {
+        for character in RunCharacter.allCases {
+            for seed in [UInt64(0), 13, 21, 32, 59, 123] {
+                var run = EndlessRun(character: character, seed: seed)
+                run.start()
+                var maxSpeed = run.speed
+                var usedSkill = false
+                for _ in 0..<20_000 {
+                    let s = run.course.segment(containing: run.position.x)
+                    var jump = s.gap > 0 && run.grounded && run.position.x >= s.landingEnd - 28
+                    var skill = false
+                    if let obstacle = s.obstacle, run.grounded {
+                        let distance = obstacle.x - run.position.x
+                        if obstacle.kind == .lowBeam || (obstacle.kind == .tallGate && character == .rex) {
+                            skill = run.canUseSkill && distance > 0 && distance <= run.speed * 0.34
+                        } else {
+                            jump = distance > 0 && distance <= run.speed * 0.48
+                        }
+                    }
+                    run.tick(1.0 / 60.0, jump: jump, skill: skill)
+                    usedSkill = usedSkill || run.skillActive
+                    maxSpeed = max(maxSpeed, run.speed)
+                    if run.phase == .finished || run.position.x > 42_000 { break }
+                }
+                XCTAssertEqual(run.phase, .running, "\(character) seed \(seed), x=\(run.position.x)")
+                XCTAssertGreaterThan(run.position.x, 42_000)
+                XCTAssertTrue(usedSkill)
+                XCTAssertEqual(maxSpeed, EndlessRun.maximumSpeed)
+                XCTAssertGreaterThan(run.score, 3_500)
+            }
         }
-        XCTAssertEqual(run.phase, .running)
-        XCTAssertGreaterThan(run.position.x, 42_000)
-        XCTAssertEqual(maxSpeed, EndlessRun.maximumSpeed)
-        XCTAssertGreaterThan(run.score, 3_500)
+    }
+
+    func testIgnoringBeamIsFatalButSkillClearsIt() {
+        // Seed zero puts a slide beam in the first skill sector.
+        for usesSkill in [false, true] {
+            var run = EndlessRun(character: .rex, seed: 0)
+            run.start()
+            let beam = run.course.segment(at: 3).obstacle!
+            XCTAssertEqual(beam.kind, .lowBeam)
+            for _ in 0..<1_000 {
+                let s = run.course.segment(containing: run.position.x)
+                let jump = s.gap > 0 && run.grounded && run.position.x >= s.landingEnd - 28
+                let d = beam.x - run.position.x
+                run.tick(1.0 / 60, jump: jump,
+                         skill: usesSkill && run.canUseSkill && d > 0 && d <= run.speed * 0.34)
+                if run.phase == .finished || run.position.x > beam.x + beam.width + 30 { break }
+            }
+            XCTAssertEqual(run.phase, usesSkill ? .running : .finished)
+        }
+    }
+
+    func testSkillRequiresGroundAndRespectsCooldown() {
+        var run = EndlessRun(character: .rex, seed: 2)
+        run.start()
+        run.tick(1.0 / 60, skill: true)
+        XCTAssertTrue(run.skillActive)
+        XCTAssertFalse(run.canUseSkill)
+        let cooldown = run.skillCooldown
+        run.tick(1.0 / 60, jump: true, skill: true)
+        XCTAssertFalse(run.skillActive)
+        XCTAssertFalse(run.grounded)
+        XCTAssertLessThan(run.skillCooldown, cooldown)
+        XCTAssertGreaterThan(EndlessRun(character: .teddy, seed: 2).jumpVelocity, run.jumpVelocity)
     }
 
     func testOneBonusEarnedOnlyOnceAndScoreIsDistancePlusBonus() {

@@ -23,7 +23,8 @@
 "mode.best" = "%1$@ : %2$@";
 "mode.home" = "Menu";
 "endless.points" = "Score : %@";
-"endless.tip" = "Saute par-dessus les trous et ramasse des boutons bonus.";
+"endless.tip" = "↑ Sauter, ↓/✦ glisser ou charger. Rex franchit les portes bleues, Teddy saute par-dessus. Clavier : Espace / ↓. Manette : A / B ou X.";
+"endless.skill" = "Glisser / charger";
 "endless.best" = "Record personnel : %@";
 "endless.start" = "Lancer la course";
 "endless.finish" = "Course terminée";

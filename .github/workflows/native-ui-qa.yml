@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/native-ui-qa.yml'
       - 'Apple/UITests/**'
+      - 'Apple/App/**'
+      - 'Apple/Resources/**'
+      - 'Sources/**'
+      - 'RexAndTeddy.xcodeproj/**'
       - 'tools/seed-storefront-fixtures.py'
 permissions:
   contents: read

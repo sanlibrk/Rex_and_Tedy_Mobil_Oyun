@@ -23,7 +23,8 @@
 "mode.best" = "%1$@: %2$@";
 "mode.home" = "Menú";
 "endless.points" = "Puntuación: %@";
-"endless.tip" = "Salta los huecos y recoge botones para ganar puntos extra.";
+"endless.tip" = "↑ Salta, ↓/✦ deslízate o carga. Rex atraviesa las puertas azules, Teddy salta por encima. Teclado: Espacio / ↓. Mando: A / B o X.";
+"endless.skill" = "Deslizar / cargar";
 "endless.best" = "Récord personal: %@";
 "endless.start" = "Empezar a correr";
 "endless.finish" = "Carrera terminada";

@@ -23,7 +23,8 @@
 "mode.best" = "%1$@: %2$@";
 "mode.home" = "Menu";
 "endless.points" = "Score: %@";
-"endless.tip" = "Jump over gaps and collect buttons for bonus points.";
+"endless.tip" = "↑ Jump; ↓/✦ slide or charge. Rex charges through blue gates; Teddy jumps over. Keyboard: Space / ↓. Controller: A / B or X.";
+"endless.skill" = "Slide / charge";
 "endless.best" = "Personal best: %@";
 "endless.start" = "Start running";
 "endless.finish" = "Run finished";

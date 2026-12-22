@@ -16,6 +16,10 @@ final class EndlessScene: SKScene {
     private var lastVisibleCount = 0
     private var accumulator = 0.0
     private var jumpQueued = false
+    private var skillQueued = false
+    private var hazards: [Int: SKNode] = [:]
+    var onSkillAvailability: ((Bool) -> Void)?
+    private var lastSkillAvailability: Bool?
 
     init(character: RunCharacter, seed: UInt64) {
         run = EndlessRun(character: character, seed: seed)
@@ -52,10 +56,12 @@ final class EndlessScene: SKScene {
         run = EndlessRun(character: run.character, seed: run.course.seed)
         run.start()
         jumpQueued = false
+        skillQueued = false
         accumulator = 0
         for node in segments.values { node.removeFromParent() }
         segments.removeAll()
         bonuses.removeAll()
+        hazards.removeAll()
         lastSegment = -1
         publish()
     }
@@ -64,12 +70,18 @@ final class EndlessScene: SKScene {
         lastTime = nil
         accumulator = 0
         jumpQueued = false
+        skillQueued = false
         isPaused = paused
     }
 
     func jump() {
         guard !isPaused, run.phase == .running else { return }
         jumpQueued = true
+    }
+
+    func skill() {
+        guard !isPaused, run.phase == .running else { return }
+        skillQueued = true
     }
 
     override func update(_ currentTime: TimeInterval) {
@@ -81,7 +93,16 @@ final class EndlessScene: SKScene {
         while accumulator >= step {
             let formerY = run.position.y
             let wasGrounded = run.grounded
-            run.tick(step, jump: jumpQueued)
+            let wasSkill = run.skillActive
+            let oldPickups = run.pickups
+            run.tick(step, jump: jumpQueued, skill: skillQueued)
+            skillQueued = false
+            if !wasSkill && run.skillActive {
+                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.fire) } }
+            }
+            if run.pickups > oldPickups {
+                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.pickup) } }
+            }
             if wasGrounded && run.position.y > formerY && !run.grounded {
                 DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
             }
@@ -102,7 +123,14 @@ final class EndlessScene: SKScene {
         let offset = max(0, x - size.width / scale * 0.30)
         terrain.position = CGPoint(x: -offset * scale, y: floor)
         terrain.setScale(scale)
-        runner.setScale(scale)
+        runner.xScale = scale
+        runner.yScale = scale * (run.skillActive ? 0.51 : 1)
+        runner.color = shade(0xE9AA6D)
+        runner.colorBlendFactor = run.skillActive ? 0.22 : 0
+        if lastSkillAvailability != run.canUseSkill {
+            lastSkillAvailability = run.canUseSkill
+            onSkillAvailability?(run.canUseSkill)
+        }
         runner.position = CGPoint(x: (x - offset) * scale, y: floor + CGFloat(run.position.y) * scale)
         let frame = run.phase != .running ? 0 : (run.grounded ? 1 + Int(abs(time) * 10) % 2 : 3)
         runner.texture = textures[frame]
@@ -116,12 +144,14 @@ final class EndlessScene: SKScene {
             for index in Array(segments.keys) where !inRange.contains(index) {
                 segments.removeValue(forKey: index)?.removeFromParent()
                 bonuses.removeValue(forKey: index)
+                hazards.removeValue(forKey: index)
             }
             for index in inRange where segments[index] == nil {
                 addSegment(run.course.segment(at: index))
             }
         }
         if let index = run.lastPickupIndex { bonuses[index]?.isHidden = true }
+        if let index = run.clearedGateIndex { hazards[index]?.isHidden = true }
     }
 
     private func publish() {
@@ -160,6 +190,26 @@ final class EndlessScene: SKScene {
         for i in 0..<Int(width / 27) {
             box(in: group, center: CGPoint(x: 14 + i * 27, y: 34),
                 size: CGSize(width: 5, height: 10), radius: 1, color: 0xB88365, z: -1)
+        }
+        if let obstacle = s.obstacle {
+            let localX = CGFloat(obstacle.x - s.start)
+            let w = CGFloat(obstacle.width)
+            let node = SKNode()
+            group.addChild(node)
+            hazards[s.index] = node
+            let kind = obstacle.kind
+            let bodyHeight: CGFloat = kind == .lowBeam ? 32 : CGFloat(kind.height)
+            let bodyY = kind == .lowBeam ? floor + 53 : floor + bodyHeight / 2
+            let color: UInt32 = kind == .lowBeam ? 0xE7B65F : (kind == .tallGate ? 0x7AACC3 : 0xC77B69)
+            box(in: node, center: CGPoint(x: localX, y: bodyY),
+                size: CGSize(width: w, height: bodyHeight), radius: 5, color: color, z: 3)
+            let marker = SKLabelNode(text: kind == .lowBeam ? "↓" : (kind == .tallGate && run.character == .rex ? "✦" : "↑"))
+            marker.fontSize = 30
+            marker.fontColor = .white
+            marker.verticalAlignmentMode = .center
+            marker.position = CGPoint(x: localX, y: bodyY + bodyHeight / 2 + 22)
+            marker.zPosition = 4
+            node.addChild(marker)
         }
         let coin = SKShapeNode(circleOfRadius: 11)
         coin.lineWidth = 3

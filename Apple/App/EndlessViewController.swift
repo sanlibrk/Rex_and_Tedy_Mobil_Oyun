@@ -12,6 +12,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
     private let result = UILabel()
     private let button = UIButton(type: .system)
     private let jump = EndlessJumpButton(type: .system)
+    private let ability = EndlessJumpButton(type: .system)
     private let store: EndlessRecording
     private let character: RunCharacter
     private var gamePaused = false
@@ -68,6 +69,13 @@ final class EndlessViewController: UIViewController, PauseableGame {
         jump.activate = { [weak self] in self?.queueJump() }
         jump.addTarget(self, action: #selector(queueJump), for: .touchDown)
         view.addSubview(jump)
+        ModeSelectionViewController.configure(ability, title: "↓ / ✦")
+        ability.accessibilityIdentifier = "endless.skill"
+        ability.accessibilityLabel = L("endless.skill")
+        ability.translatesAutoresizingMaskIntoConstraints = false
+        ability.activate = { [weak self] in self?.queueSkill() }
+        ability.addTarget(self, action: #selector(queueSkill), for: .touchDown)
+        view.addSubview(ability)
 
         titleLabel.font = .preferredFont(forTextStyle: .title2)
         titleLabel.accessibilityTraits.insert(.header)
@@ -93,6 +101,10 @@ final class EndlessViewController: UIViewController, PauseableGame {
             jump.heightAnchor.constraint(equalToConstant: 64),
             jump.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -14),
             jump.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -14),
+            ability.widthAnchor.constraint(equalToConstant: 86),
+            ability.heightAnchor.constraint(equalTo: jump.heightAnchor),
+            ability.trailingAnchor.constraint(equalTo: jump.leadingAnchor, constant: -10),
+            ability.bottomAnchor.constraint(equalTo: jump.bottomAnchor),
             panel.centerXAnchor.constraint(equalTo: area.centerXAnchor),
             panel.centerYAnchor.constraint(equalTo: area.centerYAnchor),
             panel.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -40),
@@ -100,6 +112,9 @@ final class EndlessViewController: UIViewController, PauseableGame {
         ])
         scene.scaleMode = .resizeFill
         scene.onChange = { [weak self] phase, score in self?.update(phase: phase, points: score) }
+        scene.onSkillAvailability = { [weak self] ready in
+            self?.ability.alpha = ready ? 1 : 0.48
+        }
         canvas.presentScene(scene)
         update(phase: .ready, points: 0)
     }
@@ -110,6 +125,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
         gamepad.onKey = { [weak self] key, pressed in
             guard let self, pressed else { return }
             if key == .pause { (self.parent as? PlayModeContainer)?.togglePauseFromController(); return }
+            if (key == .fire || key == .interact) && !self.gamePaused && self.phase == .running { self.queueSkill() }
             if key == .jump && !self.gamePaused {
                 if self.phase == .running { self.queueJump() } else { self.primary() }
             }
@@ -134,6 +150,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
         if phase == .ready { bestScore = store.best(for: character) }
         if phase == .finished { bestScore = store.record(points, for: character) }
         jump.isHidden = phase != .running
+        ability.isHidden = phase != .running
         panel.isHidden = phase == .running
         switch phase {
         case .ready:
@@ -165,6 +182,10 @@ final class EndlessViewController: UIViewController, PauseableGame {
         guard !gamePaused else { return }
         scene.jump()
     }
+    @objc private func queueSkill() {
+        guard !gamePaused else { return }
+        scene.skill()
+    }
     @objc private func primary() {
         guard !gamePaused else { return }
         if phase == .ready { scene.start() }
@@ -174,6 +195,8 @@ final class EndlessViewController: UIViewController, PauseableGame {
         guard !gamePaused else { return }
         if presses.contains(where: { [.keyboardSpacebar, .keyboardUpArrow, .keyboardW].contains($0.key?.keyCode ?? .keyboardEscape) }) {
             if phase == .running { queueJump() } else { primary() }
+        } else if presses.contains(where: { [.keyboardDownArrow, .keyboardS, .keyboardX].contains($0.key?.keyCode ?? .keyboardEscape) }) {
+            if phase == .running { queueSkill() }
         } else {
             super.pressesBegan(presses, with: event)
         }

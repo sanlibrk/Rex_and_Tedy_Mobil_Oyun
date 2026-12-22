@@ -23,7 +23,8 @@
 "mode.best" = "%1$@: %2$@";
 "mode.home" = "Menü";
 "endless.points" = "Puan: %@";
-"endless.tip" = "Boşlukların üzerinden zıpla, ekstra puan için düğmeleri topla.";
+"endless.tip" = "↑ Zıpla, ↓/✦ kay veya güç kullan. Rex mavi kapıyı aşar, Teddy üstünden zıplar. Klavye: Boşluk / ↓. Kumanda: A / B veya X.";
+"endless.skill" = "Kay / güç kullan";
 "endless.best" = "Kişisel rekor: %@";
 "endless.start" = "Koşuya başla";
 "endless.finish" = "Koşu sona erdi";

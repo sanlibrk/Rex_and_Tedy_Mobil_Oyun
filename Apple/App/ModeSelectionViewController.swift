@@ -23,6 +23,15 @@ final class ModeSelectionViewController: UIViewController {
         logo.textColor = .white
         logo.accessibilityTraits.insert(.header)
         logo.textAlignment = .center
+        // Original in-game character art gives the title an immediate identity
+        // without adding a separate row or reducing control hit targets.
+        let rexArt = Self.menuPortrait("Rex")
+        let teddyArt = Self.menuPortrait("Teddy")
+        let titleRow = UIStackView(arrangedSubviews: [rexArt, logo, teddyArt])
+        titleRow.axis = .horizontal
+        titleRow.spacing = 8
+        titleRow.alignment = .center
+        logo.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let tagline = UILabel()
         tagline.text = L("mode.tagline")
         tagline.font = .preferredFont(forTextStyle: .subheadline)
@@ -81,12 +90,24 @@ final class ModeSelectionViewController: UIViewController {
         footer.axis = .horizontal
         footer.distribution = .fillEqually
         footer.spacing = 10
-        let menu = UIStackView(arrangedSubviews: [logo, tagline, storyChoices, resumeDetail, divider, choices, footer])
+        let menu = UIStackView(arrangedSubviews: [titleRow, tagline, storyChoices, resumeDetail, divider, choices, footer])
         menu.axis = .vertical
         menu.spacing = 10
-        menu.setCustomSpacing(4, after: logo)
+        menu.setCustomSpacing(4, after: titleRow)
         menu.setCustomSpacing(4, after: storyChoices)
         Self.installScrollableMenu(menu, in: view, maxWidth: 500)
+    }
+
+    private static func menuPortrait(_ name: String) -> UIImageView {
+        let portrait = UIImageView(image: UIImage(named: name))
+        portrait.contentMode = .scaleAspectFit
+        portrait.isAccessibilityElement = false
+        portrait.accessibilityElementsHidden = true
+        portrait.setContentHuggingPriority(.required, for: .horizontal)
+        let size = UIFontMetrics(forTextStyle: .headline).scaledValue(for: 44, maximumValue: 62)
+        portrait.widthAnchor.constraint(equalToConstant: size).isActive = true
+        portrait.heightAnchor.constraint(equalToConstant: size).isActive = true
+        return portrait
     }
 
     private func installBackdrop() {
