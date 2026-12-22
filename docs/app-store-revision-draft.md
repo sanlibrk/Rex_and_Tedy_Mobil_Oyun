@@ -22,7 +22,8 @@ farklı bir karar ve yeni bir beceri gerektirir.
 - Her bölüm üç kalple başlar. İlk iki başarısızlıkta son güvenli oda
   başından devam et; üçüncüde bölümü üç yeni kalple yeniden başlat.
 - Düğmeleri topla, süreni geliştir ve bölüm yıldızlarını kazan.
-  Sonsuz Koşu'da iki karakterden birini seçip kendi rekorunu geç.
+  Sonsuz Koşu'da ışıklı engelleri aş, kirişlerin altından kay, Rex'in
+  hücumunu veya Teddy'nin yüksek sıçrayışını kullan ve rekorunu geç.
 - İstediğin zaman duraklat, devam et, yeniden başlat veya ana menüye dön.
   Son güvenli kontrol noktan, kalan kalplerin, ilerleme ve skorların cihazda
   saklanır. Müzik ve ses efektlerini ayrı ayrı ayarla.
@@ -46,7 +47,8 @@ decisions and master increasingly varied challenges.
   to the last safe room checkpoint; a third restarts the chapter with three
   fresh hearts.
 - Collect buttons, improve your time and earn stars. Choose either
-  character in Endless Run and beat your own record.
+  character in Endless Run: jump blocks, slide under beams, use Rex's
+  charge or Teddy's higher jump, and beat your own record.
 - Pause, resume, restart or return to the menu. Your last safe checkpoint,
   remaining hearts, progress and records stay on the device. Adjust music
   and sound effects independently.
@@ -70,7 +72,8 @@ Entscheidungen und neue Fähigkeiten, nicht nur Sprünge.
   Fehlschlägen kehrst du zum letzten sicheren Raum zurück; nach dem
   dritten beginnt das Kapitel mit drei neuen Herzen von vorn.
 - Sammle Knöpfe, verbessere deine Zeit, verdiene Sterne und übertriff im
-  Endloslauf mit beiden Figuren deinen eigenen Rekord.
+  Endloslauf deinen Rekord: Springe über Hindernisse, rutsche unter Balken
+  hindurch und nutze Rex' Ansturm oder Teddys höhere Sprünge.
 - Pausiere, spiele weiter, starte neu oder kehre ins Menü zurück.
   Kontrollpunkt, Herzen, Fortschritt und Rekorde bleiben auf dem Gerät.
   Musik und Geräusche lassen sich getrennt einstellen.
@@ -93,7 +96,8 @@ vrais choix, bien au-delà de simples sauts.
   ramènent au dernier point sûr; le troisième relance le chapitre avec
   trois nouveaux cœurs.
 - Ramasse les boutons, améliore ton temps, gagne des étoiles et bats ton
-  record avec Rex ou Teddy dans la course infinie.
+  record dans la course infinie : saute par-dessus les blocs, glisse sous
+  les poutres et utilise la charge de Rex ou les sauts de Teddy.
 - Mets le jeu en pause, reprends, recommence ou retourne au menu.
   Le dernier point sûr, les cœurs, la progression et les records restent
   enregistrés sur l'appareil. Règle séparément la musique et les effets.
@@ -116,7 +120,8 @@ diverse, non soltanto salti.
   all'ultimo punto sicuro; il terzo fa ricominciare il capitolo con tre
   nuovi cuori.
 - Raccogli bottoni, migliora il tempo, conquista stelle e supera il tuo
-  record con Rex o Teddy nella corsa infinita.
+  record nella corsa infinita: salta gli ostacoli, scivola sotto le travi
+  e sfrutta la carica di Rex o i salti di Teddy.
 - Metti in pausa, riprendi, ricomincia o torna al menu. Punto di controllo,
   cuori, progressi e record restano sul dispositivo. Regola separatamente
   musica ed effetti sonori.
@@ -139,7 +144,8 @@ habilidades y decisiones, no solo saltos.
   devuelven al último punto seguro; el tercero reinicia el capítulo con
   tres corazones nuevos.
 - Recoge botones, mejora tu tiempo, consigue estrellas y bate tu récord
-  con Rex o Teddy en la carrera infinita.
+  en la carrera infinita: salta obstáculos, deslízate bajo las vigas y
+  usa la carga de Rex o los saltos de Teddy.
 - Pausa, continúa, reinicia o vuelve al menú. El último punto seguro, los
   corazones, el progreso y los récords se guardan en el dispositivo.
   Ajusta por separado la música y los efectos.
@@ -161,7 +167,8 @@ Sin conexión, cuenta, anuncios, pagos ni esperas. Ocho idiomas.
 - В начале каждой главы три сердца. Первые две неудачи возвращают к
   последней безопасной точке; третья начинает главу заново с тремя сердцами.
 - Собирай пуговицы, улучшай время, получай звёзды и побивай личные
-  рекорды за Рекса или Тедди в бесконечном забеге.
+  рекорды в бесконечном забеге: прыгай через препятствия, скользи под
+  балками и используй рывок Рекса или высокие прыжки Тедди.
 - Ставь игру на паузу, продолжай, начинай заново или возвращайся в меню.
   Контрольная точка, сердца, прогресс и рекорды хранятся на устройстве.
   Музыка и звуковые эффекты регулируются отдельно.
@@ -181,8 +188,8 @@ Sin conexión, cuenta, anuncios, pagos ni esperas. Ocho idiomas.
   البديلة واجتز تحديات الحراس.
 - تبدأ كل مرحلة بثلاثة قلوب. تعيدك المحاولتان الأوليان الفاشلتان إلى آخر
   نقطة آمنة، وتبدأ المرحلة من جديد بثلاثة قلوب بعد المحاولة الثالثة.
-- اجمع الأزرار وحسّن وقتك واكسب النجوم وتجاوز رقمك الشخصي مع ريكس أو تيدي
-  في الركض بلا نهاية.
+- اجمع الأزرار وحسّن وقتك واكسب النجوم وتجاوز رقمك في الركض بلا نهاية:
+  اقفز فوق الحواجز وانزلق تحت العوارض واستخدم اندفاع ريكس أو قفزات تيدي.
 - أوقف اللعب مؤقتاً أو تابع أو أعد البدء أو ارجع إلى القائمة. تُحفظ نقطة
   التقدم الآمنة والقلوب والتقدم والأرقام القياسية على الجهاز. اضبط
   الموسيقى والمؤثرات الصوتية بشكل مستقل.
@@ -194,7 +201,8 @@ Sin conexión, cuenta, anuncios, pagos ni esperas. Ocho idiomas.
 The previous submission was rejected under guideline 5.6. We have removed
 unused advertising and reward-related components. The release build
 contains no hidden review-specific mode or remotely enabled content.
-No connection or account is required. From the ordinary main menu, choose
+No connection or account is required. Endless Run includes seeded obstacle
+sectors, sliding and character-specific gate solutions. From the ordinary main menu, choose
 Story, select an available chapter, or launch either character's Endless
 Run. The story naturally unlocks chapters through play. Team gates,
 timed corridors, cargo puzzles and guardian trials are ordinary campaign
