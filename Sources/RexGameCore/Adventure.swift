@@ -120,6 +120,12 @@ public enum Phase: Equatable {
     case intro, findButton, findPlank, repairBridge, escape, lost, finished
 }
 
+public enum RelayHero: String, Equatable {
+    case rex, teddy
+    public var other: RelayHero { self == .rex ? .teddy : .rex }
+    public var jumpVelocity: Double { self == .teddy ? 545 : 488 }
+}
+
 public struct Controls {
     public var direction: Double
     public var jump: Bool
@@ -127,15 +133,17 @@ public struct Controls {
     public var allowExit: Bool
     public var airJump: Bool
     public var shield: Bool
+    public var swapHero: Bool
 
     public init(direction: Double = 0, jump: Bool = false, interact: Bool = false,
-                allowExit: Bool = true, airJump: Bool = false, shield: Bool = false) {
+                allowExit: Bool = true, airJump: Bool = false, shield: Bool = false, swapHero: Bool = false) {
         self.direction = direction
         self.jump = jump
         self.interact = interact
         self.allowExit = allowExit
         self.airJump = airJump
         self.shield = shield
+        self.swapHero = swapHero
     }
 }
 
@@ -143,11 +151,18 @@ public struct Adventure {
     public let level: Level
     public let challenge: StoryRoomChallenge
     public private(set) var completedTargets = 0
+    public private(set) var activeHero: RelayHero = .rex
+    public var canSwapHero: Bool { challenge.isRelay }
+    public var expectedRelayHero: RelayHero? {
+        guard case .relay(let gates) = challenge, gates.indices.contains(completedTargets) else { return nil }
+        return gates[completedTargets].hero
+    }
     public private(set) var rodeMovingSupport = false
     public var crossingOpen: Bool {
         switch challenge {
         case .bridgeRepair: return phase == .escape || phase == .finished
         case .switches(let targets): return completedTargets == targets.count
+        case .relay(let gates): return completedTargets == gates.count
         default: return false
         }
     }
@@ -191,6 +206,7 @@ public struct Adventure {
         collectedButtonIndices.removeAll()
         resetMotion()
         completedTargets = 0
+        activeHero = .rex
         rodeMovingSupport = false
         phase = challenge.openingPhase
     }
@@ -223,11 +239,12 @@ public struct Adventure {
             let ferry = level.movingTerrain[support]
             carry = ferry.platform(at: self.elapsed).x0 - ferry.platform(at: previousClock).x0
         }
+        if input.swapHero, canSwapHero, grounded { activeHero = activeHero.other }
         let dir = input.direction.isFinite ? max(-1, min(1, input.direction)) : 0
         if input.jump { jumpBuffer = 0.13 } else { jumpBuffer = max(0, jumpBuffer - dt) }
         groundGrace = grounded ? 0.10 : max(0, groundGrace - dt)
         if jumpBuffer > 0, groundGrace > 0 {
-            velocityY = 488
+            velocityY = activeHero.jumpVelocity
             grounded = false
             groundGrace = 0
             jumpBuffer = 0
@@ -320,6 +337,11 @@ public struct Adventure {
         case .switches(let switches):
             if input.interact, completedTargets < switches.count,
                near(switches[completedTargets], x: 42, y: 35) { completedTargets += 1 }
+            if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+        case .relay(let gates):
+            if input.interact, grounded, gates.indices.contains(completedTargets),
+               let hero = expectedRelayHero, hero == activeHero,
+               near(gates[completedTargets].position, x: 42, y: 35) { completedTargets += 1 }
             if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
         case .bridgeRepair:
             break

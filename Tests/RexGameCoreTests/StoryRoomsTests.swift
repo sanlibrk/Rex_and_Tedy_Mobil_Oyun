@@ -52,7 +52,7 @@ final class StoryRoomsTests: XCTestCase {
                     }
                     XCTAssertTrue(game.rodeMovingSupport, tag)
                     drive(&game, to: bank + 73, jump: true)
-                case .bridgeRepair:
+                case .bridgeRepair, .relay:
                     XCTFail("An additional room should use a dedicated mechanic: " + tag)
                 }
                 drive(&game, to: room.level.destination.x)

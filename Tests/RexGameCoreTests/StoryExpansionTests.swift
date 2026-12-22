@@ -197,6 +197,19 @@ final class StoryExpansionTests: XCTestCase {
                 XCTAssertEqual(player.game.crossingOpen, index + 1 == order.count)
             }
         }
+        if case .relay(let gates) = room.challenge {
+            for (index, gate) in gates.enumerated() {
+                let bank = try containing(gate.position, banks)
+                try follow(&player, banks, from: &bankIndex, to: bank)
+                try walk(&player, to: gate.position.x)
+                if player.game.activeHero != gate.hero {
+                    step(&player, swapHero: true)
+                }
+                step(&player, interact: true)
+                guard player.game.completedTargets == index + 1 else { throw Failure("Teammate gate not activated", player.game) }
+                XCTAssertEqual(player.game.crossingOpen, index + 1 == gates.count)
+            }
+        }
         try follow(&player, banks, from: &bankIndex, to: banks.count - 1)
         try walk(&player, to: room.level.destination.x)
         guard player.game.phase == .finished else { throw Failure("Exit not reached", player.game) }
@@ -315,9 +328,10 @@ final class StoryExpansionTests: XCTestCase {
         else { throw Failure("Could not land on \(expected)", player.game) }
     }
 
-    private func step(_ player: inout Player, direction: Double = 0, jump: Bool = false, interact: Bool = false) {
+    private func step(_ player: inout Player, direction: Double = 0, jump: Bool = false, interact: Bool = false, swapHero: Bool = false) {
         if jump { player.jumps += 1 }
         if player.record {
+            XCTAssertFalse(swapHero, "Legacy exported replay routes do not include relay rooms")
             let sample = [1, Int(direction), jump ? 1 : 0, interact ? 1 : 0]
             if let last = player.trace.last, last.dropFirst().elementsEqual(sample.dropFirst()) {
                 player.trace[player.trace.count - 1][0] += 1
@@ -325,6 +339,6 @@ final class StoryExpansionTests: XCTestCase {
                 player.trace.append(sample)
             }
         }
-        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact))
+        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact, swapHero: swapHero))
     }
 }

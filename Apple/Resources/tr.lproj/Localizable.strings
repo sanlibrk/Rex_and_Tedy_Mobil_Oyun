@@ -84,3 +84,8 @@
 "story.fire.hint" = "Feneri yakmak için Ateş’e dokun.";
 "story.power.hint" = "Kutuyu kır, çıkan gücü al.";
 "story.chase.hint" = "Yaklaşan oyuncaktan kaç!";
+
+"story.room.relay.title" = "Ekip geçidi";
+"story.room.relay.hint" = "Yerdeyken karakter değiştir; sıradaki kolu eşleşen kahramanla çek.";
+"story.room.relay.swap" = "Karakter değiştir";
+"story.room.relay.complete" = "Geçit açık. Çıkışa ilerle.";

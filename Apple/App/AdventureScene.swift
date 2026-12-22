@@ -6,10 +6,11 @@ protocol AdventureSceneHUD: AnyObject {
     func updateRunHUD(buttons: Int, seconds: Int)
     func updatePowerHUD(airJump: Bool, shield: Bool)
     func didLightRoomLamp()
+    func updateRelayHUD(hero: RelayHero, expected: RelayHero?)
 }
 
 final class AdventureScene: SKScene {
-    enum Action: Hashable { case left, right, jump, interact, fire }
+    enum Action: Hashable { case left, right, jump, interact, fire, swapHero }
     weak var hud: AdventureSceneHUD?
     private var game = Adventure()
     private(set) var stage: StoryStage?
@@ -44,6 +45,7 @@ final class AdventureScene: SKScene {
     private var litLampNodes: [SKNode] = []
     private var rescueShutter: SKNode?
     private var requiredFireTargets: Set<String> = []
+    private var lastRelayHUD: (hero: RelayHero, expected: RelayHero?)?
     private var lastPowerHUD: (air: Bool, shield: Bool)?
     var hasRequiredLamp: Bool { !requiredFireTargets.isEmpty }
     var isRequiredLampLit: Bool { fire.requiredTargetsResolved(requiredFireTargets) }
@@ -51,6 +53,7 @@ final class AdventureScene: SKScene {
     private var isRescueRoom: Bool { stage?.isFinale == true && roomNumber == roomCount }
     private let teddy = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private let rex = SKSpriteNode(texture: nil, color: .clear, size: .zero)
+    private lazy var teddyFrames = ["Teddy", "TeddyRunA", "TeddyRunB", "TeddyJump"].map(SKTexture.init(imageNamed:))
     private lazy var rexFrames = ["Rex", "RexRunA", "RexRunB", "RexJump"].map(SKTexture.init(imageNamed:))
     private var lastFrame: TimeInterval?
     private var accumulator = 0.0
@@ -74,6 +77,7 @@ final class AdventureScene: SKScene {
         game = Adventure(level: room.level, challenge: room.challenge)
         configureProps()
         lastPhase = nil
+        lastRelayHUD = nil
         lastFrame = nil
         accumulator = 0
         clearActions()
@@ -99,7 +103,7 @@ final class AdventureScene: SKScene {
         addBonusButtons()
         addFireAndPowerProps()
         if isRescueRoom { addRescueBooth() }
-        for texture in rexFrames { texture.filteringMode = .linear }
+        for texture in rexFrames + teddyFrames { texture.filteringMode = .linear }
         rex.size = CGSize(width: 88, height: 88)
         // The art is deliberately padded. Move its anchor so its paws meet the terrain.
         rex.anchorPoint = CGPoint(x: 0.5, y: 0.22)
@@ -190,12 +194,13 @@ final class AdventureScene: SKScene {
             if active {
                 fire.advance(step)
                 power.advance(step)
-                if tapped.contains(.fire) { breathe(direction: move != 0 ? move : game.facing) }
+                if tapped.contains(.fire), game.activeHero == .rex { breathe(direction: move != 0 ? move : game.facing) }
             }
             let beforeCount = game.collectedButtonIndices.count
             game.step(step, input: Controls(direction: move, jump: tapped.contains(.jump),
                                             interact: tapped.contains(.interact), allowExit: isRequiredLampLit,
-                                            airJump: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0))
+                                            airJump: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0,
+                                            swapHero: tapped.contains(.swapHero)))
             if game.didAirJump { power.consumeAirJump() }
             if game.didConsumeShield { power.consumeShield() }
             if active && game.phase != .lost {
@@ -243,7 +248,7 @@ final class AdventureScene: SKScene {
         let running = game.phase == .escape || held.contains(.left) != held.contains(.right) || time < assistUntil
         let visibleAnimation = game.phase != .lost && game.phase != .finished
         let frame = !game.grounded && visibleAnimation ? 3 : ((running && visibleAnimation) ? 1 + Int(abs(time) * 10) % 2 : 0)
-        rex.texture = rexFrames[frame]
+        rex.texture = (game.activeHero == .teddy ? teddyFrames : rexFrames)[frame]
         button.isHidden = !roomObjective.isBridgeRepair || (game.phase != .findButton && game.phase != .intro)
         plank.isHidden = !roomObjective.isBridgeRepair || game.phase != .findPlank
         bridge.isHidden = !game.crossingOpen
@@ -274,9 +279,17 @@ final class AdventureScene: SKScene {
             lastRunHUD = counters
             hud?.updateRunHUD(buttons: counters.buttons, seconds: counters.seconds)
         }
-        if lastPhase != game.phase {
+        let phaseChanged = lastPhase != game.phase
+        if phaseChanged {
             lastPhase = game.phase
             hud?.show(phase: game.phase)
+        }
+        if roomObjective.isRelay, game.phase == .repairBridge {
+            let state = (hero: game.activeHero, expected: game.expectedRelayHero)
+            if phaseChanged || lastRelayHUD?.hero != state.hero || lastRelayHUD?.expected != state.expected {
+                lastRelayHUD = state
+                hud?.updateRelayHUD(hero: state.hero, expected: state.expected)
+            }
         }
     }
 
@@ -436,7 +449,7 @@ final class AdventureScene: SKScene {
             .max { $0.x1 < $1.x1 }
         var crates: [StorySupplyCrate] = []
         var targets: [StoryFireTarget] = []
-        if let support {
+        if let support, !roomObjective.isRelay {
             if case .switches = roomObjective, (roomIndex + (stage?.id.number ?? 0)).isMultiple(of: 3), !isRescueRoom {
                 let x = min(start.x + 94, support.x1 - 22)
                 targets.append(.init(id: "signal-lamp", kind: .lamp, center: Position(x, support.y + 25)))
@@ -652,11 +665,21 @@ final class AdventureScene: SKScene {
     }
 
     private func addRoomTargets() {
-        for point in game.targets {
+        for (index, point) in game.targets.enumerated() {
             let marker = SKNode()
             marker.position = worldPoint(point)
             marker.zPosition = 4
             switch roomObjective {
+            case .relay(let gates):
+                let hero = gates[index].hero
+                let markerColor: UInt32 = hero == .rex ? 0xD9EC8F : 0xFFD099
+                box(marker, x: 0, y: 23, w: 40, h: 42, radius: 9, fill: markerColor)
+                let icon = SKSpriteNode(texture: SKTexture(imageNamed: hero == .rex ? "Rex" : "Teddy"))
+                icon.size = CGSize(width: 33, height: 33)
+                icon.position.y = 25
+                icon.zPosition = 1
+                marker.addChild(icon)
+                disk(marker, x: 0, y: 2, radius: 5, fill: 0x543B45)
             case .switches:
                 // A high-contrast handle with distinct silhouette, not color alone.
                 box(marker, x: 0, y: 21, w: 12, h: 42, radius: 5, fill: 0xA191B5)

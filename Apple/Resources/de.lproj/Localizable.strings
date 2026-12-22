@@ -84,3 +84,8 @@
 "story.fire.hint" = "Tippe auf Feuer, um die Laterne anzuzünden.";
 "story.power.hint" = "Zerbrich die Kiste und hol dir die Kraft.";
 "story.chase.hint" = "Lauf vor dem Aufziehspielzeug weg!";
+
+"story.room.relay.title" = "Teamstaffel";
+"story.room.relay.hint" = "Wechsle am Boden; betätige den nächsten Hebel mit der passenden Figur.";
+"story.room.relay.swap" = "Figur wechseln";
+"story.room.relay.complete" = "Tor offen. Erreiche den Ausgang.";

@@ -25,6 +25,8 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private let primary = UIButton(type: .system)
     private let controls = UIStackView()
     private let actionGroup = UIStackView()
+    private var relaySwapButton: UIButton?
+    private var fireButton: UIButton?
     private var primaryAction: (() -> Void)?
 
     init(stage: StoryStage, progressStore: StoryProgressStore) {
@@ -103,7 +105,13 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         actionGroup.spacing = 8
         actionGroup.addArrangedSubview(control(L("control.repair"), label: L("control.repair.label"), action: .interact))
         actionGroup.addArrangedSubview(control("↑", label: L("control.jump"), action: .jump))
-        actionGroup.addArrangedSubview(control("♨", label: L("story.fire"), action: .fire))
+        let fire = control("♨", label: L("story.fire"), action: .fire)
+        fireButton = fire
+        actionGroup.addArrangedSubview(fire)
+        let swap = control("⇄", label: L("story.room.relay.swap"), action: .swapHero)
+        swap.isHidden = true
+        relaySwapButton = swap
+        actionGroup.addArrangedSubview(swap)
         [moveGroup, UIView(), actionGroup].forEach { controls.addArrangedSubview($0) }
         view.addSubview(controls)
 
@@ -200,6 +208,8 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         narration.isHidden = false
         runCounters.isHidden = false
         controls.isHidden = false
+        relaySwapButton?.isHidden = !scene.roomObjective.isRelay
+        fireButton?.isHidden = scene.roomObjective.isRelay
         panel.isHidden = true
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
             interact.isHidden = phase != .repairBridge
@@ -271,6 +281,17 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     private func timeString(_ seconds: Int) -> String {
         "\((seconds / 60).formatted(.number.grouping(.never))):\((seconds % 60).formatted(.number.precision(.integerLength(2))))"
+    }
+
+    func updateRelayHUD(hero: RelayHero, expected: RelayHero?) {
+        guard scene.roomObjective.isRelay else { return }
+        relaySwapButton?.setTitle(hero == .rex ? "R ⇄ T" : "T ⇄ R", for: .normal)
+        relaySwapButton?.accessibilityValue = hero == .rex ? "Rex" : "Teddy"
+        if let expected {
+            hint(roomLabel() + " • " + L("story.room.relay.hint") + " • " + (expected == .rex ? "Rex" : "Teddy"))
+        } else {
+            hint(roomLabel() + " • " + L("story.room.relay.complete"))
+        }
     }
 
     func updateRunHUD(buttons: Int, seconds: Int) {
@@ -393,6 +414,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             case .keyboardSpacebar, .keyboardUpArrow, .keyboardW: scene.set(.jump, pressed: pressed)
             case .keyboardE: scene.set(.interact, pressed: pressed)
             case .keyboardF: scene.set(.fire, pressed: pressed)
+            case .keyboardQ: scene.set(.swapHero, pressed: pressed)
             case .keyboardReturnOrEnter where pressed && !panel.isHidden: primaryTapped()
             default: continue
             }

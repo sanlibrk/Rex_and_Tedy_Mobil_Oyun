@@ -84,3 +84,8 @@
 "story.fire.hint" = "Tocca Fuoco per accendere la lanterna.";
 "story.power.hint" = "Rompi la cassa e raccogli il potere.";
 "story.chase.hint" = "Scappa dal giocattolo a molla!";
+
+"story.room.relay.title" = "Staffetta di squadra";
+"story.room.relay.hint" = "Cambia eroe a terra e aziona la prossima leva con il personaggio giusto.";
+"story.room.relay.swap" = "Cambia eroe";
+"story.room.relay.complete" = "Passaggio aperto. Raggiungi l’uscita.";

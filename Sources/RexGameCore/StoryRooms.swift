@@ -1,17 +1,30 @@
+public struct RelayGate: Equatable {
+    public let position: Position
+    public let hero: RelayHero
+    public init(_ position: Position, _ hero: RelayHero) {
+        self.position = position
+        self.hero = hero
+    }
+}
+
 public enum StoryRoomChallenge {
     case bridgeRepair
     case clues([Position])
     case ferry
     case switches([Position])
+    case relay([RelayGate])
 
     public var isBridgeRepair: Bool {
         if case .bridgeRepair = self { return true }
         return false
     }
 
+    public var isRelay: Bool { if case .relay = self { return true }; return false }
+
     public var targets: [Position] {
         switch self {
         case .clues(let positions), .switches(let positions): return positions
+        case .relay(let gates): return gates.map(\.position)
         default: return []
         }
     }
@@ -22,6 +35,7 @@ public enum StoryRoomChallenge {
         case .clues: return "story.room.clues.title"
         case .ferry: return "story.room.ferry.title"
         case .switches: return "story.room.switches.title"
+        case .relay: return "story.room.relay.title"
         }
     }
 
@@ -31,17 +45,19 @@ public enum StoryRoomChallenge {
         case .clues: return "story.room.clues.hint"
         case .ferry: return "story.room.ferry.hint"
         case .switches: return "story.room.switches.hint"
+        case .relay: return "story.room.relay.hint"
         }
     }
 
     public var interactionTitleKey: String? {
         if case .switches = self { return "story.room.switches.control" }
+        if isRelay { return "story.room.switches.control" }
         return nil
     }
 
     fileprivate var usesBridge: Bool {
         if case .switches = self { return true }
-        return false
+        return isRelay
     }
 
     var openingPhase: Phase {
@@ -144,12 +160,15 @@ enum StoryRoomCatalog {
             let after = stage.world == .toyRoom ? 2 : (stage.world == .pillowForest ? 4 : 5)
             path.insert(.chase, at: min(after, path.count - 1))
         }
+        // One distinct teamwork encounter replaces the first ordinary signal room
+        // in each chapter; other signal rooms and the final rescue remain intact.
+        let relaySlot = path.firstIndex { if case .signal = $0 { return true }; return false }
         return path.enumerated().map { slot, beat in
             let recipe = RoomRecipe(world: stage.world.rawValue, chapter: stage.number, slot: slot)
             switch beat {
             case .rise, .fall, .wave, .detour: return ledges(beat, recipe: recipe)
             case .ferry: return ferryRoute(recipe)
-            case .signal: return signalRoute(recipe, rescue: false)
+            case .signal: return signalRoute(recipe, rescue: false, relay: slot == relaySlot)
             case .chase: return chaseRoute(recipe)
             case .rescue: return signalRoute(recipe, rescue: true)
             }
@@ -248,7 +267,7 @@ enum StoryRoomCatalog {
                     destination: Position(last.x1 - 95, last.y), supports: supports, challenge: .ferry)
     }
 
-    private static func signalRoute(_ r: RoomRecipe, rescue: Bool) -> StoryRoom {
+    private static func signalRoute(_ r: RoomRecipe, rescue: Bool, relay: Bool = false) -> StoryRoom {
         let approach = rescue ? 9 : min(9, 6 + r.pressure / 3)
         let beyond = rescue ? 1 : 3 + r.slot % 2
         let span = rescue ? 248.0 : Double(210 + r.pressure * 4 + r.variation % 16)
@@ -273,8 +292,12 @@ enum StoryRoomCatalog {
             return Position((p.x0 + p.x1) / 2, p.y)
         }
         let last = banks[banks.count - 1]
+        let roles = pulls.enumerated().map { index, position in
+            RelayGate(position, (index + r.chapter + r.world).isMultiple(of: 2) ? .rex : .teddy)
+        }
         return room(terrain: banks + detourShelves(banks: banks, recipe: r), bridge: shutter,
-                    destination: Position(rescue ? last.x0 + 115 : last.x1 - 100, last.y), challenge: .switches(pulls))
+                    destination: Position(rescue ? last.x0 + 115 : last.x1 - 100, last.y),
+                    challenge: relay && !rescue ? .relay(roles) : .switches(pulls))
     }
 
     private static func chaseRoute(_ r: RoomRecipe) -> StoryRoom {

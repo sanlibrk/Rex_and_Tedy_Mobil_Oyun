@@ -84,3 +84,8 @@
 "story.fire.hint" = "اضغط «نار» لإشعال الفانوس.";
 "story.power.hint" = "حطّم الصندوق والتقط القوة.";
 "story.chase.hint" = "اهرب من اللعبة الآلية!";
+
+"story.room.relay.title" = "تحدي الفريق";
+"story.room.relay.hint" = "بدّل الشخصية على الأرض وحرّك الذراع التالية بالبطل المناسب.";
+"story.room.relay.swap" = "تبديل البطل";
+"story.room.relay.complete" = "الممر مفتوح. توجّه إلى المخرج.";

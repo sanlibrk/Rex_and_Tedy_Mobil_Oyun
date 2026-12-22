@@ -84,3 +84,8 @@
 "story.fire.hint" = "Toca Fuego para encender el farol.";
 "story.power.hint" = "Rompe la caja y recoge el poder.";
 "story.chase.hint" = "¡Huye del juguete de cuerda!";
+
+"story.room.relay.title" = "Relevo en equipo";
+"story.room.relay.hint" = "Cambia de héroe en el suelo y acciona la siguiente palanca con el personaje correcto.";
+"story.room.relay.swap" = "Cambiar de héroe";
+"story.room.relay.complete" = "Paso abierto. Llega a la salida.";

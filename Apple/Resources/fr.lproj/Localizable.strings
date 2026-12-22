@@ -84,3 +84,8 @@
 "story.fire.hint" = "Touche Feu pour allumer la lanterne.";
 "story.power.hint" = "Casse la caisse et ramasse le bonus.";
 "story.chase.hint" = "Échappe au jouet mécanique !";
+
+"story.room.relay.title" = "Relais en équipe";
+"story.room.relay.hint" = "Change de héros au sol et actionne le prochain levier avec le bon personnage.";
+"story.room.relay.swap" = "Changer de héros";
+"story.room.relay.complete" = "Passage ouvert. Rejoins la sortie.";

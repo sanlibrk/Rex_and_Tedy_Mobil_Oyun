@@ -1,0 +1,56 @@
+# Rex & Teddy — oynanış revizyonu
+
+Hedef: sevimli dünyayı koruyan, ancak yetişkinlere de karar, keşif ve ustalık
+sunan ücret ve reklam içermeyen 2B platform macerası. Bu dal geliştirme dalıdır;
+mağazaya gönderilmiş bir sürüm değildir.
+
+## Hikâye ve dünya ilerlemesi
+
+Kayıp düğme yalnızca koleksiyon öğesi değil; oyuncağın iki kahramanı aynı
+anıya bağlayan mekanizması. Gece odanın düzeni değişince Rex ve Teddy farklı
+yollara ayrılır. Üç dünyada bu bağın parçalarını bulup son istasyonda kavuşurlar.
+Ekip geçidi, ayrıyken birbirlerinin ay ışığı yankısını kullanabilmelerini
+gösterir; gerçek kavuşma finalde kalır.
+
+| Dünya | İlk 3 bölüm | Orta 4 bölüm | Son 3 bölüm |
+|---|---|---|---|
+| Oyuncak Odası | Hareket ve karaktere özel kumanda | Hareketli mekanizmalar, gizli yollar ve çevre bulmacaları | Kombine beceriler, takip ve oyuncak muhafızı |
+| Yastık Ormanı | Dikey keşif, rüzgâr ve tutunma | Yol ayrımları, zamanlama, tepki veren çevre | Orman fırtınasında ekip bulmacaları ve final mücadelesi |
+| Gece İstasyonu | Ray hareketi, sinyal ve ritim | Birden fazla çözüm, ardışık görevler | Artan risk, ay ışığı geçitleri, çok aşamalı kavuşma |
+
+## Tasarım ölçütü
+
+- Otuz ana bölüm tutulur fakat her biri yeniden tasarlanır. 315 oda sayısını
+  artırmaya odaklanmak yerine tekrar eden veya yalnızca koş-zıpla geçilen
+  odaların yapısı ve amaçları değiştirilir.
+- Bir bölüm birden fazla anlamlı aşamadan oluşur. Temiz çözüm süresi otomatik
+  oynanışla ölçülür; gerçek oyuncu süresi olduğu iddia edilmez. Bekleme,
+  gereksiz geri yürüyüş ve kopya odalar yapay süre uzatma aracı sayılmaz.
+- Rex ateş kullanır ve güçlü mekanizmaları açar. Teddy yüksek sıçrama ve
+  kendine özgü kumandalar ile farklı çözümler sunar. Karakter değiştirme ilk
+  aşamada yalnız ekip odalarında yere basarken mümkün; açıkça işaretlenmiş
+  geçitler doğru kahramanı gerektirir.
+- İleri aşamalar: hareketli çevre tehlikeleri ve düşman davranışları,
+  alternatif rotalar ve gizli alanlar, kaynak/risk tercihleri, çok aşamalı
+  bölüm sonu mücadeleleri. Bunlar aşağıdaki ilk değişiklikte tamamlanmış
+  özellikler değildir.
+- Zorluk adil olsun: görsel/işitsel uyarı, güvenli ilk karşılaşma,
+  kontrol noktası, ücretsiz tekrar, erişilebilir dokunmatik/klavye girdisi.
+  Yıldız hedefi isteğe bağlı ustalık önerir, ana hikâye ödeme ile kilitlenmez.
+
+## İlk uygulama: ekip geçidi
+
+Her ana bölümdeki ilk tekrarlı sinyal odası bir ekip geçidiyle değiştirilir.
+Rex ve Teddy için ayrı ikonlu sıralı kumandalar bulunur; yanlış karakter
+ilerletmez. Yalnız sağlam zeminde karakter değişebilir; Teddy daha yüksek
+zıplar. Arayüzde mevcut karakter ve beklenen kahraman gösterilir. Ayrı
+karakter dokuları ve sekiz dilde kısa yönlendirmeler kullanılır. Eski odalar,
+bitirme ve puanlama modeli korunan karşılaştırma tabanıdır. Final kavuşma
+odası bu ilk değişiklikle yerinden oynatılmaz.
+
+## Doğrulama
+
+Ayrı özellik dalında otomatik motor testleri, tüm mevcut oda rotalarının
+regresyonu, karakter/yanlış kumanda/zemin koşulları, iPhone ve iPad
+simülatörü. İleride gerçek cihaz kabulü ve mağaza imzası ayrı yapılır.
+Swift/Xcode sonuçları tamamlanmadan yeni sürüm geçerli ilan edilmez.

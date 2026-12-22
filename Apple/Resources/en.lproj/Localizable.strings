@@ -84,3 +84,8 @@
 "story.fire.hint" = "Tap Fire to light the lantern.";
 "story.power.hint" = "Break the crate and pick up the power.";
 "story.chase.hint" = "Run from the clockwork toy!";
+
+"story.room.relay.title" = "Team relay";
+"story.room.relay.hint" = "Swap on solid ground; pull the next lever with the matching hero.";
+"story.room.relay.swap" = "Switch hero";
+"story.room.relay.complete" = "Gate open. Reach the exit.";
