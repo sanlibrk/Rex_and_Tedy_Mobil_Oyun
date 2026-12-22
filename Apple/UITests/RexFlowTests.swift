@@ -93,11 +93,17 @@ final class RexFlowTests: XCTestCase {
         pauseAndExit()
         tap("menu.endless.rex")
         tap("endless.primary")
-        XCTAssertTrue(app.buttons["endless.jump"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["endless.skill"].waitForExistence(timeout: 5))
+        // The live runner reaches its first gap in roughly three seconds.
+        // XCTest's repeated waitForExistence polls each consume a second;
+        // perform the real inputs before the runner can fall unaided.
+        let jump = app.buttons["endless.jump"]
+        let skill = app.buttons["endless.skill"]
+        XCTAssertTrue(skill.exists && skill.isHittable)
+        XCTAssertTrue(jump.exists && jump.isHittable)
+        skill.tap()
+        XCTAssertTrue(jump.isHittable)
         capture("07-endless-mode")
-        tap("endless.skill")
-        XCTAssertTrue(app.buttons["endless.jump"].isHittable)
+        // Pause/exit remains available whether the run is live or finished.
         pauseAndExit()
     }
 
