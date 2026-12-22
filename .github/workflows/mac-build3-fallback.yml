@@ -1,0 +1,47 @@
+name: Mac Build 3 fallback preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/professional-gameplay-revision]
+    paths:
+      - '.github/workflows/mac-build3-fallback.yml'
+permissions:
+  contents: read
+jobs:
+  catalyst:
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compile Apple Silicon Catalyst
+        run: |
+          set -euo pipefail
+          # The approved mobile product source is unchanged; this is QA only.
+          git diff --exit-code cacbf67570ed24d3056bfed7dc519fe3d3734cbf HEAD -- Apple/App Apple/Platform Apple/Resources Apple/TV Sources Package.swift RexAndTeddy.xcodeproj tools/verify-offline-app.py
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy -configuration Release -destination 'platform=macOS,arch=arm64,variant=Mac Catalyst' -derivedDataPath /tmp/rex-mac CODE_SIGNING_ALLOWED=NO build
+          app=/tmp/rex-mac/Build/Products/Release-maccatalyst/RexAndTeddy.app
+          plutil -extract LSApplicationCategoryType raw "$app/Contents/Info.plist" | grep -Fx public.app-category.adventure-games
+          test "$(lipo -archs "$app/Contents/MacOS/RexAndTeddy")" = arm64
+          test -f "$app/Contents/Resources/PrivacyInfo.xcprivacy"
+          python3 tools/verify-offline-app.py "$app"
+          # Local QA signature only; this must never be reused as a store package.
+          codesign --force --sign - --entitlements Apple/Platform/MacSandbox.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          open -n "$app"
+          sleep 8
+          pgrep -x RexAndTeddy
+          screencapture -x /tmp/rex-mac-launch.png
+          test -s /tmp/rex-mac-launch.png
+          echo 'Catalyst application launch captured; physical controls still require validation.'
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: macOS-build3-fallback-launch
+          path: /tmp/rex-mac-launch.png
+          retention-days: 3
