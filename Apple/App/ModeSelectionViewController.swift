@@ -104,7 +104,7 @@ final class ModeSelectionViewController: UIViewController {
         portrait.isAccessibilityElement = false
         portrait.accessibilityElementsHidden = true
         portrait.setContentHuggingPriority(.required, for: .horizontal)
-        let size = UIFontMetrics(forTextStyle: .headline).scaledValue(for: 44, maximumValue: 62)
+        let size = min(62, UIFontMetrics(forTextStyle: .headline).scaledValue(for: 44))
         portrait.widthAnchor.constraint(equalToConstant: size).isActive = true
         portrait.heightAnchor.constraint(equalToConstant: size).isActive = true
         return portrait
