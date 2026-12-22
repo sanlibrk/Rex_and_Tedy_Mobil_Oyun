@@ -20,6 +20,7 @@ final class StorySelectionViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.08, green: 0.12, blue: 0.20, alpha: 1)
         let home = UIButton(type: .system)
+        home.accessibilityIdentifier = "story.home"
         ModeSelectionViewController.configure(home, title: L("mode.home"), systemIcon: "chevron.backward")
         home.setContentHuggingPriority(.required, for: .horizontal)
         home.addTarget(self, action: #selector(goBack), for: .touchUpInside)
@@ -137,6 +138,7 @@ final class StorySelectionViewController: UIViewController {
     private func makeStageButton(_ stage: StoryStage, unlocked: Bool, stars: Int, saved: ChapterCheckpoint?) -> UIButton {
         let label = stage.id.number.formatted()
         let button = UIButton(type: .system)
+        button.accessibilityIdentifier = "stage-\(stage.id.world.rawValue)-\(stage.id.number)"
         ModeSelectionViewController.configure(button, title: label, systemIcon: unlocked ? nil : "lock.fill")
         var config = UIButton.Configuration.filled()
         config.baseBackgroundColor = saved != nil

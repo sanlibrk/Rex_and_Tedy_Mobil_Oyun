@@ -4,6 +4,20 @@
   classes = {};
   objectVersion = 56;
   objects = {
+    000000000000000000000070 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RexFlowTests.swift; sourceTree = "<group>"; };
+    000000000000000000000071 = { isa = PBXBuildFile; fileRef = 000000000000000000000070; };
+    000000000000000000000072 = { isa = PBXGroup; children = (000000000000000000000070,); path = UITests; sourceTree = "<group>"; };
+    000000000000000000000073 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = RexAndTeddyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; includeInIndex = 0; };
+    000000000000000000000074 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000071,); runOnlyForDeploymentPostprocessing = 0; };
+    000000000000000000000075 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    000000000000000000000076 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    000000000000000000000077 = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; PRODUCT_BUNDLE_IDENTIFIER = com.sanlibrk.rexandteddy.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = RexAndTeddy; }; name = Debug; };
+    000000000000000000000078 = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; PRODUCT_BUNDLE_IDENTIFIER = com.sanlibrk.rexandteddy.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = RexAndTeddy; }; name = Release; };
+    000000000000000000000079 = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000077, 000000000000000000000078,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+    00000000000000000000007A = { isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000079; buildPhases = (000000000000000000000074, 000000000000000000000075, 000000000000000000000076,); buildRules = (); dependencies = (00000000000000000000007B,); name = RexAndTeddyUITests; productName = RexAndTeddyUITests; productReference = 000000000000000000000073; productType = "com.apple.product-type.bundle.ui-testing"; };
+    00000000000000000000007B = { isa = PBXTargetDependency; target = 000000000000000000000017; targetProxy = 00000000000000000000007C; };
+    00000000000000000000007C = { isa = PBXContainerItemProxy; containerPortal = 00000000000000000000001E; proxyType = 1; remoteGlobalIDString = 000000000000000000000017; remoteInfo = RexAndTeddy; };
+
     000000000000000000000001 = {
       isa = PBXFileReference;
       lastKnownFileType = sourcecode.swift;
@@ -76,7 +90,7 @@
     };
     00000000000000000000000F = {
       isa = PBXGroup;
-      children = (000000000000000000000010, 000000000000000000000005, 00000000000000000000001F, 00000000000000000000003B, 000000000000000000000040,);
+      children = (000000000000000000000010, 000000000000000000000005, 00000000000000000000001F, 00000000000000000000003B, 000000000000000000000040, 000000000000000000000072,);
       path = Apple;
       sourceTree = "<group>";
     };
@@ -100,7 +114,7 @@
     };
     000000000000000000000013 = {
       isa = PBXGroup;
-      children = (000000000000000000000006, 000000000000000000000043,);
+      children = (000000000000000000000006, 000000000000000000000043, 000000000000000000000073,);
       name = Products;
       sourceTree = "<group>";
     };
@@ -165,7 +179,7 @@
     };
     00000000000000000000001E = {
       isa = PBXProject;
-      attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; };
+      attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; TargetAttributes = { 00000000000000000000007A = { TestTargetID = 000000000000000000000017; }; }; };
       buildConfigurationList = 000000000000000000000015;
       compatibilityVersion = "Xcode 14.0";
       developmentRegion = en;
@@ -176,7 +190,7 @@
       productRefGroup = 000000000000000000000013;
       projectDirPath = "";
       projectRoot = "";
-      targets = (000000000000000000000017, 000000000000000000000044,);
+      targets = (000000000000000000000017, 000000000000000000000044, 00000000000000000000007A,);
     };
     00000000000000000000001F = {
       isa = PBXGroup;

@@ -70,6 +70,7 @@ final class PlayModeContainer: UIViewController {
         game.didMove(toParent: self)
         ModeSelectionViewController.configure(pause, title: "", systemIcon: "pause.fill")
         pause.accessibilityLabel = L("pause.open")
+        pause.accessibilityIdentifier = "game.pause"
         pause.translatesAutoresizingMaskIntoConstraints = false
         pause.addTarget(self, action: #selector(openPause), for: .touchUpInside)
         view.addSubview(pause)
@@ -108,6 +109,11 @@ final class PlayModeContainer: UIViewController {
         title.numberOfLines = 0
         let restart = UIButton(type: .system)
         let exit = UIButton(type: .system)
+        resume.accessibilityIdentifier = "pause.resume"
+        restart.accessibilityIdentifier = "pause.restart"
+        sound.accessibilityIdentifier = "pause.effects"
+        music.accessibilityIdentifier = "pause.music"
+        exit.accessibilityIdentifier = "pause.exit"
         ModeSelectionViewController.configure(resume, title: L("pause.resume"), systemIcon: "play.fill")
         resume.backgroundColor = UIColor(red: 0.22, green: 0.37, blue: 0.39, alpha: 1)
         ModeSelectionViewController.configure(restart, title: L("pause.restart"))

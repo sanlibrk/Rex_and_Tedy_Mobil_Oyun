@@ -407,3 +407,47 @@ final class StoryExpansionTests: XCTestCase {
         player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact, swapHero: swapHero))
     }
 }
+
+final class StorefrontFixtureTests: XCTestCase {
+    private struct Envelope: Codable {
+        let records: [String: ChapterCheckpoint]
+        let latest: StoryStageID
+    }
+
+    func testExportSyntheticCheckpointsForNativeStorefrontCapture() throws {
+        let ids: [(StoryWorld, Int, (StoryRoomChallenge) -> Bool)] = [
+            (.toyRoom, 1, { if case .relay = $0 { return true }; return false }),
+            (.toyRoom, 2, { $0.isCargo }),
+            (.toyRoom, 3, { if case .sentries = $0 { return true }; return false }),
+            (.toyRoom, 10, { $0.isGuardian }),
+            (.pillowForest, 1, { if case .ferry = $0 { return true }; return false }),
+            (.nightStation, 4, { $0.isBridgeRepair }),
+            (.nightStation, 10, { _ in false })
+        ]
+        var checkpoints: [String: ChapterCheckpoint] = [:]
+        for (world, chapter, matches) in ids {
+            let id = StoryStageID(world: world, number: chapter)
+            let stage = try XCTUnwrap(StoryCampaign.stage(id))
+            let index = stage.isFinale ? stage.rooms.count - 1 :
+                try XCTUnwrap(stage.rooms.indices.dropFirst().first { matches(stage.rooms[$0].challenge) })
+            let count = stage.rooms.prefix(index).reduce(0) { total, room in
+                total + room.level.collectibleButtons(for: room.challenge).count / 2
+            }
+            let save = ChapterCheckpoint(stageID: id, roomIndex: index, bankedButtons: count,
+                                         activeTime: Double(index * 14), remainingHearts: 3)
+            XCTAssertTrue(save.isValid)
+            checkpoints[id.saveKey] = save
+        }
+        XCTAssertEqual(checkpoints.count, 7)
+        let first = StoryCampaign.first.id
+        let checkpointData = try JSONEncoder().encode(Envelope(records: checkpoints, latest: first))
+        let progress = Dictionary(uniqueKeysWithValues: StoryCampaign.levels.map { ($0.id.saveKey, ["stars": 1]) })
+        let progressData = try JSONEncoder().encode(progress)
+        if let folder = ProcessInfo.processInfo.environment["REX_STOREFRONT_FIXTURES"] {
+            let path = URL(fileURLWithPath: folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+            try checkpointData.write(to: path.appendingPathComponent("checkpoints.json"), options: .atomic)
+            try progressData.write(to: path.appendingPathComponent("progress.json"), options: .atomic)
+        }
+    }
+}

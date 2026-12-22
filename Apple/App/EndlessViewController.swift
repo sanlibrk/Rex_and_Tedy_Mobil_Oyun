@@ -49,6 +49,10 @@ final class EndlessViewController: UIViewController, PauseableGame {
             label.textAlignment = .center
             label.numberOfLines = 0
         }
+        score.isAccessibilityElement = true
+        score.accessibilityIdentifier = "endless.hud"
+        jump.accessibilityIdentifier = "endless.jump"
+        button.accessibilityIdentifier = "endless.primary"
         score.font = .systemFont(ofSize: 18, weight: .semibold)
         score.adjustsFontSizeToFitWidth = true
         score.minimumScaleFactor = 0.72

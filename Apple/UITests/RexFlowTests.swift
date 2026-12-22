@@ -1,0 +1,119 @@
+import XCTest
+
+/// Actual production UI interactions on a scratch simulator. No App Store
+/// build-only feature or hidden gameplay entrypoint is introduced.
+final class RexFlowTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+    }
+
+    private func tap(_ id: String, timeout: TimeInterval = 10) {
+        let button = app.buttons[id]
+        XCTAssertTrue(button.waitForExistence(timeout: timeout), id)
+        XCTAssertTrue(button.isHittable, id)
+        button.tap()
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func openStage(_ world: Int, _ chapter: Int) {
+        tap("menu.story")
+        let stage = app.buttons["stage-\(world)-\(chapter)"]
+        for _ in 0..<16 where !stage.isHittable {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(stage.exists && stage.isEnabled && stage.isHittable)
+        stage.tap()
+        XCTAssertTrue(app.buttons["game.pause"].waitForExistence(timeout: 15))
+        let primary = app.buttons["game.primary"]
+        if primary.waitForExistence(timeout: 2), primary.isHittable { primary.tap() }
+        XCTAssertTrue(app.staticTexts["game.hud"].waitForExistence(timeout: 8))
+    }
+
+    private func pauseAndExit() {
+        tap("game.pause")
+        tap("pause.exit")
+        XCTAssertTrue(app.buttons["menu.story"].waitForExistence(timeout: 10))
+    }
+
+    func testMenuAudioPauseContinueAndEndless() {
+        XCTAssertTrue(app.buttons["menu.story"].waitForExistence(timeout: 15))
+        capture("01-main-menu")
+        tap("menu.audio")
+        let effects = app.buttons["audio.effects"]
+        let music = app.buttons["audio.music"]
+        XCTAssertTrue(effects.waitForExistence(timeout: 8))
+        let beforeEffects = effects.label, beforeMusic = music.label
+        effects.tap(); XCTAssertNotEqual(effects.label, beforeEffects)
+        XCTAssertEqual(music.label, beforeMusic)
+        music.tap(); XCTAssertNotEqual(music.label, beforeMusic)
+        music.tap(); effects.tap()
+        capture("02-audio-settings")
+        tap("audio.close")
+        tap("menu.story")
+        capture("03-chapter-selection")
+        tap("stage-1-1")
+        let primary = app.buttons["game.primary"]
+        if primary.waitForExistence(timeout: 2), primary.isHittable { primary.tap() }
+        XCTAssertTrue(app.staticTexts["game.hud"].waitForExistence(timeout: 10))
+        capture("04-story-play")
+        let movement = app.buttons["game.control.right"]
+        XCTAssertTrue(movement.isHittable)
+        movement.press(forDuration: 0.45)
+        tap("game.pause")
+        XCTAssertTrue(app.buttons["pause.resume"].waitForExistence(timeout: 5))
+        capture("05-pause")
+        tap("pause.restart")
+        let confirmation = app.alerts.firstMatch
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        let cancel = confirmation.buttons["Vazgeç"]
+        if cancel.exists { cancel.tap() }
+        else { confirmation.buttons["Cancel"].tap() }
+        tap("pause.resume")
+        XCTAssertTrue(app.buttons["game.pause"].waitForExistence(timeout: 5))
+        pauseAndExit()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["menu.continue"].waitForExistence(timeout: 10))
+        tap("menu.continue")
+        if primary.waitForExistence(timeout: 2), primary.isHittable { primary.tap() }
+        XCTAssertTrue(app.buttons["game.pause"].waitForExistence(timeout: 5))
+        capture("06-checkpoint-continue")
+        pauseAndExit()
+        tap("menu.endless.rex")
+        tap("endless.primary")
+        XCTAssertTrue(app.buttons["endless.jump"].waitForExistence(timeout: 5))
+        capture("07-endless-mode")
+        pauseAndExit()
+    }
+
+    /// Each scenario is selected through the normal chapter menu after the
+    /// runner seeds fictional unlocked progress/checkpoints on this simulator.
+    func testCaptureMechanicsFromLocalCheckpoints() {
+        let scenarios = [
+            (1, 1, "08-team-relay"),
+            (1, 2, "09-cargo-puzzle"),
+            (1, 3, "10-timed-passage"),
+            (1, 10, "11-guardian"),
+            (2, 1, "12-moving-ferry"),
+            (3, 4, "13-chase"),
+            (3, 10, "14-final-rescue")
+        ]
+        for (world, chapter, title) in scenarios {
+            openStage(world, chapter)
+            capture(title)
+            pauseAndExit()
+        }
+    }
+}

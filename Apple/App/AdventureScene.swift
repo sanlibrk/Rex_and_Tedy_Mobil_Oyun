@@ -43,6 +43,9 @@ final class AdventureScene: SKScene {
     private var ferryNodes: [SKNode] = []
     private var objectiveNodes: [SKNode] = []
     private var cargoNodes: [SKNode] = []
+    private var guardianBody: SKNode?
+    private var guardianIris: SKShapeNode?
+    private var guardianProgress: [SKShapeNode] = []
     private var sentryNodes: [(lane: SentryLane, beam: SKShapeNode, symbol: SKLabelNode)] = []
     private var bonusNodes: [SKNode] = []
     private var fire = StoryFireState()
@@ -116,6 +119,9 @@ final class AdventureScene: SKScene {
         objectiveNodes.removeAll()
         sentryNodes.removeAll()
         cargoNodes.removeAll()
+        guardianBody = nil
+        guardianIris = nil
+        guardianProgress.removeAll()
         bonusNodes.removeAll()
         fireNodes.removeAll()
         dropNodes.removeAll()
@@ -314,6 +320,22 @@ final class AdventureScene: SKScene {
                 sentry.symbol.fontColor = color(0xFFD1C5)
             }
         }
+        if let body = guardianBody, !roomObjective.sentryLanes.isEmpty {
+            let lanes = roomObjective.sentryLanes
+            let index = min(game.completedTargets, lanes.count - 1)
+            let lane = lanes[index]
+            let targetX = CGFloat((lane.start + lane.end) / 2)
+            // Follow the active station visibly as each relay changes. No hitbox
+            // is attached to this decorative body; only the telegraphed beams
+            // determine risk in the core engine.
+            body.position.x += (targetX - body.position.x) * 0.07
+            body.position.y = 218 + CGFloat(sin(game.elapsed * 2.2) * 7)
+            let resolved = game.crossingOpen
+            guardianIris?.fillColor = color(resolved ? 0x9DE5AD : lane.signal(at: game.elapsed) == .danger ? 0xFF9D8A : 0xF6D48C)
+            for (i, lamp) in guardianProgress.enumerated() {
+                lamp.fillColor = color(i < game.completedTargets ? 0x99E5AE : 0x716F84)
+            }
+        }
         rex.position = worldPoint(game.position)
         rex.xScale = CGFloat(game.facing)
         let running = game.phase == .escape || allHeld.contains(.left) != allHeld.contains(.right) || time < assistUntil
@@ -507,21 +529,25 @@ final class AdventureScene: SKScene {
             world.addChild(symbol)
             sentryNodes.append((lane, beam, symbol))
         }
-        if roomObjective.isGuardian, let lane = roomObjective.sentryLanes.last {
+        if roomObjective.isGuardian, let lane = roomObjective.sentryLanes.first {
             // Original clockwork guardian: an obstacle controller, not a character
             // that needs to be harmed. Its glowing iris signals the relay trial.
-            let x = CGFloat(lane.end + 120)
+            let x = CGFloat((lane.start + lane.end) / 2)
             let guardian = SKNode()
             guardian.position = CGPoint(x: x, y: 205)
             guardian.zPosition = -1
             box(guardian, x: 0, y: 0, w: 158, h: 102, radius: 34, fill: 0x4B5268)
             disk(guardian, x: 0, y: 4, radius: 38, fill: 0xC7A76C)
             disk(guardian, x: 0, y: 4, radius: 26, fill: 0x27364C)
-            disk(guardian, x: 0, y: 4, radius: 11, fill: 0xE9D697)
+            guardianIris = disk(guardian, x: 0, y: 4, radius: 11, fill: 0xE9D697)
+            for i in 0..<roomObjective.relayGates.count {
+                guardianProgress.append(disk(guardian, x: CGFloat(i * 21 - 21), y: -36, radius: 6, fill: 0x716F84))
+            }
             for side in [-1.0, 1.0] {
                 box(guardian, x: CGFloat(side * 79), y: -8, w: 25, h: 76, radius: 10, fill: 0x8D6970)
             }
             world.addChild(guardian)
+            guardianBody = guardian
         }
     }
 

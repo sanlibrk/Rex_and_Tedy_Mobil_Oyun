@@ -122,6 +122,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         view.addSubview(narration)
 
         runCounters.translatesAutoresizingMaskIntoConstraints = false
+        runCounters.isAccessibilityElement = true
+        runCounters.accessibilityIdentifier = "game.hud"
+        narration.isAccessibilityElement = true
+        narration.accessibilityIdentifier = "game.narration"
         runCounters.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
         runCounters.textAlignment = .center
         runCounters.textColor = UIColor(red: 1, green: 0.86, blue: 0.54, alpha: 1)
@@ -174,6 +178,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         prompt.textColor = UIColor(white: 0.92, alpha: 1)
         prompt.textAlignment = .center
         prompt.numberOfLines = 0
+        primary.accessibilityIdentifier = "game.primary"
         primary.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         primary.setTitleColor(.black, for: .normal)
         primary.titleLabel?.font = .preferredFont(forTextStyle: .headline)
@@ -202,7 +207,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             narration.trailingAnchor.constraint(equalTo: runCounters.leadingAnchor, constant: -8),
             runCounters.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -10),
             runCounters.topAnchor.constraint(equalTo: guide.topAnchor, constant: 9),
-            runCounters.widthAnchor.constraint(equalToConstant: 142),
+            runCounters.widthAnchor.constraint(equalToConstant: 184),
             runCounters.heightAnchor.constraint(equalToConstant: 36),
             narration.topAnchor.constraint(equalTo: guide.topAnchor, constant: 9),
             narration.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -32),
@@ -220,6 +225,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     private func control(_ title: String, label: String, action: AdventureScene.Action) -> UIButton {
         let button = GameButton(type: .custom)
+        button.accessibilityIdentifier = "game.control.\(String(describing: action))"
         if action == .fire {
             button.setImage(UIImage(systemName: "flame.fill"), for: .normal)
             button.tintColor = UIColor(red: 1, green: 0.62, blue: 0.32, alpha: 1)

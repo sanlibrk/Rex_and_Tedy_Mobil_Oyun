@@ -31,6 +31,8 @@ final class ModeSelectionViewController: UIViewController {
         tagline.textAlignment = .center
         tagline.numberOfLines = 0
         let story = UIButton(type: .system)
+        story.accessibilityIdentifier = "menu.story"
+        resumeStory.accessibilityIdentifier = "menu.continue"
         Self.configure(story, title: L("mode.story"), systemIcon: "book.closed")
         story.addTarget(self, action: #selector(openStory), for: .touchUpInside)
         Self.configure(resumeStory, title: L("story.checkpoint.continue"), systemIcon: "arrow.right.circle.fill")
@@ -59,6 +61,8 @@ final class ModeSelectionViewController: UIViewController {
             Self.configure($0, title: "", systemIcon: "play.fill")
             $0.titleLabel?.adjustsFontSizeToFitWidth = true
         }
+        rex.accessibilityIdentifier = "menu.endless.rex"
+        teddy.accessibilityIdentifier = "menu.endless.teddy"
         rex.addTarget(self, action: #selector(openRex), for: .touchUpInside)
         teddy.addTarget(self, action: #selector(openTeddy), for: .touchUpInside)
         let choices = UIStackView(arrangedSubviews: [rex, teddy])
@@ -67,6 +71,8 @@ final class ModeSelectionViewController: UIViewController {
         choices.spacing = 12
         let privacy = UIButton(type: .system)
         let audio = UIButton(type: .system)
+        audio.accessibilityIdentifier = "menu.audio"
+        privacy.accessibilityIdentifier = "menu.privacy"
         Self.configure(privacy, title: L("privacy.title"), systemIcon: "lock.shield")
         Self.configure(audio, title: L("audio.title"), systemIcon: "speaker.wave.2")
         privacy.addTarget(self, action: #selector(openPrivacy), for: .touchUpInside)
@@ -250,6 +256,9 @@ private final class AudioSettingsViewController: UIViewController {
         detail.textAlignment = .center
         detail.numberOfLines = 0
         let close = UIButton(type: .system)
+        effects.accessibilityIdentifier = "audio.effects"
+        music.accessibilityIdentifier = "audio.music"
+        close.accessibilityIdentifier = "audio.close"
         ModeSelectionViewController.configure(effects, title: "")
         ModeSelectionViewController.configure(music, title: "")
         ModeSelectionViewController.configure(close, title: L("mode.home"), systemIcon: "chevron.backward")
