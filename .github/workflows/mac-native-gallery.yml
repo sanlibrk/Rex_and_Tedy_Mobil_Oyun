@@ -42,7 +42,9 @@ jobs:
           s = t.read_text()
           assert s.count('XCUIDevice.shared.orientation = .landscapeLeft') == 1
           assert s.count('XCUIScreen.main.screenshot()') == 1
-          t.write_text(s.replace('        XCUIDevice.shared.orientation = .landscapeLeft\n','').replace('XCUIScreen.main.screenshot()', 'app.windows.firstMatch.screenshot()'))
+          assert s.count('let confirmation = app.alerts.firstMatch') == 1
+          # Catalyst presents UIAlertController as a native Sheet, not an iOS Alert.
+          t.write_text(s.replace('        XCUIDevice.shared.orientation = .landscapeLeft\n','').replace('XCUIScreen.main.screenshot()', 'app.windows.firstMatch.screenshot()').replace('let confirmation = app.alerts.firstMatch', 'let confirmation = app.sheets.firstMatch'))
           PY
           git diff --exit-code -- Apple/App Apple/Platform Apple/Resources Apple/Assets.xcassets Apple/TV Sources Package.swift
       - name: Compile and genuinely launch Mac game
@@ -102,6 +104,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rex-mac-gallery-out"
           printf "Run %s; verify test results before storefront use.\n" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rex-mac-gallery-out/run.txt"
           if [ -d "$RUNNER_TEMP/rex-mac-gallery.xcresult" ]; then
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/rex-mac-gallery.xcresult" > "$RUNNER_TEMP/rex-mac-gallery-out/summary.json"
+            cat "$RUNNER_TEMP/rex-mac-gallery-out/summary.json"
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/rex-mac-gallery.xcresult" --output-path "$RUNNER_TEMP/rex-mac-gallery-out"
           fi
       - uses: actions/upload-artifact@v4
