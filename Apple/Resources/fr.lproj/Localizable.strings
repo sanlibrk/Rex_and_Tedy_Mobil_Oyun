@@ -31,6 +31,8 @@
 "endless.tip" = "↑ Sauter, ↓/✦ capacité. Rex fonce ; Teddy plane en l’air. ◆ Les cristaux soignent ou protègent. Franchis les obstacles sans faute pour multiplier les points. Clavier : Espace / ↓. Manette : A / B.";
 "endless.skill" = "Glisser / charger";
 "endless.best" = "Record personnel : %@";
+"endless.date.unknown" = "Date du record inconnue";
+"endless.date.none" = "Pas encore de record";
 "endless.start" = "Lancer la course";
 "endless.finish" = "Course terminée";
 "story.world" = "Monde %@";

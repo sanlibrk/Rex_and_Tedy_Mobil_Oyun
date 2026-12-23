@@ -411,6 +411,7 @@ public struct EndlessRun {
 
 public protocol EndlessRecording {
     func best(for character: RunCharacter) -> Int
+    func bestDate(for character: RunCharacter) -> Date?
     @discardableResult func record(_ score: Int, for character: RunCharacter) -> Int
 }
 
@@ -418,17 +419,33 @@ public protocol EndlessRecording {
 /// local install and character, and cannot overwrite a higher previous result.
 public final class EndlessRecordStore: EndlessRecording {
     private let defaults: UserDefaults
-    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private let now: () -> Date
+    public init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+        self.defaults = defaults
+        self.now = now
+    }
 
     public func best(for character: RunCharacter) -> Int {
-        max(0, defaults.integer(forKey: key(character)))
+        // The previous app stored just an integer. Preserve it rather than
+        // resetting the record or inventing a date for an old achievement.
+        if let entry = defaults.dictionary(forKey: key(character)) {
+            return max(0, entry["score"] as? Int ?? 0)
+        }
+        return max(0, defaults.integer(forKey: key(character)))
+    }
+
+    public func bestDate(for character: RunCharacter) -> Date? {
+        guard best(for: character) > 0 else { return nil }
+        return defaults.dictionary(forKey: key(character))?["date"] as? Date
     }
 
     @discardableResult
     public func record(_ score: Int, for character: RunCharacter) -> Int {
         let bestScore = best(for: character)
         guard score > bestScore else { return bestScore }
-        defaults.set(score, forKey: key(character))
+        // Persist score and timestamp together, only for a strict improvement.
+        let entry: [String: Any] = ["score": score, "date": now()]
+        defaults.set(entry, forKey: key(character))
         return score
     }
 
@@ -442,6 +459,7 @@ public struct EndlessBestScore {
     public let character: RunCharacter
     public private(set) var best: Int
     private let store: EndlessRecording
+    public var bestDate: Date? { store.bestDate(for: character) }
 
     public init(character: RunCharacter, store: EndlessRecording) {
         self.character = character

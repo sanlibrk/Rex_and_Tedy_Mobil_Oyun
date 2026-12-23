@@ -235,6 +235,38 @@ final class EndlessRunTests: XCTestCase {
         XCTAssertEqual(store.best(for: .teddy), maxima[.teddy])
     }
 
+    func testRecordDatePersistsWithScoreOnlyOnStrictImprovementAndMigratesLegacy() {
+        let name = "RexGameCoreTests." + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: name) else { return XCTFail("Isolated preferences unavailable") }
+        defer { defaults.removePersistentDomain(forName: name) }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var current = start
+        defaults.set(200, forKey: "endless.best.v2.rex")
+        let store = EndlessRecordStore(defaults: defaults, now: { current })
+        var rex = EndlessBestScore(character: .rex, store: store)
+        var teddy = EndlessBestScore(character: .teddy, store: store)
+        XCTAssertEqual(rex.best, 200)
+        XCTAssertNil(rex.bestDate)
+        XCTAssertNil(teddy.bestDate)
+        XCTAssertEqual(rex.observe(200), 200)
+        XCTAssertNil(rex.bestDate, "Don't manufacture a date for an old score")
+        XCTAssertEqual(rex.observe(201), 201)
+        XCTAssertEqual(rex.bestDate, start)
+        current = start.addingTimeInterval(7200)
+        XCTAssertEqual(rex.observe(201), 201)
+        XCTAssertEqual(rex.observe(90), 201)
+        XCTAssertEqual(rex.bestDate, start)
+        XCTAssertEqual(teddy.observe(42), 42)
+        XCTAssertEqual(teddy.bestDate, current)
+        let reopened = EndlessRecordStore(defaults: defaults)
+        XCTAssertEqual(reopened.best(for: .rex), 201)
+        XCTAssertEqual(reopened.bestDate(for: .rex), start)
+        XCTAssertEqual(reopened.bestDate(for: .teddy), current)
+        XCTAssertEqual(rex.observe(202), 202)
+        XCTAssertEqual(reopened.best(for: .rex), 202)
+        XCTAssertEqual(reopened.bestDate(for: .rex), current)
+    }
+
     func testRecordsAreLocalAndSeparateForEachCharacterAndLegacyScoreIsNotCompared() {
         let name = "RexGameCoreTests." + UUID().uuidString
         guard let defaults = UserDefaults(suiteName: name) else { return XCTFail("Isolated preferences unavailable") }

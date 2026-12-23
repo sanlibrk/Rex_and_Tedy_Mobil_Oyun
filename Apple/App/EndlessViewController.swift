@@ -10,6 +10,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
     private let panel = UIStackView()
     private let titleLabel = UILabel()
     private let result = UILabel()
+    private let recordDate = UILabel()
     private let button = UIButton(type: .system)
     private let mainMenu = UIButton(type: .system)
     private let jump = EndlessJumpButton(type: .system)
@@ -44,7 +45,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
             canvas.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
 
-        for label in [score, titleLabel, result] {
+        for label in [score, titleLabel, result, recordDate] {
             label.textColor = .white
             label.textAlignment = .center
             label.numberOfLines = 0
@@ -54,6 +55,9 @@ final class EndlessViewController: UIViewController, PauseableGame {
         jump.accessibilityIdentifier = "endless.jump"
         button.accessibilityIdentifier = "endless.primary"
         result.accessibilityIdentifier = "endless.result"
+        recordDate.accessibilityIdentifier = "endless.record.date"
+        recordDate.font = .preferredFont(forTextStyle: .footnote)
+        recordDate.textColor = UIColor(white: 0.84, alpha: 1)
         titleLabel.accessibilityIdentifier = "endless.title"
         mainMenu.accessibilityIdentifier = "endless.exit"
         score.font = .systemFont(ofSize: 18, weight: .semibold)
@@ -86,9 +90,10 @@ final class EndlessViewController: UIViewController, PauseableGame {
         button.addTarget(self, action: #selector(primary), for: .touchUpInside)
         ModeSelectionViewController.configure(mainMenu, title: L("pause.exit"))
         mainMenu.addTarget(self, action: #selector(exitToMenu), for: .touchUpInside)
-        [titleLabel, result, button, mainMenu].forEach { panel.addArrangedSubview($0) }
+        [titleLabel, result, recordDate, button, mainMenu].forEach { panel.addArrangedSubview($0) }
         panel.axis = .vertical
-        panel.spacing = 10
+        panel.spacing = 8
+        panel.setCustomSpacing(3, after: result)
         panel.isLayoutMarginsRelativeArrangement = true
         panel.layoutMargins = UIEdgeInsets(top: 15, left: 22, bottom: 15, right: 22)
         panel.backgroundColor = UIColor(red: 0.06, green: 0.11, blue: 0.19, alpha: 0.94)
@@ -159,6 +164,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
         jump.isHidden = phase != .running
         ability.isHidden = phase != .running
         panel.isHidden = phase == .running
+        recordDate.text = endlessRecordDateText(recordTracker.bestDate, score: bestScore)
         switch phase {
         case .ready:
             titleLabel.text = L("mode.endless")

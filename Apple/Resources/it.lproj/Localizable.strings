@@ -31,6 +31,8 @@
 "endless.tip" = "↑ Salta, ↓/✦ abilità. Rex carica; Teddy plana in aria. ◆ I cristalli curano o danno uno scudo. Supera gli ostacoli senza errori per moltiplicare i punti. Tastiera: Spazio / ↓. Controller: A / B.";
 "endless.skill" = "Scivola / carica";
 "endless.best" = "Record personale: %@";
+"endless.date.unknown" = "Data del record sconosciuta";
+"endless.date.none" = "Nessun record ancora";
 "endless.start" = "Inizia a correre";
 "endless.finish" = "Corsa terminata";
 "story.world" = "Mondo %@";

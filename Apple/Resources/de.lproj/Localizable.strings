@@ -31,6 +31,8 @@
 "endless.tip" = "↑ Springen, ↓/✦ Fähigkeit. Rex stürmt; Teddy gleitet in der Luft. ◆ Kristalle heilen oder geben einen Schild. Saubere Hindernisse erhöhen den Multiplikator. Tastatur: Leertaste / ↓. Controller: A / B.";
 "endless.skill" = "Rutschen / Kraft";
 "endless.best" = "Bestleistung: %@";
+"endless.date.unknown" = "Rekorddatum unbekannt";
+"endless.date.none" = "Noch kein Rekord";
 "endless.start" = "Lauf starten";
 "endless.finish" = "Lauf beendet";
 "story.world" = "Welt %@";

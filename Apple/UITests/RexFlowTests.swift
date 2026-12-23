@@ -134,7 +134,7 @@ final class RexFlowTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(priorRex, 0)
         XCTAssertGreaterThanOrEqual(priorTeddy, 0)
 
-        func finishRun(_ id: String, oldBest: Int) -> Int {
+        func finishRun(_ id: String, oldBest: Int) -> (Int, String) {
             tap(id); tap("endless.primary")
             let exit = app.buttons["endless.exit"]
             // Actual run with no inputs: all three hearts are lost.
@@ -146,22 +146,31 @@ final class RexFlowTests: XCTestCase {
             let score = number(hud.label), best = number(result.label)
             XCTAssertGreaterThan(score, 0)
             XCTAssertEqual(best, max(oldBest, score))
-            return best
+            let date = app.staticTexts["endless.record.date"]
+            XCTAssertTrue(date.exists && date.isHittable)
+            if score > oldBest {
+                XCTAssertTrue(date.label.contains(":"), "A new record includes local time")
+                XCTAssertTrue(date.label.contains(where: { $0.isNumber }))
+            }
+            return (best, date.label)
         }
-        let bestRex = finishRun("menu.endless.rex", oldBest: priorRex)
+        let (bestRex, rexDate) = finishRun("menu.endless.rex", oldBest: priorRex)
         capture("17-endless-final-death")
         tap("endless.primary") // Retry, never visit the menu.
         app.terminate()
         app.launch()
         XCTAssertTrue(rex.waitForExistence(timeout: 15))
         XCTAssertEqual(number(rex.label), bestRex)
+        XCTAssertEqual(app.staticTexts["menu.endless.rex.date"].label, rexDate)
         XCTAssertEqual(number(teddy.label), priorTeddy)
 
-        let bestTeddy = finishRun("menu.endless.teddy", oldBest: priorTeddy)
+        let (bestTeddy, teddyDate) = finishRun("menu.endless.teddy", oldBest: priorTeddy)
         tap("endless.exit")
         XCTAssertTrue(rex.waitForExistence(timeout: 10))
         XCTAssertEqual(number(rex.label), bestRex)
         XCTAssertEqual(number(teddy.label), bestTeddy)
+        XCTAssertEqual(app.staticTexts["menu.endless.rex.date"].label, rexDate)
+        XCTAssertEqual(app.staticTexts["menu.endless.teddy.date"].label, teddyDate)
     }
 
     /// The real cold-launch scene must automatically reach the menu. Verify

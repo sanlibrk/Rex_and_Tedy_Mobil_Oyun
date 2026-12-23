@@ -8,6 +8,8 @@ final class ModeSelectionViewController: UIViewController {
     private let resumeDetail = UILabel()
     private let rex = UIButton(type: .system)
     private let teddy = UIButton(type: .system)
+    private let rexDate = UILabel()
+    private let teddyDate = UILabel()
 
     override var prefersStatusBarHidden: Bool { true }
 
@@ -74,7 +76,20 @@ final class ModeSelectionViewController: UIViewController {
         teddy.accessibilityIdentifier = "menu.endless.teddy"
         rex.addTarget(self, action: #selector(openRex), for: .touchUpInside)
         teddy.addTarget(self, action: #selector(openTeddy), for: .touchUpInside)
-        let choices = UIStackView(arrangedSubviews: [rex, teddy])
+        rexDate.accessibilityIdentifier = "menu.endless.rex.date"
+        teddyDate.accessibilityIdentifier = "menu.endless.teddy.date"
+        func withDate(_ button: UIButton, _ date: UILabel) -> UIStackView {
+            date.font = .preferredFont(forTextStyle: .caption2)
+            date.adjustsFontForContentSizeCategory = true
+            date.textColor = UIColor(white: 0.88, alpha: 1)
+            date.textAlignment = .center
+            date.numberOfLines = 0
+            let column = UIStackView(arrangedSubviews: [button, date])
+            column.axis = .vertical
+            column.spacing = 3
+            return column
+        }
+        let choices = UIStackView(arrangedSubviews: [withDate(rex, rexDate), withDate(teddy, teddyDate)])
         choices.axis = .horizontal
         choices.distribution = .fillEqually
         choices.spacing = 12
@@ -155,6 +170,8 @@ final class ModeSelectionViewController: UIViewController {
             resumeDetail.text = nil
             resumeStory.accessibilityValue = nil
         }
+        rexDate.text = endlessRecordDateText(store.bestDate(for: .rex), score: store.best(for: .rex))
+        teddyDate.text = endlessRecordDateText(store.bestDate(for: .teddy), score: store.best(for: .teddy))
         let format = L("mode.best")
         rex.setTitle(String.localizedStringWithFormat(format, "Rex", store.best(for: .rex).formatted()), for: .normal)
         teddy.setTitle(String.localizedStringWithFormat(format, "Teddy", store.best(for: .teddy).formatted()), for: .normal)

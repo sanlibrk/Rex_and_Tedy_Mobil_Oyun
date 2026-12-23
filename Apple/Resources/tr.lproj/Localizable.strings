@@ -31,6 +31,8 @@
 "endless.tip" = "↑ Zıpla, ↓/✦ yetenek. Rex atılır, Teddy havada süzülür. ◆ Kristal biriktir: can veya kalkan. Engelleri temiz geç, çarpanı artır. Klavye: Boşluk / ↓. Kumanda: A / B.";
 "endless.skill" = "Kay / güç kullan";
 "endless.best" = "Kişisel rekor: %@";
+"endless.date.unknown" = "Rekor tarihi bilinmiyor";
+"endless.date.none" = "Henüz rekor yok";
 "endless.start" = "Koşuya başla";
 "endless.finish" = "Koşu sona erdi";
 "story.world" = "Dünya %@";

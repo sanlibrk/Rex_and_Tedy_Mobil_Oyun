@@ -31,6 +31,8 @@
 "endless.tip" = "↑ Saltar, ↓/✦ habilidad. Rex embiste; Teddy planea en el aire. ◆ Los cristales curan o dan escudo. Supera obstáculos sin fallar para multiplicar puntos. Teclado: Espacio / ↓. Mando: A / B.";
 "endless.skill" = "Deslizar / cargar";
 "endless.best" = "Récord personal: %@";
+"endless.date.unknown" = "Fecha del récord desconocida";
+"endless.date.none" = "Aún no hay récord";
 "endless.start" = "Empezar a correr";
 "endless.finish" = "Carrera terminada";
 "story.world" = "Mundo %@";

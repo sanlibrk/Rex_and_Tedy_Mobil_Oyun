@@ -31,6 +31,8 @@
 "endless.tip" = "↑ Jump, ↓/✦ ability. Rex charges; Teddy glides in midair. ◆ Fill the crystal gauge to heal or shield. Clear hazards for a multiplier. Keyboard: Space / ↓. Controller: A / B.";
 "endless.skill" = "Slide / charge";
 "endless.best" = "Personal best: %@";
+"endless.date.unknown" = "Record date unavailable";
+"endless.date.none" = "No record yet";
 "endless.start" = "Start running";
 "endless.finish" = "Run finished";
 "story.world" = "World %@";
