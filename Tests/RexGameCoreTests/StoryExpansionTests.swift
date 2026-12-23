@@ -539,6 +539,7 @@ final class StorefrontFixtureTests: XCTestCase {
             (.toyRoom, 1, { if case .relay = $0 { return true }; return false }),
             (.toyRoom, 2, { $0.isCargo }),
             (.toyRoom, 3, { if case .sentries = $0 { return true }; return false }),
+            (.toyRoom, 4, { if case .clues = $0 { return true }; return false }),
             (.toyRoom, 10, { $0.isGuardian }),
             (.pillowForest, 1, { if case .ferry = $0 { return true }; return false }),
             (.nightStation, 4, { $0.isBridgeRepair }),
@@ -559,6 +560,12 @@ final class StorefrontFixtureTests: XCTestCase {
             checkpoints[id.saveKey] = save
         }
         XCTAssertEqual(checkpoints.count, 8)
+        let combatID = StoryStageID(world: .toyRoom, number: 4)
+        let combatSave = try XCTUnwrap(checkpoints[combatID.saveKey])
+        let combatStage = try XCTUnwrap(StoryCampaign.stage(combatID))
+        XCTAssertEqual(combatSave.roomIndex, 2)
+        XCTAssertFalse(combatStage.rooms[combatSave.roomIndex].level.enemies.isEmpty)
+        XCTAssertFalse(combatStage.rooms[combatSave.roomIndex].level.firePickups.isEmpty)
         let first = StoryCampaign.first.id
         let checkpointData = try JSONEncoder().encode(Envelope(records: checkpoints, latest: first))
         let progress = Dictionary(uniqueKeysWithValues: StoryCampaign.levels.map { ($0.id.saveKey, ["stars": 1]) })
