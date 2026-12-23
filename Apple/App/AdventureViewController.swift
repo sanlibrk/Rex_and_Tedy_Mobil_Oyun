@@ -385,7 +385,9 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         let ammo = String.localizedStringWithFormat(L("story.combat.ammo"), scene.fireAmmo.formatted(), scene.fireAmmoCapacity.formatted())
         let foes = String.localizedStringWithFormat(L("story.combat.enemyCount"), scene.stageEnemiesDefeated.formatted())
         runCounters.text = hearts + "  ◉ \(buttons.formatted())/\(count.formatted())   \(timeString(seconds))" + power
-            + (reserveIcons.isEmpty ? "" : " " + reserveIcons) + "\n♨ " + ammo + "  ⚙ " + foes
+            + (reserveIcons.isEmpty ? "" : " " + reserveIcons)
+            + "\n♨ " + scene.fireAmmo.formatted() + "/" + scene.fireAmmoCapacity.formatted()
+            + "   ⚙ " + scene.stageEnemiesDefeated.formatted()
         runCounters.accessibilityLabel = String.localizedStringWithFormat(L("story.hearts.count"), scene.remainingHearts.formatted())
             + " • " + runSummary(buttons: buttons, seconds: seconds)
             + (reserves.isEmpty ? "" : " • " + reserves.map { L($0.titleKey) }.joined(separator: ", "))
@@ -450,14 +452,11 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     private func roomHint(_ key: String) {
         let message = L(key)
-        let isFirstPowerRoom = stage.id == StoryCampaign.first.id && scene.roomNumber == 1 && key == "hint.button"
         let shortHint: String
         if scene.fireAmmo == 0 && scene.hasMandatoryFireRefill {
             shortHint = L("story.combat.refill")
         } else if scene.hasRequiredLamp && !scene.isRequiredLampLit {
             shortHint = L("story.fire.hint")
-        } else if isFirstPowerRoom && scene.hasCrates {
-            shortHint = message + " • " + L("story.power.hint") + " • " + L("story.combat.hint")
         } else if scene.hasToyEnemies {
             shortHint = message + " • " + L("story.combat.stomp")
         } else {
