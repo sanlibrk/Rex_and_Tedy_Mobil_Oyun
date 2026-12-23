@@ -197,6 +197,44 @@ final class EndlessRunTests: XCTestCase {
         XCTAssertEqual(run.pickups, 1)
     }
 
+    func testLiveRecordsSurviveEveryLossRetryAndStoreRecreation() {
+        let name = "RexGameCoreTests." + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: name) else { return XCTFail("Isolated preferences unavailable") }
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = EndlessRecordStore(defaults: defaults)
+        var maxima: [RunCharacter: Int] = [:]
+        for character in [RunCharacter.rex, .teddy] {
+            var run = EndlessRun(character: character, seed: 13)
+            var tracker = EndlessBestScore(character: character, store: store)
+            run.start()
+            var losses = 0
+            for _ in 0..<12_000 where run.phase == .running {
+                let oldHearts = run.hearts
+                run.tick(dt)
+                _ = tracker.observe(run.score)
+                if run.hearts < oldHearts {
+                    losses += 1
+                    XCTAssertNotNil(run.lastImpact)
+                    if run.phase == .running {
+                        XCTAssertNotEqual(run.lastImpact, run.position, "Impact and safe return must be distinct")
+                    }
+                    XCTAssertEqual(EndlessRecordStore(defaults: defaults).best(for: character), run.score)
+                }
+            }
+            XCTAssertEqual(losses, 3)
+            XCTAssertEqual(run.phase, .finished)
+            XCTAssertGreaterThan(run.score, 0)
+            maxima[character] = run.score
+            let best = run.score
+            run.retry()
+            XCTAssertEqual(run.score, 0)
+            XCTAssertEqual(tracker.observe(run.score), best)
+            XCTAssertEqual(EndlessBestScore(character: character, store: EndlessRecordStore(defaults: defaults)).best, best)
+        }
+        XCTAssertEqual(store.best(for: .rex), maxima[.rex])
+        XCTAssertEqual(store.best(for: .teddy), maxima[.teddy])
+    }
+
     func testRecordsAreLocalAndSeparateForEachCharacterAndLegacyScoreIsNotCompared() {
         let name = "RexGameCoreTests." + UUID().uuidString
         guard let defaults = UserDefaults(suiteName: name) else { return XCTFail("Isolated preferences unavailable") }

@@ -8,7 +8,7 @@ import RexGameCore
 final class GameAudio {
     enum Cue: Hashable {
         case jump, completed, finished, pickup, fire, startup
-        case land, stomp, damage, shieldHit, upgrade, recharge, swap, combo, glide, roll, charge
+        case land, stomp, damage, death, respawn, shieldHit, upgrade, recharge, swap, combo, glide, roll, charge
     }
     private enum Mode: Equatable { case idle, startup, menu, gameplay, pausedGameplay }
     private enum Track: Hashable, Sendable { case menu, gameplay }
@@ -221,13 +221,13 @@ final class GameAudio {
         case .land, .jump, .pickup: spacing = 0.12
         case .fire: spacing = 0.46
         case .combo, .glide, .roll, .charge, .recharge: spacing = 0.24
-        case .stomp, .damage, .shieldHit, .swap: spacing = 0.20
+        case .stomp, .damage, .death, .respawn, .shieldHit, .swap: spacing = 0.20
         case .upgrade, .finished, .completed, .startup: spacing = 0.42
         }
         if let previous = lastCueTime[cue], now - previous < spacing { return }
         // A major success/damage cue should remain clear if a small landing or
         // crystal cue is delivered during the same update.
-        let major: [Cue] = [.damage, .shieldHit, .upgrade, .finished, .completed]
+        let major: [Cue] = [.damage, .death, .respawn, .shieldHit, .upgrade, .finished, .completed]
         // Fire is a meaningful accepted action. Let its short, headroom-
         // limited breath be heard even if the same shot earns a reward.
         if cue != .fire, !major.contains(cue), major.contains(where: { clips[$0]?.isPlaying == true }) { return }
@@ -248,6 +248,8 @@ final class GameAudio {
                 case .land: return [(148, 0.038), (112, 0.055)]
                 case .stomp: return [(184, 0.052), (123, 0.078), (246, 0.040)]
                 case .damage: return [(342, 0.075), (256, 0.080), (181, 0.120)]
+                case .death: return [(440, 0.060), (294, 0.085), (196, 0.120)]
+                case .respawn: return [(392, 0.055), (587, 0.075), (784, 0.115)]
                 case .shieldHit: return [(932, 0.045), (622, 0.065), (415, 0.064)]
                 case .upgrade: return [(523.25, 0.075), (659.25, 0.080), (783.99, 0.085), (1046.50, 0.170)]
                 case .recharge: return [(587.33, 0.045), (880, 0.080)]
@@ -269,7 +271,7 @@ final class GameAudio {
             case .fire: clips[cue]?.volume = 0.88
             case .land: clips[cue]?.volume = 0.34
             case .combo, .glide, .roll, .charge, .recharge: clips[cue]?.volume = 0.65
-            case .damage, .shieldHit, .stomp: clips[cue]?.volume = 0.80
+            case .damage, .death, .respawn, .shieldHit, .stomp: clips[cue]?.volume = 0.80
             default: break
             }
             clips[cue]?.prepareToPlay()

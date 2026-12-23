@@ -122,6 +122,48 @@ final class RexFlowTests: XCTestCase {
         pauseAndExit()
     }
 
+    func testEndlessRecordAfterDeathRetryAndRelaunchWithDirectExit() {
+        func number(_ label: String) -> Int {
+            Int(label.components(separatedBy: ":").last?.filter { $0.isNumber } ?? "") ?? -1
+        }
+        let rex = app.buttons["menu.endless.rex"]
+        let teddy = app.buttons["menu.endless.teddy"]
+        XCTAssertTrue(rex.waitForExistence(timeout: 15))
+        let priorRex = number(rex.label)
+        let priorTeddy = number(teddy.label)
+        XCTAssertGreaterThanOrEqual(priorRex, 0)
+        XCTAssertGreaterThanOrEqual(priorTeddy, 0)
+
+        func finishRun(_ id: String, oldBest: Int) -> Int {
+            tap(id); tap("endless.primary")
+            let exit = app.buttons["endless.exit"]
+            // Actual run with no inputs: all three hearts are lost.
+            XCTAssertTrue(exit.waitForExistence(timeout: 60))
+            XCTAssertTrue(exit.isHittable)
+            let hud = app.staticTexts["endless.hud"]
+            let result = app.staticTexts["endless.result"]
+            XCTAssertTrue(result.exists && hud.exists)
+            let score = number(hud.label), best = number(result.label)
+            XCTAssertGreaterThan(score, 0)
+            XCTAssertEqual(best, max(oldBest, score))
+            return best
+        }
+        let bestRex = finishRun("menu.endless.rex", oldBest: priorRex)
+        capture("17-endless-final-death")
+        tap("endless.primary") // Retry, never visit the menu.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(rex.waitForExistence(timeout: 15))
+        XCTAssertEqual(number(rex.label), bestRex)
+        XCTAssertEqual(number(teddy.label), priorTeddy)
+
+        let bestTeddy = finishRun("menu.endless.teddy", oldBest: priorTeddy)
+        tap("endless.exit")
+        XCTAssertTrue(rex.waitForExistence(timeout: 10))
+        XCTAssertEqual(number(rex.label), bestRex)
+        XCTAssertEqual(number(teddy.label), bestTeddy)
+    }
+
     /// The real cold-launch scene must automatically reach the menu. Verify
     /// both persisted switches through the actual settings UI, not hidden
     /// launch arguments or a test-only entry point.

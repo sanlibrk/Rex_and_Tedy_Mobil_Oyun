@@ -212,7 +212,7 @@ final class PlayModeContainer: UIViewController {
         music.accessibilityLabel = musicTitle
     }
 
-    @objc private func exitGame() {
+    @objc func exitGame() {
         game.setGamePaused(true)
         GameAudio.shared.endGameplay()
         if fromStory, let root = presentingViewController?.presentingViewController {

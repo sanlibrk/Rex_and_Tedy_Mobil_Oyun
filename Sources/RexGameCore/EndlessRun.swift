@@ -208,6 +208,8 @@ public struct EndlessRun {
     public private(set) var feedback = RunFeedback.none
     public private(set) var feedbackSerial = 0
     public private(set) var recoveryTime = 0.0
+    /// Exact impact before a recovery moves the avatar forward.
+    public private(set) var lastImpact: Position?
     public private(set) var distance = 0.0
     public var skillActive: Bool { skillTime > 0 && grounded }
     public var canUseSkill: Bool {
@@ -373,6 +375,7 @@ public struct EndlessRun {
     }
 
     private mutating func loseHeart(in segment: RunSegment) {
+        lastImpact = position
         if shield {
             shield = false
             report(.shieldSpent)
@@ -430,4 +433,25 @@ public final class EndlessRecordStore: EndlessRecording {
     }
 
     private func key(_ character: RunCharacter) -> String { "endless.best.v2." + character.rawValue }
+}
+
+
+// Track from the live score, not an exit or result-screen lifecycle event.
+// Retrying never clears a record, and the store keeps the two heroes separate.
+public struct EndlessBestScore {
+    public let character: RunCharacter
+    public private(set) var best: Int
+    private let store: EndlessRecording
+
+    public init(character: RunCharacter, store: EndlessRecording) {
+        self.character = character
+        self.store = store
+        best = store.best(for: character)
+    }
+
+    @discardableResult public mutating func observe(_ points: Int) -> Int {
+        guard points > best else { return best }
+        best = store.record(points, for: character)
+        return best
+    }
 }

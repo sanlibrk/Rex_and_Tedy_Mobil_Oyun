@@ -293,7 +293,7 @@ final class AdventureScene: SKScene {
     }
     func restart() {
         guard game.phase == .lost else { return }
-        if hearts.exhausted { reset(); return }
+        if hearts.exhausted { reset(); showCheckpointReturn(); return }
         game.retry()
         fire.reset()
         power.reset()
@@ -404,7 +404,7 @@ final class AdventureScene: SKScene {
                 _ = hearts.lose()
                 feedback.damage(at: feet, shieldAbsorbed: false)
                 showLossMarker()
-                playCue(.damage)
+                playCue(.death)
                 reportCheckpoint()
             }
             if active, game.didConsumeShield {
@@ -486,6 +486,8 @@ final class AdventureScene: SKScene {
     }
 
     private func showCheckpointReturn() {
+        feedback.respawn(at: worldPoint(game.position))
+        playCue(.respawn)
         let mark=SKNode()
         mark.position=CGPoint(x:CGFloat(game.level.spawn.x+60),y:CGFloat(game.level.spawn.y+108))
         mark.zPosition=11

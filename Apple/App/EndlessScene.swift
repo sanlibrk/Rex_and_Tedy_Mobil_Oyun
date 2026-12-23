@@ -1,8 +1,13 @@
 import SpriteKit
+import UIKit
 import RexGameCore
 
 final class EndlessScene: SKScene {
     var onChange: ((EndlessPhase, Int) -> Void)?
+    var onRecord: ((Int) -> Void)?
+    private var impactPosition: Position?
+    private var impactRemaining = 0.0
+    private var respawnRemaining = 0.0
     private var run: EndlessRun
     private let terrain = SKNode()
     private let feedback = GameplayFeedback()
@@ -118,6 +123,9 @@ final class EndlessScene: SKScene {
         bonuses.removeAll()
         hazards.removeAll()
         feedback.clear()
+        impactPosition = nil; impactRemaining = 0; respawnRemaining = 0
+        feedback.respawn(at: worldPoint(run.position))
+        playCue(.respawn)
         lastVerticalDelta = 0
         lastSkillAvailability = nil
         lastSegment = -1
@@ -137,12 +145,12 @@ final class EndlessScene: SKScene {
     }
 
     func jump() {
-        guard !isPaused, run.phase == .running else { return }
+        guard !isPaused, run.phase == .running, impactRemaining == 0, respawnRemaining == 0 else { return }
         jumpQueued = true
     }
 
     func skill() {
-        guard !isPaused, run.phase == .running else { return }
+        guard !isPaused, run.phase == .running, impactRemaining == 0, respawnRemaining == 0 else { return }
         skillQueued = true
     }
 
@@ -150,7 +158,26 @@ final class EndlessScene: SKScene {
         guard !isPaused else { return }
         let elapsed = lastTime.map { currentTime - $0 } ?? 0
         lastTime = currentTime
-        accumulator += min(max(elapsed, 0), 1.0 / 15.0)
+        let frame = min(max(elapsed, 0), 1.0 / 15.0)
+        // Keep the camera at the real impact briefly, then show the safe
+        // recovery point. Physics and inputs are frozen during both cues.
+        if impactRemaining > 0 {
+            impactRemaining = max(0, impactRemaining - frame)
+            if impactRemaining == 0 {
+                impactPosition = nil
+                if run.phase == .running {
+                    respawnRemaining = UIAccessibility.isReduceMotionEnabled ? 0.08 : 0.25
+                    feedback.respawn(at: worldPoint(run.position))
+                    playCue(.respawn)
+                }
+            }
+            display(time: currentTime); publish(); return
+        }
+        if respawnRemaining > 0 {
+            respawnRemaining = max(0, respawnRemaining - frame)
+            display(time: currentTime); publish(); return
+        }
+        accumulator += frame
         let step = 1.0 / 60.0
         while accumulator >= step {
             // Sample the core before and after each real fixed tick. Feedback
@@ -174,11 +201,22 @@ final class EndlessScene: SKScene {
                 let deltaY = run.position.y - before.y
                 let tookHit = run.hearts < oldHearts || (oldShield && !run.shield)
                 if tookHit {
-                    // Respawns may move the camera immediately. Place the
-                    // visible reaction at the actual recovery point.
-                    feedback.damage(at: feet, shieldAbsorbed: oldShield)
-                    playCue(oldShield ? .shieldHit : .damage)
+                    let actual = run.lastImpact ?? before
+                    // For a pit, keep the loss marker visible above the abyss.
+                    let hit = Position(actual.x, max(-36, actual.y))
+                    feedback.damage(at: worldPoint(hit), shieldAbsorbed: oldShield)
+                    if run.hearts < oldHearts {
+                        impactPosition = hit
+                        impactRemaining = UIAccessibility.isReduceMotionEnabled ? 0.10 : 0.30
+                        playCue(.death)
+                    } else {
+                        feedback.respawn(at: feet)
+                        playCue(.shieldHit)
+                    }
                     lastVerticalDelta = 0
+                    jumpQueued = false; skillQueued = false; accumulator = 0
+                    onRecord?(run.score)
+                    break
                 } else {
                     if !wasSkill && run.skillActive {
                         let motion: GameplayFeedback.Motion = run.character == .rex ? .rexCharge : .teddyRoll
@@ -241,7 +279,7 @@ final class EndlessScene: SKScene {
     private var feedbackHero: GameplayFeedback.Hero { run.character == .rex ? .rex : .teddy }
 
     private var feedbackMotion: GameplayFeedback.Motion {
-        guard run.phase == .running else { return .idle }
+        guard run.phase == .running, impactRemaining == 0, respawnRemaining == 0 else { return .idle }
         if run.skillActive { return run.character == .rex ? .rexCharge : .teddyRoll }
         if run.glideTime > 0 { return .teddyGlide }
         return run.grounded ? .run : .airborne
@@ -260,7 +298,8 @@ final class EndlessScene: SKScene {
     private func display(time: TimeInterval) {
         guard terrain.parent != nil, size.width > 0, size.height > 0 else { return }
         let scale = min(size.height / 425, size.width / 560)
-        let x = CGFloat(run.position.x)
+        let displayed = impactPosition ?? run.position
+        let x = CGFloat(displayed.x)
         let floor = size.height * 0.26
         let offset = max(0, x - size.width / scale * 0.30)
         terrain.position = CGPoint(x: -offset * scale, y: floor)
@@ -269,16 +308,17 @@ final class EndlessScene: SKScene {
         feedback.pose(runner, hero: feedbackHero, motion: motion, facing: 1, scale: scale, time: time)
         runner.color = shade(run.glideTime > 0 ? 0xBDEBFA : (run.character == .rex ? 0xF6C87E : 0xF1D6B0))
         runner.colorBlendFactor = run.skillActive ? 0.22 : (run.glideTime > 0 ? 0.28 : 0)
-        runner.alpha = run.recoveryTime > 0 ? 0.64 : 1
+        runner.alpha = impactRemaining > 0 ? CGFloat(max(0.15, impactRemaining / 0.30)) :
+            (respawnRemaining > 0 ? CGFloat(max(0.35, 1 - respawnRemaining / 0.30)) : (run.recoveryTime > 0 ? 0.80 : 1))
         if lastSkillAvailability != run.canUseSkill {
             lastSkillAvailability = run.canUseSkill
             onSkillAvailability?(run.canUseSkill)
         }
-        runner.position = CGPoint(x: (x - offset) * scale, y: floor + CGFloat(run.position.y) * scale)
-        let frame = run.phase != .running ? 0 : (run.grounded ? 1 + Int(abs(time) * 10) % 2 : 3)
+        runner.position = CGPoint(x: (x - offset) * scale, y: floor + CGFloat(displayed.y) * scale)
+        let frame = motion == .idle ? 0 : (run.grounded ? 1 + Int(abs(time) * 10) % 2 : 3)
         runner.texture = textures[frame]
         feedback.shield(active: run.shield && run.phase == .running, at: worldPoint(run.position))
-        feedback.trail(at: worldPoint(run.position), hero: feedbackHero, motion: motion, facing: 1, time: time)
+        feedback.trail(at: worldPoint(displayed), hero: feedbackHero, motion: motion, facing: 1, time: time)
         drawBackground(scale: scale)
         drawHUD(time: time, scale: scale)
 
@@ -308,6 +348,10 @@ final class EndlessScene: SKScene {
     }
 
     private func publish() {
+        // Persist first, even when the player immediately backgrounds or
+        // retries before the game-over panel is presented.
+        onRecord?(run.score)
+        guard impactRemaining == 0 else { return }
         guard run.phase != lastPhase || run.score != lastScore else { return }
         lastPhase = run.phase
         lastScore = run.score

@@ -11,17 +11,16 @@ final class EndlessViewController: UIViewController, PauseableGame {
     private let titleLabel = UILabel()
     private let result = UILabel()
     private let button = UIButton(type: .system)
+    private let mainMenu = UIButton(type: .system)
     private let jump = EndlessJumpButton(type: .system)
     private let ability = EndlessJumpButton(type: .system)
-    private let store: EndlessRecording
-    private let character: RunCharacter
     private var gamePaused = false
     private var phase: EndlessPhase?
     private var bestScore = 0
+    private var recordTracker: EndlessBestScore
 
     init(character: RunCharacter, store: EndlessRecording) {
-        self.store = store
-        self.character = character
+        recordTracker = EndlessBestScore(character: character, store: store)
         scene = EndlessScene(character: character, seed: UInt64.random(in: UInt64.min...UInt64.max))
         super.init(nibName: nil, bundle: nil)
     }
@@ -54,6 +53,9 @@ final class EndlessViewController: UIViewController, PauseableGame {
         score.accessibilityIdentifier = "endless.hud"
         jump.accessibilityIdentifier = "endless.jump"
         button.accessibilityIdentifier = "endless.primary"
+        result.accessibilityIdentifier = "endless.result"
+        titleLabel.accessibilityIdentifier = "endless.title"
+        mainMenu.accessibilityIdentifier = "endless.exit"
         score.font = .systemFont(ofSize: 18, weight: .semibold)
         score.adjustsFontSizeToFitWidth = true
         score.minimumScaleFactor = 0.72
@@ -82,7 +84,9 @@ final class EndlessViewController: UIViewController, PauseableGame {
         result.font = .preferredFont(forTextStyle: .body)
         ModeSelectionViewController.configure(button, title: "")
         button.addTarget(self, action: #selector(primary), for: .touchUpInside)
-        [titleLabel, result, button].forEach { panel.addArrangedSubview($0) }
+        ModeSelectionViewController.configure(mainMenu, title: L("pause.exit"))
+        mainMenu.addTarget(self, action: #selector(exitToMenu), for: .touchUpInside)
+        [titleLabel, result, button, mainMenu].forEach { panel.addArrangedSubview($0) }
         panel.axis = .vertical
         panel.spacing = 10
         panel.isLayoutMarginsRelativeArrangement = true
@@ -112,6 +116,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
         ])
         scene.scaleMode = .resizeFill
         scene.onChange = { [weak self] phase, score in self?.update(phase: phase, points: score) }
+        scene.onRecord = { [weak self] points in self?.record(points) }
         scene.onSkillAvailability = { [weak self] ready in
             self?.ability.alpha = ready ? 1 : 0.48
         }
@@ -148,8 +153,9 @@ final class EndlessViewController: UIViewController, PauseableGame {
         guard phase != self.phase else { return }
         self.phase = phase
         gamepad.discardHeldInput()
-        if phase == .ready { bestScore = store.best(for: character) }
-        if phase == .finished { bestScore = store.record(points, for: character) }
+        if phase == .ready { bestScore = recordTracker.best }
+        if phase == .finished { record(points) }
+        mainMenu.isHidden = phase != .finished
         jump.isHidden = phase != .running
         ability.isHidden = phase != .running
         panel.isHidden = phase == .running
@@ -163,8 +169,18 @@ final class EndlessViewController: UIViewController, PauseableGame {
             titleLabel.text = L("endless.finish")
             result.text = scene.summaryText + "\n" + String.localizedStringWithFormat(L("endless.best"), bestScore.formatted())
             button.setTitle(L("lost.retry"), for: .normal)
-            if !gamePaused { GameAudio.shared.play(.finished) }
+            // Death audio comes from the scene’s actual impact, not the result panel.
         }
+    }
+
+    private func record(_ points: Int) {
+        bestScore = recordTracker.observe(points)
+    }
+
+    @objc private func exitToMenu() {
+        guard phase == .finished else { return }
+        if let container = parent as? PlayModeContainer { container.exitGame() }
+        else { dismiss(animated: false) }
     }
 
     var needsRestartConfirmation: Bool { false }

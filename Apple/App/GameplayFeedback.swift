@@ -219,6 +219,15 @@ final class GameplayFeedback {
               count: shieldAbsorbed ? 8 : 5, travel: 25, star: shieldAbsorbed)
     }
 
+    /// A contrasting mint/amber ring marks a safe return, never a hit.
+    func respawn(at feet: CGPoint) {
+        let center = point(feet, y: 22)
+        let color = tint(0xBCEFC8)
+        pulse(at: center, color: color, radius: 27, expansion: 1.7)
+        burst(at: center, color: tint(0xFFF1B0), radius: 3.2,
+              count: 6, travel: 23, star: true)
+    }
+
     func combo(at location: CGPoint, combo: Int) {
         guard combo > 0 else { return }
         let center = point(location, y: 33)
