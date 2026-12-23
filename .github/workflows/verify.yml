@@ -1,6 +1,7 @@
 name: Verify game
 on:
   push:
+    branches-ignore: [qa/rex-build5-mobile-a0b11cf]
   pull_request:
 
 permissions:
