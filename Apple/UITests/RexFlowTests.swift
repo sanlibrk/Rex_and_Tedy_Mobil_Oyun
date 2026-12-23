@@ -107,6 +107,41 @@ final class RexFlowTests: XCTestCase {
         pauseAndExit()
     }
 
+    /// The real cold-launch scene must automatically reach the menu. Verify
+    /// both persisted switches through the actual settings UI, not hidden
+    /// launch arguments or a test-only entry point.
+    func testColdLaunchAudioPreferencesSurviveRelaunch() {
+        tap("menu.audio", timeout: 15)
+        let effects = app.buttons["audio.effects"]
+        let music = app.buttons["audio.music"]
+        XCTAssertTrue(effects.waitForExistence(timeout: 8))
+        XCTAssertTrue(music.exists)
+        let initialEffects = effects.label
+        let initialMusic = music.label
+        effects.tap()
+        XCTAssertNotEqual(effects.label, initialEffects)
+        XCTAssertEqual(music.label, initialMusic)
+        music.tap()
+        XCTAssertNotEqual(music.label, initialMusic)
+        let savedEffects = effects.label
+        let savedMusic = music.label
+        tap("audio.close")
+        app.terminate()
+        app.launch()
+        tap("menu.audio", timeout: 15)
+        XCTAssertTrue(effects.waitForExistence(timeout: 8))
+        XCTAssertEqual(effects.label, savedEffects)
+        XCTAssertEqual(music.label, savedMusic)
+        // Restore settings so storefront captures and other scenarios are
+        // independent of test execution order.
+        effects.tap()
+        music.tap()
+        XCTAssertEqual(effects.label, initialEffects)
+        XCTAssertEqual(music.label, initialMusic)
+        tap("audio.close")
+        XCTAssertTrue(app.buttons["menu.story"].waitForExistence(timeout: 10))
+    }
+
     /// Each scenario is selected through the normal chapter menu after the
     /// runner seeds fictional unlocked progress/checkpoints on this simulator.
     func testCaptureMechanicsFromLocalCheckpoints() {

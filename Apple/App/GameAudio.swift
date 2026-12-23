@@ -1,18 +1,46 @@
 import AVFoundation
+import UIKit
+import RexGameCore
 
 /// Original, synthesized audio. No network, licensed recording, microphone,
 /// or audio asset is required. Ambient playback respects system silent mode.
 @MainActor
 final class GameAudio {
-    enum Cue: Hashable { case jump, completed, finished, pickup, fire }
+    enum Cue: Hashable { case jump, completed, finished, pickup, fire, startup }
+    private enum Mode: Equatable { case idle, startup, menu, gameplay, pausedGameplay }
+    private enum Track: Hashable, Sendable { case menu, gameplay }
     static let shared = GameAudio()
     private let effectsKey = "game.settings.soundOn.v1"
     private let musicKey = "game.settings.musicOn.v1"
     private var clips: [Cue: AVAudioPlayer] = [:]
-    private var music: AVAudioPlayer?
-    private var musicLoading = false
-    private var gameplayActive = false
+    private var tracks: [Track: AVAudioPlayer] = [:]
+    private var loading: Set<Track> = []
+    private var mode: Mode = .idle
+    private var foreground = false
+    private var interrupted = false
+    private var startupPlayed = false
     private var configured = false
+    // This process-lifetime singleton owns the observers. The explicit main
+    // queue and main-actor closures also handle framework notifications safely.
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        foreground = UIApplication.shared.applicationState == .active
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.resigned() }
+            },
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.activated() }
+            },
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in
+                guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+                let options = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                Task { @MainActor [weak self] in self?.interruption(type: type, options: options) }
+            }
+        ]
+    }
 
     /// Legacy sound preference remains the effects preference. A previously
     /// muted installation also starts with music muted until chosen explicitly.
@@ -32,26 +60,92 @@ final class GameAudio {
         get { UserDefaults.standard.object(forKey: musicKey) as? Bool ?? enabled }
         set {
             UserDefaults.standard.set(newValue, forKey: musicKey)
-            if newValue { startMusicIfAppropriate() }
-            else { music?.pause() }
+            if newValue { refreshPlayback() }
+            else { pauseTracks() }
         }
     }
 
+    /// Called once by the real startup screen. Effects, not background
+    /// music, control the short brand chime; a muted installation stays muted.
+    func beginStartup() {
+        mode = .startup
+        refreshPlayback()
+    }
+
+    func beginMenu() {
+        if mode != .menu {
+            stopEffects()
+            if let player = tracks[.gameplay] {
+                player.stop()
+                player.currentTime = 0
+            }
+        }
+        mode = .menu
+        refreshPlayback()
+    }
+
+    func stopMenu() {
+        guard mode == .menu else { return }
+        mode = .idle
+        tracks[.menu]?.pause()
+    }
+
     func beginGameplay() {
-        gameplayActive = true
-        startMusicIfAppropriate()
+        if mode != .gameplay {
+            stopEffects()
+            tracks[.menu]?.pause()
+        }
+        mode = .gameplay
+        refreshPlayback()
     }
 
     func pauseGameplay() {
-        gameplayActive = false
+        guard mode == .gameplay || mode == .pausedGameplay else { return }
+        mode = .pausedGameplay
         stopEffects()
-        music?.pause()
+        pauseTracks()
     }
 
     func endGameplay() {
+        // A disappearing game may report its exit *after* the menu has
+        // appeared. Never stop the menu's music in that late callback.
+        guard mode == .gameplay || mode == .pausedGameplay else { return }
         pauseGameplay()
-        music?.stop()
-        music?.currentTime = 0
+        mode = .idle
+        tracks[.gameplay]?.stop()
+        tracks[.gameplay]?.currentTime = 0
+    }
+
+    private var canPlay: Bool {
+        foreground && !interrupted && UIApplication.shared.applicationState == .active
+    }
+
+    private func resigned() {
+        foreground = false
+        pauseTracks()
+        stopEffects()
+    }
+
+    private func activated() {
+        foreground = true
+        interrupted = false
+        refreshPlayback()
+    }
+
+    private func interruption(type value: UInt, options: UInt) {
+        guard let type = AVAudioSession.InterruptionType(rawValue: value) else { return }
+        if type == .began {
+            interrupted = true
+            pauseTracks()
+            stopEffects()
+        } else if type == .ended {
+            interrupted = !AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
+            if !interrupted { refreshPlayback() }
+        }
+    }
+
+    private func pauseTracks() {
+        for player in tracks.values { player.pause() }
     }
 
     private func stopEffects() {
@@ -67,34 +161,52 @@ final class GameAudio {
         configured = true
     }
 
-    private func startMusicIfAppropriate() {
-        guard gameplayActive, musicEnabled else { return }
+    private var desiredTrack: Track? {
+        guard canPlay && musicEnabled else { return nil }
+        switch mode {
+        case .menu: return .menu
+        case .gameplay: return .gameplay
+        default: return nil
+        }
+    }
+
+    private func refreshPlayback() {
+        if canPlay && mode == .startup && !startupPlayed {
+            startupPlayed = true
+            play(.startup)
+        }
+        let requested = desiredTrack
+        for (track, player) in tracks where track != requested { player.pause() }
+        guard let track = requested else { return }
         configureSession()
-        if let music {
-            if !music.isPlaying { music.play() }
+        if let player = tracks[track] {
+            if !player.isPlaying { player.play() }
             return
         }
-        guard !musicLoading else { return }
-        musicLoading = true
-        // Compose PCM off the UI thread. If a player pauses or leaves before it
-        // finishes, the completion rechecks state rather than starting audio.
+        guard loading.insert(track).inserted else { return }
+        // Synthesise off the main thread; a request can outlive the screen
+        // that started it. Only the still-current track may begin playing.
         Task { [weak self] in
             let data = await Task.detached(priority: .utility) {
-                GameAudio.musicWave()
+                switch track {
+                case .menu: return BrandAudio.menuWave()
+                case .gameplay: return GameAudio.musicWave()
+                }
             }.value
             guard let self else { return }
-            self.musicLoading = false
+            self.loading.remove(track)
             guard let player = try? AVAudioPlayer(data: data) else { return }
             player.numberOfLoops = -1
-            player.volume = 0.34
+            player.volume = track == .menu ? 0.42 : 0.34
             player.prepareToPlay()
-            self.music = player
-            if self.gameplayActive && self.musicEnabled { player.play() }
+            self.tracks[track] = player
+            if self.desiredTrack == track { player.play() }
         }
     }
 
     func play(_ cue: Cue) {
-        guard gameplayActive, enabled else { return }
+        guard canPlay, enabled,
+              (cue == .startup ? mode == .startup : mode == .gameplay) else { return }
         configureSession()
         if clips[cue] == nil {
             let tones: [(Double, Double)] = {
@@ -104,9 +216,10 @@ final class GameAudio {
                 case .fire: return [(175, 0.075), (118, 0.055)]
                 case .completed: return [(440, 0.075), (554, 0.070), (660, 0.105), (880, 0.200)]
                 case .finished: return [(520, 0.090), (395, 0.130)]
+                case .startup: return []
                 }
             }()
-            clips[cue] = try? AVAudioPlayer(data: Self.cueWave(tones))
+            clips[cue] = try? AVAudioPlayer(data: cue == .startup ? BrandAudio.startupWave() : Self.cueWave(tones))
             clips[cue]?.prepareToPlay()
         }
         clips[cue]?.currentTime = 0

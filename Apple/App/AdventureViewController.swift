@@ -254,8 +254,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         narration.isHidden = false
         runCounters.isHidden = false
         controls.isHidden = false
-        relaySwapButton?.isHidden = !scene.roomObjective.isRelay
-        fireButton?.isHidden = scene.roomObjective.isRelay || scene.roomObjective.isCargo
+        relaySwapButton?.isHidden = scene.roomObjective.isBridgeRepair
+        fireButton?.isHidden = scene.roomObjective.isCargo
+        fireButton?.isEnabled = true
+        fireButton?.alpha = 1
         panel.isHidden = true
         if phase == .intro || phase == .lost || phase == .finished { gamepad.discardHeldInput() }
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
@@ -272,17 +274,13 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
                 scene.begin()
                 return
             }
-            if let key = scene.roomObjective.introKey {
-                let details = scene.roomObjective.hintKey.map(L) ?? L("story.intro")
-                let body = roomLabel() + " • " + details
-                showPanel(L(key), body, L("story.room.continue")) { [weak self] in self?.scene.begin() }
-                return
-            }
             let first = stage.id == StoryCampaign.first.id
             let chapter = String.localizedStringWithFormat(L("story.level"), stage.id.number.formatted())
                 + " • " + L(stage.titleKey)
-            showPanel(first ? L("intro.title") : chapter, first ? L("intro.body") : L(stage.titleKey + ".intro"),
-                      L("intro.start")) { [weak self] in self?.scene.begin() }
+            let story = first ? L("intro.body") : L(stage.titleKey + ".intro")
+            let tactic = scene.roomObjective.hintKey.map(L)
+            showPanel(first ? L("intro.title") : chapter,
+                      story + (tactic.map { "\n\n" + $0 } ?? ""), L("intro.start")) { [weak self] in self?.scene.begin() }
         case .findButton: roomHint(scene.roomObjective.hintKey ?? "hint.button")
         case .findPlank: roomHint("hint.plank")
         case .repairBridge: roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
@@ -339,9 +337,11 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     }
 
     func updateRelayHUD(hero: RelayHero, expected: RelayHero?) {
-        guard scene.roomObjective.isRelay else { return }
         relaySwapButton?.setTitle(hero == .rex ? "R ⇄ T" : "T ⇄ R", for: .normal)
         relaySwapButton?.accessibilityValue = hero == .rex ? "Rex" : "Teddy"
+        fireButton?.isEnabled = hero == .rex
+        fireButton?.alpha = hero == .rex ? 1 : 0.38
+        guard scene.roomObjective.isRelay else { return }
         if let expected {
             hint(roomLabel() + " • " + L(scene.roomObjective.hintKey ?? "story.room.relay.hint") + " • " + (expected == .rex ? "Rex" : "Teddy"))
         } else {

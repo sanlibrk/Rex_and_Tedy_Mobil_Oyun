@@ -1,28 +1,29 @@
 <div align="center">
   <img src="assets/branding/app-icon.png" width="128" alt="Rex ve Teddy: Oyunun simgesi">
   <h1>Rex and Teddy 1: Kayıp Düğme</h1>
-  <p><strong>Rayların izini sür. Düğmeleri topla. Teddy’yi eve getir.</strong></p>
-  <p>iPhone ve iPad için iki modlu bir 2D platform oyunu</p>
-  <p><strong>0.1.0 · Apple incelemesine gönderildi · 12 Aralık 2026</strong></p>
+  <p><strong>Ay Düğmesi’nin parçalarını bul. İki kahramanı kullan. Oyuncakları eve ulaştır.</strong></p>
+  <p>iPhone, iPad ve diğer uyumlu Apple platformları hedefli iki modlu 2D platform oyunu</p>
+  <p><strong>0.1.0 (4) · Geliştirme adayı · Henüz yayımlanmadı</strong></p>
   <p><a href="#oynanış">Oynanış</a> · <a href="#geliştirme">Geliştirme</a> · <a href="#english">English</a></p>
 </div>
 
 ## Oynanış
 
-Gece kontrolden çıkan bir oyuncak tren Teddy’yi tünele götürür. Rex, Teddy’nin bilerek bıraktığı düğmeleri takip eder. Kurtarma yolu oyuncak odasından yastık ormanına, oradan da gece istasyonuna uzanır.
+Ay Düğmesi kırıldığında gece treni karanlığa gömülür. Rex ilk bölümde Teddy’yi bulur; birlikte ışık parçalarını toplayarak mahsur kalan oyuncakları kurtarmak ve eve giden treni çalıştırmak için üç dünyayı geçerler.
 
 | Mod | Nasıl oynanır? |
 | --- | --- |
-| **Hikâye** | Üç dünyada 30 bölüm ve 315 bağlantılı oda. Hareketli platformları geç, köprüleri onar, kurmalı bekçiden kaç ve sinyal kulübesinde Teddy’ye ulaş. |
-| **Sonsuz Koşu** | Rex veya Teddy ile giderek hızlanan parkurda engelleri aş, bonusları topla ve cihazında kayıtlı en iyi skorunu geç. |
+| **Hikâye** | Üç dünyada 30 bölüm ve 96 bağlantılı oda. Teddy’nin yüksek sıçraması, Rex’in ateşi ve ağırlık itmesi; zamanlı geçitler, hareketli platformlar, kovalamacalar ve muhafız finalleri. |
+| **Sonsuz Koşu** | Rex ile atıl, Teddy ile havada süzül. Değişken engel dizileri, üç can, kristal enerjisi, seri çarpanı ve değişen üç dünya ile kişisel skorunu geliştir. |
 
 - **Düğmeler ve yıldızlar:** Topladığın düğmeler ve bitirme süren en fazla 3 yıldız kazandırır. Sonraki bölüm için en az 1 yıldız gerekir; en iyi sonucun bölüm seçiminde görünür.
-- **Rex’in ateşi:** Fenerleri yakar, engelleri temizler ve kasaları kırar. Kasalardan kısa süreli kalkan ya da ek hava sıçraması çıkabilir.
+- **İki kahraman:** Teddy yüksek mekanizmalara ulaşır; Rex alev işaretlerini yakar, ağır sandıkları iter. Her odada üç farklı parça geçici güç sağlar.
+- **Can ve kontrol noktası:** İlk iki kayıpta oda başına dön, üçüncüde bölümü üç canla yeniden başlat.
 - **Çevrimdışı:** İki mod da internet bağlantısı ve hesap olmadan oynanır. İlerleme, yıldızlar ve rekorlar cihazda saklanır.
 
 ## İlk sürüm
 
-**0.1.0 (1)**, iPhone ve iPad için ücretsiz ve reklamsız olarak incelemeye gönderildi. Henüz App Store’da değil. Oyun yatay oynanır; paket iOS ve iPadOS **15.0** veya üstünü hedefler. Eski cihazlarda performans henüz fiziksel cihazla doğrulanmadı.
+**0.1.0 (1)**, 12 Aralık’ta incelemeye gönderildi ve reddedildi. Build 3 test geri bildiriminden sonra Build 4 geliştirme adayı hazırlandı; yeni fiziksel cihaz onayı ve mağaza gönderimi bekleniyor. Oyun yatay oynanır; paket iOS ve iPadOS **15.0** veya üstünü hedefler. Eski cihazlarda performans henüz fiziksel cihazla doğrulanmadı.
 
 **Diller:** Türkçe, İngilizce, Almanca, Fransızca, İtalyanca, İspanyolca, Rusça ve Arapça.
 
@@ -34,8 +35,8 @@ Swift ile yazılan oyun kuralları, SpriteKit sahnelerinden ayrı tutulur. Çeki
 2. **RexAndTeddy** şemasını ve bir iPhone veya iPad simülatörünü seçip çalıştır.
 3. Çekirdek testlerini depo kökünde `swift test` ile çalıştır.
 
-[Oyun tasarımı](docs/game-design.md) · [Mimari](docs/architecture.md) · [Yayın ve test notları](docs/release-checklist.md) · [Gizlilik politikası](docs/privacy-policy.md) · [Destek](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/issues)
+[Build 4 revizyonu ve doğrulama planı](docs/quality-rework-build4.md) · [Oyun tasarımı](docs/game-design.md) · [Mimari](docs/architecture.md) · [Yayın ve test notları](docs/release-checklist.md) · [Gizlilik politikası](docs/privacy-policy.md) · [Destek](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/issues)
 
 ## English
 
-**Rex and Teddy 1: The Lost Button** is a landscape 2D platformer for iPhone and iPad, developed by Burak Şanlı. Follow Teddy’s trail through a 30-level story campaign, then play as either character in Endless Run. Both modes work offline without an account. The free, ad-free first build was submitted to App Review on December 12, 2026.
+**Rex and Teddy 1: The Lost Button** is a landscape 2D platformer for iPhone and iPad, developed by Burak Şanlı. Find Teddy, then restore the Moon Button together through a 30-chapter story campaign with complementary character abilities. Play as either character in Endless Run. Both modes work offline without an account. The free, ad-free first build was submitted on December 12, 2026 and rejected. Build 4 is a development candidate; native checks and two-phone acceptance are pending.

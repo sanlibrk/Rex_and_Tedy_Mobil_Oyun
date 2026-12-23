@@ -3,18 +3,23 @@
 "control.repair" = "Réparer";
 "control.repair.label" = "Réparer le pont";
 "control.jump" = "Sauter";
-"intro.title" = "Rex and Teddy : Le bouton perdu";
-"intro.body" = "Quand le gardien mécanique est tombé en panne, le train de nuit est parti. Teddy est resté coincé dans la cabine et a laissé le bouton de lune à Rex. Sa lumière appelle son écho aux passages d’équipe. Suis les indices, apaise les machines et réunis les amis.";
+"intro.title" = "Rex et Teddy : Le bouton perdu";
+
+"intro.body" = "Quand le bouton de lune s’est brisé, le train de nuit s’est éteint. Retrouve Teddy, rassemblez les fragments de lumière et réparez le chemin du retour.";
+
 "intro.start" = "Commencer l’aventure";
-"hint.button" = "Suis les rails pour trouver le bouton de Teddy.";
+"hint.button" = "Suis les traces du bouton de lune.";
+
 "hint.plank" = "Saute sur les caisses pour récupérer la pièce du pont.";
 "hint.repair" = "Approche-toi du pont et touche « Réparer ».";
 "hint.escape" = "Cours ! Saute par-dessus les trous.";
 "lost.title" = "On réessaie !";
 "lost.body" = "Rex t’attend. Tu peux recommencer gratuitement.";
 "lost.retry" = "Réessayer";
-"finished.title" = "Teddy est sauvé !";
-"finished.body" = "Rex a ouvert le dernier signal et libéré Teddy. Sur le chemin du retour, une petite lumière a clignoté au bout du tunnel.";
+"finished.title" = "La lumière est de retour !";
+
+"finished.body" = "Rex et Teddy ont réuni la lumière, sauvé les jouets bloqués et remis le train en marche.";
+
 "finished.replay" = "Rejouer";
 
 /* Mode selector, story navigation and endless run. */
@@ -23,7 +28,7 @@
 "mode.best" = "%1$@ : %2$@";
 "mode.home" = "Menu";
 "endless.points" = "Score : %@";
-"endless.tip" = "↑ Sauter, ↓/✦ glisser ou charger. Rex franchit les portes bleues, Teddy saute par-dessus. Clavier : Espace / ↓. Manette : A / B ou X.";
+"endless.tip" = "↑ Sauter, ↓/✦ capacité. Rex fonce ; Teddy plane en l’air. ◆ Les cristaux soignent ou protègent. Franchis les obstacles sans faute pour multiplier les points. Clavier : Espace / ↓. Manette : A / B.";
 "endless.skill" = "Glisser / charger";
 "endless.best" = "Record personnel : %@";
 "endless.start" = "Lancer la course";
@@ -66,28 +71,35 @@
 /* Story room objectives and chapter endings. */
 "story.room.number" = "Salle %1$@ sur %2$@";
 "story.room.continue" = "Entrer dans la salle";
-"story.room.clues.title" = "La piste de Teddy";
+"story.room.clues.title" = "Traces du bouton de lune";
+
 "story.room.clues.hint" = "Suis les indices lumineux dans l’ordre, puis trouve la sortie.";
 "story.room.ferry.title" = "Un passage mobile";
 "story.room.ferry.hint" = "Saute sur la plateforme mobile et laisse-la te faire traverser.";
 "story.room.switches.title" = "Le passage caché";
 "story.room.switches.hint" = "Actionne les leviers lumineux dans l’ordre pour ouvrir le passage.";
 "story.room.switches.control" = "Tirer";
-"story.world.1.ending" = "Teddy n’a pas perdu le bouton. Elle l’a laissé près des rails pour que Rex retrouve sa piste vers la Forêt de coussins.";
-"story.world.2.ending" = "De l’intérieur, Teddy actionne le levier et ouvre le passage. Rex peut enfin rejoindre la Gare nocturne.";
-"story.world.3.ending" = "Rex a ouvert le dernier signal et libéré Teddy. Sur le chemin du retour, une petite lumière a clignoté au bout du tunnel.";
+"story.world.1.ending" = "Les amis ont réparé la première lumière. Le chemin vers la forêt apparaît.";
 
-"story.score.metrics" = "Boutons : %1$@/%2$@ · Temps : %3$@";
+"story.world.2.ending" = "Les lumières de la forêt brillent à nouveau. Ensemble, ils trouvent les rails de la gare.";
+
+"story.world.3.ending" = "La dernière lumière brille. Les jouets rentrent chez eux en sécurité.";
+
+"story.score.metrics" = "Fragments : %1$@/%2$@ · Temps : %3$@";
+
 "story.score.stars" = "%1$@ étoile(s) sur 3";
 "story.score.notPassed" = "Aucune étoile gagnée";
-"story.score.minimum" = "Ramasse au moins %1$@ boutons pour ouvrir le niveau suivant.";
+"story.score.minimum" = "Collecte au moins %1$@ fragments pour débloquer le chapitre suivant.";
+
 "story.fire" = "Feu";
 "story.fire.hint" = "Touche Feu pour allumer la lanterne.";
-"story.power.hint" = "Casse la caisse et ramasse le bonus.";
+"story.power.hint" = "3 fragments distincts donnent une capacité temporaire. Les caisses peuvent aussi contenir des pouvoirs.";
+
 "story.chase.hint" = "Échappe au jouet mécanique !";
 
 "story.room.relay.title" = "Relais en équipe";
-"story.room.relay.hint" = "Change de héros au sol et actionne le prochain levier avec le bon personnage.";
+"story.room.relay.hint" = "Teddy saute vers les interrupteurs en hauteur ; Rex allume les marques de flamme. Change au sol avec ↔.";
+
 "story.room.relay.swap" = "Changer de héros";
 "story.room.relay.complete" = "Passage ouvert. Rejoins la sortie.";
 
@@ -102,69 +114,98 @@
 "story.room.guardian.hint" = "Évite les rayons et active les trois leviers avec le bon héros.";
 
 "story.room.cargo.title" = "Atelier des poids";
-"story.room.cargo.hint" = "Pousse chaque caisse numérotée sur la plaque correspondante. Saute par-dessus pour changer de côté.";
+"story.room.cargo.hint" = "Rex pousse les caisses numérotées sur les plaques correspondantes. Saute par-dessus pour atteindre l’autre côté.";
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "Première trace";
-"story.stage.1.1.intro" = "Après le train échappé, Rex trouve la première trace du bouton de lune de Teddy.";
+"story.stage.1.1.intro" = "Rex retrouve la trace de Teddy dans la salle de jeux sombre. Le premier fragment les réunira.";
+
 "story.stage.1.2" = "Secret du tiroir";
-"story.stage.1.2.intro" = "Rex cherche un indice et découvre l’atelier des poids.";
+"story.stage.1.2.intro" = "Teddy est de retour ! Ensemble, ils explorent le tiroir à la recherche de la première lumière.";
+
 "story.stage.1.3" = "Bobine perdue";
-"story.stage.1.3.intro" = "Un fil laissé par Teddy mène à un coin oublié.";
+"story.stage.1.3.intro" = "Un fil du bouton s’est pris dans une bobine oubliée.";
+
 "story.stage.1.4" = "Sous le bureau";
-"story.stage.1.4.intro" = "Le gardien approche; Rex suit la trace vers une sortie.";
+"story.stage.1.4.intro" = "Le bruit sous le bureau vient de la machine qui a bloqué les jouets.";
+
 "story.stage.1.5" = "Atelier des poids";
-"story.stage.1.5.intro" = "Les jouets sont dispersés; chaque pièce doit retrouver sa place.";
+"story.stage.1.5.intro" = "Les amis avancent entre les pièces lourdes de l’atelier.";
+
 "story.stage.1.6" = "Sablier";
-"story.stage.1.6.intro" = "Alors que la lune pâlit, Rex apprend le rythme des passages.";
+"story.stage.1.6.intro" = "Le rythme du sablier cache le secret du passage sombre.";
+
 "story.stage.1.7" = "Engrenages";
-"story.stage.1.7.intro" = "Les anciennes machines se réveillent et renforcent le signal de Teddy.";
+"story.stage.1.7.intro" = "Relancez les anciens engrenages et approchez de la première lumière.";
+
 "story.stage.1.8" = "Étagères inversées";
-"story.stage.1.8.intro" = "Tout est renversé; Rex doit repenser chaque mouvement.";
+"story.stage.1.8.intro" = "Le chemin change sur les étagères renversées. Explorez sans vous presser.";
+
 "story.stage.1.9" = "Fenêtre de lune";
-"story.stage.1.9.intro" = "Le reflet montre pour la première fois l’écho de Teddy.";
+"story.stage.1.9.intro" = "La fenêtre lunaire révèle ce qui manque à la première lumière.";
+
 "story.stage.1.10" = "Gardien des jouets";
-"story.stage.1.10.intro" = "Apaise le gardien mécanique et ouvre la route de la forêt.";
+"story.stage.1.10.intro" = "Apaisez le gardien des jouets et éclairez le chemin de la forêt.";
+
 "story.stage.2.1" = "Sentier doux";
-"story.stage.2.1.intro" = "Dans la forêt d’oreillers, l’écho du bouton relie les amis.";
+"story.stage.2.1.intro" = "De nouvelles traces lumineuses apparaissent sur le sentier moelleux.";
+
 "story.stage.2.2" = "Chemins noués";
-"story.stage.2.2.intro" = "Place correctement les poids entre les sentiers.";
+"story.stage.2.2.intro" = "Démêlez les chemins pour permettre aux jouets de rentrer chez eux.";
+
 "story.stage.2.3" = "Colline du sommeil";
-"story.stage.2.3.intro" = "Le bon emplacement et le bon moment révèlent l’indice.";
+"story.stage.2.3.intro" = "Suivez prudemment la lumière sur la colline endormie.";
+
 "story.stage.2.4" = "Passage d’ombre";
-"story.stage.2.4.intro" = "Rex suit la marque de Teddy dans les ombres.";
+"story.stage.2.4.intro" = "Les ombres cachent l’ancien chemin. Les amis cherchent un autre passage.";
+
 "story.stage.2.5" = "Note du vent";
-"story.stage.2.5.intro" = "L’écho se renforce; se précipiter n’est pas toujours la solution.";
+"story.stage.2.5.intro" = "Le vent transporte les fragments vers le cœur de la forêt.";
+
 "story.stage.2.6" = "Pont d’oreillers";
-"story.stage.2.6.intro" = "Les talents différents des héros permettent de traverser.";
+"story.stage.2.6.intro" = "Le pont de coussins attend les deux héros.";
+
 "story.stage.2.7" = "Cloche nocturne";
-"story.stage.2.7.intro" = "Une cloche lointaine indique la gare.";
+"story.stage.2.7.intro" = "Une cloche lointaine révèle la gare de nuit abandonnée.";
+
 "story.stage.2.8" = "Couture perdue";
-"story.stage.2.8.intro" = "Range les pièces pour révéler un chemin oublié.";
+"story.stage.2.8.intro" = "Derrière la couture déchirée se cache un passage secret.";
+
 "story.stage.2.9" = "Clairière de lune";
-"story.stage.2.9.intro" = "Au cœur de la forêt, Teddy envoie un dernier signe.";
+"story.stage.2.9.intro" = "La dernière lumière de la forêt révèle le chemin des rails.";
+
 "story.stage.2.10" = "Gardien de la forêt";
-"story.stage.2.10.intro" = "Actionne trois commandes au bon moment pour ouvrir la route de la gare.";
+"story.stage.2.10.intro" = "Franchissez le gardien de la forêt et réparez le chemin de la gare.";
+
 "story.stage.3.1" = "Premier quai";
-"story.stage.3.1.intro" = "Rex suit le premier train de nuit et se rapproche de Teddy.";
+"story.stage.3.1.intro" = "Ils atteignent la gare. Des jouets bloqués attendent de l’aide sur les rails sombres.";
+
 "story.stage.3.2" = "Atelier des rails";
-"story.stage.3.2.intro" = "Remets les rails en ordre; la porte de la gare bouge.";
+"story.stage.3.2.intro" = "Trouvez la première liaison des rails pour préparer le retour.";
+
 "story.stage.3.3" = "Maison des signaux";
-"story.stage.3.3.intro" = "Teddy montre le passage sûr grâce à la lune.";
+"story.stage.3.3.intro" = "La lune révèle le passage sûr marqué.";
+
 "story.stage.3.4" = "Train en retard";
-"story.stage.3.4.intro" = "Le signal récompense un mouvement bien choisi.";
+"story.stage.3.4.intro" = "Avancez au bon moment quand le signal s’allume.";
+
 "story.stage.3.5" = "Wagon brisé";
-"story.stage.3.5.intro" = "Replace les pièces pour comprendre le blocage.";
+"story.stage.3.5.intro" = "Le fragment manquant est derrière le passage de service verrouillé.";
+
 "story.stage.3.6" = "Service de nuit";
-"story.stage.3.6.intro" = "La gare s’anime; Rex doit avancer avec prudence.";
+"story.stage.3.6.intro" = "Les machines de la gare redémarrent. Attention aux dangers.";
+
 "story.stage.3.7" = "Tunnel des murmures";
-"story.stage.3.7.intro" = "Quand les héros trouvent leur rythme commun, le passage s’ouvre.";
+"story.stage.3.7.intro" = "Rex et Teddy approchent de la solution des derniers signaux.";
+
 "story.stage.3.8" = "Aiguillage du retour";
-"story.stage.3.8.intro" = "Les directions changent; suis le signal de Teddy.";
+"story.stage.3.8.intro" = "Suivez les fragments à travers les voies changeantes.";
+
 "story.stage.3.9" = "Dernier signal";
-"story.stage.3.9.intro" = "La dernière trace mène à la cabine fermée.";
+"story.stage.3.9.intro" = "Le dernier fragment indique le quai des jouets bloqués.";
+
 "story.stage.3.10" = "Retrouvailles";
-"story.stage.3.10.intro" = "Apaise le dernier gardien, réunis les signaux et retrouve Teddy.";
+"story.stage.3.10.intro" = "Apaisez le dernier gardien, réunissez la lumière et ramenez les jouets chez eux.";
 
 /* Accessible menu and independent local audio controls. */
 "mode.tagline" = "Pars à l’aventure ou bats ton record de course infinie.";
@@ -175,3 +216,18 @@
 "audio.musicOn" = "Musique : activée";
 "audio.musicOff" = "Musique : désactivée";
 "story.world.progress" = "%1$@ niveaux terminés sur %2$@";
+"story.journey.pick" = "Retrouvez ensemble la lumière et le chemin du retour.";
+"story.journey.total" = "%1$@ / %2$@ chapitres · %3$@ étoiles";
+"story.journey.world.1" = "Retrouve Teddy dans la salle de jeux et rétablis la première lumière.";
+"story.journey.world.2" = "Relie les chemins de la forêt et suis la lumière de lune.";
+"story.journey.world.3" = "Répare les rails de la gare et sauve les jouets bloqués.";
+"story.stage.1.1.ending" = "Rex et Teddy sont réunis ! Ils promettent de retrouver les fragments du bouton de lune et de ramener le train des jouets.";
+"endless.status.v2" = "%@ cœurs, %@ énergie cristalline, multiplicateur %@";
+"endless.summary.v2" = "Obstacles franchis : %@ · Meilleure série : %@ · Cristaux : %@";
+"endless.distance.v2" = "%@ m";
+"endless.feedback.crystal" = "Énergie cristalline";
+"endless.feedback.chain" = "Parfaitement franchi !";
+"endless.feedback.heart" = "Cœur récupéré !";
+"endless.feedback.shield" = "Bouclier prêt !";
+"endless.feedback.shieldSpent" = "Bouclier utilisé !";
+"endless.feedback.damage" = "Cœur perdu";

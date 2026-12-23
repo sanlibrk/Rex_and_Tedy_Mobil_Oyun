@@ -3,18 +3,23 @@
 "control.repair" = "Onar";
 "control.repair.label" = "Köprüyü onar";
 "control.jump" = "Zıpla";
-"intro.title" = "Rex and Teddy: Kayıp Düğme";
-"intro.body" = "Kurmalı istasyon bekçisi bozulunca gece treni yola çıktı. Teddy sinyal kulübesinde mahsur kaldı ve ay düğmesini Rex’e bıraktı. Düğmenin ışığı ekip geçitlerinde Teddy’nin yankısını çağırabiliyor. İzleri birleştir, makineleri sakinleştir ve iki arkadaşı yeniden buluştur.";
+"intro.title" = "Rex ve Teddy: Kayıp Düğme";
+
+"intro.body" = "Gece treni karanlığa gömülürken Ay Düğmesi kırıldı. Teddy'yi bul, onunla birlikte ışık parçalarını topla ve eve giden yolu onar.";
+
 "intro.start" = "Maceraya başla";
-"hint.button" = "Teddy’nin düğmesini bulmak için rayları takip et.";
+"hint.button" = "Ay Düğmesi'nin izlerini takip et.";
+
 "hint.plank" = "Köprü parçasını almak için sandıkların üzerine zıpla.";
 "hint.repair" = "Köprünün yanına git ve Onar’a dokun.";
 "hint.escape" = "Koş! Boşlukların üzerinden zıpla.";
 "lost.title" = "Bir daha deneyelim!";
 "lost.body" = "Rex seni bekliyor. Ücretsiz olarak baştan başlayabilirsin.";
 "lost.retry" = "Tekrar dene";
-"finished.title" = "Teddy kurtuldu!";
-"finished.body" = "Rex son sinyali açtı ve Teddy’yi kilitli kulübeden kurtardı. Eve dönerlerken tünelin ucunda küçük bir ışık yanıp söndü.";
+"finished.title" = "Işık geri döndü!";
+
+"finished.body" = "Rex ve Teddy ay ışığını birleştirdi, mahsur kalan oyuncakları kurtardı ve eve giden treni çalıştırdı.";
+
 "finished.replay" = "Tekrar oyna";
 
 /* Mode selector, story navigation and endless run. */
@@ -23,7 +28,7 @@
 "mode.best" = "%1$@: %2$@";
 "mode.home" = "Menü";
 "endless.points" = "Puan: %@";
-"endless.tip" = "↑ Zıpla, ↓/✦ kay veya güç kullan. Rex mavi kapıyı aşar, Teddy üstünden zıplar. Klavye: Boşluk / ↓. Kumanda: A / B veya X.";
+"endless.tip" = "↑ Zıpla, ↓/✦ yetenek. Rex atılır, Teddy havada süzülür. ◆ Kristal biriktir: can veya kalkan. Engelleri temiz geç, çarpanı artır. Klavye: Boşluk / ↓. Kumanda: A / B.";
 "endless.skill" = "Kay / güç kullan";
 "endless.best" = "Kişisel rekor: %@";
 "endless.start" = "Koşuya başla";
@@ -66,28 +71,35 @@
 /* Story room objectives and chapter endings. */
 "story.room.number" = "Oda %1$@ / %2$@";
 "story.room.continue" = "Odaya gir";
-"story.room.clues.title" = "Teddy’nin izleri";
+"story.room.clues.title" = "Ay Düğmesi'nin izleri";
+
 "story.room.clues.hint" = "Parlayan ipuçlarını sırayla topla, ardından çıkışa ulaş.";
 "story.room.ferry.title" = "Hareketli geçit";
 "story.room.ferry.hint" = "Hareketli platforma zıpla ve onunla karşıya geç.";
 "story.room.switches.title" = "Gizli geçit";
 "story.room.switches.hint" = "Geçidi açmak için parlayan kolları sırayla çek.";
 "story.room.switches.control" = "Çek";
-"story.world.1.ending" = "Teddy düğmeyi kaybetmemişti. Rex izini bulsun diye onu raylara bırakmıştı. İz, Yastık Ormanı’na uzanıyor.";
-"story.world.2.ending" = "Teddy içeriden kolu çekip geçidi açtı. Rex’in Gece İstasyonu’na giden yolu artık açık.";
-"story.world.3.ending" = "Rex son sinyali açtı ve Teddy’yi kilitli kulübeden kurtardı. Eve dönerlerken tünelin ucunda küçük bir ışık yanıp söndü.";
+"story.world.1.ending" = "İkili ilk ışığı onardı. Ormandaki kırık yol artık görünüyor.";
 
-"story.score.metrics" = "Düğme: %1$@/%2$@ · Süre: %3$@";
+"story.world.2.ending" = "Ormanın ışıkları geri geldi. İkili istasyona giden rayları buldu.";
+
+"story.world.3.ending" = "Son ışık yerinde. Oyuncaklar güvenle eve dönüyor.";
+
+"story.score.metrics" = "Parçalar: %1$@/%2$@ · Süre: %3$@";
+
 "story.score.stars" = "%1$@ / 3 yıldız";
 "story.score.notPassed" = "Yıldız kazanamadın";
-"story.score.minimum" = "Sonraki bölüm için en az %1$@ düğme topla.";
+"story.score.minimum" = "Sonraki bölüm için en az %1$@ parça topla.";
+
 "story.fire" = "Ateş";
 "story.fire.hint" = "Feneri yakmak için Ateş’e dokun.";
-"story.power.hint" = "Kutuyu kır, çıkan gücü al.";
+"story.power.hint" = "Her 3 farklı düğme parçası bir geçici yetenek kazandırır. Kutulardan da güç çıkabilir.";
+
 "story.chase.hint" = "Yaklaşan oyuncaktan kaç!";
 
 "story.room.relay.title" = "Ekip geçidi";
-"story.room.relay.hint" = "Yerdeyken karakter değiştir; sıradaki kolu eşleşen kahramanla çek.";
+"story.room.relay.hint" = "Teddy yüksek işaretlere sıçrar; Rex alev işaretlerini yakar. Yerdeyken ↔ ile değiştir.";
+
 "story.room.relay.swap" = "Karakter değiştir";
 "story.room.relay.complete" = "Geçit açık. Çıkışa ilerle.";
 
@@ -102,69 +114,98 @@
 "story.room.guardian.hint" = "Işıkları atlat; üç kumandayı doğru kahramanla aç.";
 
 "story.room.cargo.title" = "Ağırlık atölyesi";
-"story.room.cargo.hint" = "Kutuyu numarası eşleşen basınç levhasına doğru it. Diğer tarafa geçmek için üzerinden zıpla.";
+"story.room.cargo.hint" = "Rex numaralı sandığı eşleşen plakaya itebilir. Öteki yana geçmek için üzerinden sıçra.";
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "İlk İz";
-"story.stage.1.1.intro" = "Bozulan trenin ardından Rex, Teddy'nin ay düğmesinden düşen ilk izi bulur.";
+"story.stage.1.1.intro" = "Rex, kararan oyuncak odasında kayıp arkadaşı Teddy'nin izini bulur. İlk ışık parçası onları yeniden buluşturacak.";
+
 "story.stage.1.2" = "Çekmecenin Sırrı";
-"story.stage.1.2.intro" = "Rex oyuncakların sakladığı ikinci ipucunu ararken ağırlık atölyesini keşfeder.";
+"story.stage.1.2.intro" = "Teddy geri döndü! İkili ilk ışığın kaynağını bulmak için çekmeceyi keşfeder.";
+
 "story.stage.1.3" = "Kayıp Makara";
-"story.stage.1.3.intro" = "Teddy'nin bıraktığı ip parçası, odanın unutulmuş köşesine uzanır.";
+"story.stage.1.3.intro" = "Düğmeden kopan bir ip, unutulmuş bir makaraya dolanmış.";
+
 "story.stage.1.4" = "Masa Altı Geçidi";
-"story.stage.1.4.intro" = "Bekçinin gölgesi yaklaşırken Rex, ipuçlarını takip ederek bir çıkış arar.";
+"story.stage.1.4.intro" = "Masa altından gelen tıkırtı, oyuncakları mahsur bırakan makineye ait.";
+
 "story.stage.1.5" = "Ağırlık Atölyesi";
-"story.stage.1.5.intro" = "Oyuncak düzeni dağılmıştır; doğru parçalar doğru yerlere dönmelidir.";
+"story.stage.1.5.intro" = "İki arkadaş atölyedeki ağır oyuncak parçalarının arasından ilerler.";
+
 "story.stage.1.6" = "Kum Saati";
-"story.stage.1.6.intro" = "Ay ışığı azaldıkça Rex, geçişlerin ritmini öğrenir.";
+"story.stage.1.6.intro" = "Kum saatinin ritmi, karanlık odadaki geçitlerin sırrını saklıyor.";
+
 "story.stage.1.7" = "Çalışan Dişliler";
-"story.stage.1.7.intro" = "Eski makinelerin yeniden hareket etmesi Teddy'nin sinyalini güçlendirir.";
+"story.stage.1.7.intro" = "Eski dişlileri yeniden harekete geçirerek ilk ışığa yaklaşın.";
+
 "story.stage.1.8" = "Ters Raflar";
-"story.stage.1.8.intro" = "Düzen tersine dönmüştür; Rex her adımı yeniden düşünür.";
+"story.stage.1.8.intro" = "Ters raflarda yolun yönü değişiyor; acele etmeden keşfedin.";
+
 "story.stage.1.9" = "Ay Penceresi";
-"story.stage.1.9.intro" = "Penceredeki yansıma ilk kez Teddy'nin yankısını gösterir.";
+"story.stage.1.9.intro" = "Ay penceresi ışığın tamamlanması için eksik parçayı gösteriyor.";
+
 "story.stage.1.10" = "Oyuncak Muhafızı";
-"story.stage.1.10.intro" = "Kurmalı bekçinin mekanizmasını sakinleştir; ormana giden yolu aç.";
+"story.stage.1.10.intro" = "Oyuncak muhafızını sakinleştirip ormana açılan yolu aydınlatın.";
+
 "story.stage.2.1" = "Yumuşak Patika";
-"story.stage.2.1.intro" = "Yastık ormanında ay düğmesinin yankısı iki kahramanı bir arada tutar.";
+"story.stage.2.1.intro" = "Ormanın yumuşak patikasında yeni ışık izleri beliriyor.";
+
 "story.stage.2.2" = "Düğümlü Yollar";
-"story.stage.2.2.intro" = "Yumuşak yolların arasındaki ağırlıkları doğru konumlandır.";
+"story.stage.2.2.intro" = "Düğümlü yolları açmak, kayıp oyuncakların eve dönüşünü kolaylaştıracak.";
+
 "story.stage.2.3" = "Uyku Tepesi";
-"story.stage.2.3.intro" = "Pozisyon ve zamanlama bir sonraki izi bulmanın anahtarıdır.";
+"story.stage.2.3.intro" = "Uyku tepesinde ışığın izini takip etmek için dikkatli ilerleyin.";
+
 "story.stage.2.4" = "Gölge Geçidi";
-"story.stage.2.4.intro" = "Rex gölgelerin arasında Teddy'nin bıraktığı işareti takip eder.";
+"story.stage.2.4.intro" = "Gölgeler ormanın eski yolunu saklıyor; iki arkadaş yeni bir geçit arıyor.";
+
 "story.stage.2.5" = "Rüzgârın Notu";
-"story.stage.2.5.intro" = "Yankının gücü artar; yalnızca acele etmek doğru çözüm değildir.";
+"story.stage.2.5.intro" = "Rüzgâr taşıdığı parçalarla onları ormanın kalbine yönlendiriyor.";
+
 "story.stage.2.6" = "Yastık Köprüsü";
-"story.stage.2.6.intro" = "İki kahramanın farklı becerileri geçişi mümkün kılar.";
+"story.stage.2.6.intro" = "Yastık köprüsü iki kahramanın birlikte geçmesini bekliyor.";
+
 "story.stage.2.7" = "Gece Çanı";
-"story.stage.2.7.intro" = "Uzak bir çan, istasyona giden yönü bildirir.";
+"story.stage.2.7.intro" = "Uzak çan, terk edilmiş gece istasyonunun yerini duyuruyor.";
+
 "story.stage.2.8" = "Kayıp Dikiş";
-"story.stage.2.8.intro" = "Parçaları düzenle; unutulan yol yeniden görünür.";
+"story.stage.2.8.intro" = "Yırtılmış dikişin ardında ormanın gizli yolu yatıyor.";
+
 "story.stage.2.9" = "Ay Açıklığı";
-"story.stage.2.9.intro" = "Ormanın ortasında Teddy, Rex'e son işareti gönderir.";
+"story.stage.2.9.intro" = "Ormanın kalbindeki son ışık, raylara giden yolu gösteriyor.";
+
 "story.stage.2.10" = "Orman Muhafızı";
-"story.stage.2.10.intro" = "Üç kumandayı doğru zamanda kullan; istasyonun yolunu aç.";
+"story.stage.2.10.intro" = "Ormanın muhafızını aşın ve istasyon yolunu onarın.";
+
 "story.stage.3.1" = "İlk Peron";
-"story.stage.3.1.intro" = "Rex, gecenin ilk trenini izleyerek Teddy'ye biraz daha yaklaşır.";
+"story.stage.3.1.intro" = "İstasyona ulaştılar; karanlık raylarda yardım bekleyen oyuncaklar var.";
+
 "story.stage.3.2" = "Ray Atölyesi";
-"story.stage.3.2.intro" = "Rayların düzenini kur; istasyonun kapısı hareket etmeye başlar.";
+"story.stage.3.2.intro" = "İlk ray bağlantısını bulup trenin eve dönüş yolunu hazırlayın.";
+
 "story.stage.3.3" = "Sinyal Evi";
-"story.stage.3.3.intro" = "Teddy ay ışığıyla yolun hangi tarafının güvenli olduğunu gösterir.";
+"story.stage.3.3.intro" = "Ay ışığı, işaretli güvenli geçitleri ortaya çıkarıyor.";
+
 "story.stage.3.4" = "Geç Kalan Tren";
-"story.stage.3.4.intro" = "Bekleyen sinyal, doğru zamanda hareket edeni ilerletir.";
+"story.stage.3.4.intro" = "Sinyal yanınca doğru anda ilerleyin; trenin yolu açılacak.";
+
 "story.stage.3.5" = "Kırık Vagon";
-"story.stage.3.5.intro" = "Parçaları yerleştir; kapalı geçidin nedenini öğren.";
+"story.stage.3.5.intro" = "Kilitli servis geçidinin ardında eksik ışık parçası var.";
+
 "story.stage.3.6" = "Gece Vardiyası";
-"story.stage.3.6.intro" = "İstasyon canlıdır; Rex'in adımları artık daha dikkatli olmalıdır.";
+"story.stage.3.6.intro" = "İstasyon makineleri yeniden çalışmaya başladı; tehlikeleri gözleyin.";
+
 "story.stage.3.7" = "Fısıltılı Tünel";
-"story.stage.3.7.intro" = "İki kahraman aynı ritmi yakalayınca yol açılır.";
+"story.stage.3.7.intro" = "Rex ile Teddy son sinyallerin düzenini birlikte çözmeye yaklaşır.";
+
 "story.stage.3.8" = "Dönüş Kavşağı";
-"story.stage.3.8.intro" = "Yönler ve mekanizmalar değişir; Teddy'nin sinyali kaybolmadan ilerle.";
+"story.stage.3.8.intro" = "Yön değiştiren raylarda parçaların izini takip edin.";
+
 "story.stage.3.9" = "Son İşaret";
-"story.stage.3.9.intro" = "Ay düğmesinin son izi, kapalı kulübeyi gösterir.";
+"story.stage.3.9.intro" = "Son ışık parçası mahsur kalan oyuncakların bulunduğu peronu gösteriyor.";
+
 "story.stage.3.10" = "Kavuşma";
-"story.stage.3.10.intro" = "Son muhafızı durdur, sinyalleri birleştir ve Teddy'ye ulaş.";
+"story.stage.3.10.intro" = "Son muhafızı sakinleştirin, ışığı birleştirin ve oyuncakları eve götürün.";
 
 /* Accessible menu and independent local audio controls. */
 "mode.tagline" = "Hikâye macerasına atıl veya sonsuz koşularda rekorunu geliştir.";
@@ -175,3 +216,18 @@
 "audio.musicOn" = "Müzik: açık";
 "audio.musicOff" = "Müzik: kapalı";
 "story.world.progress" = "%1$@ / %2$@ bölüm tamamlandı";
+"story.journey.pick" = "Birlikte ışığı ve eve dönüş yolunu bulun.";
+"story.journey.total" = "%1$@ / %2$@ bölüm · %3$@ yıldız";
+"story.journey.world.1" = "Oyuncak odasında Teddy'yi bul ve ilk ışığı onar.";
+"story.journey.world.2" = "Ormanda yolları yeniden bağla, ay ışığının izini sür.";
+"story.journey.world.3" = "İstasyonda rayları çalıştır, mahsur oyuncakları kurtar.";
+"story.stage.1.1.ending" = "Rex ve Teddy kavuştu! Ay Düğmesi'nin kırılan parçalarını bulup oyuncak trenini eve ulaştırmaya söz verdiler.";
+"endless.status.v2" = "%@ kalp, %@ kristal enerjisi, %@ puan çarpanı";
+"endless.summary.v2" = "Geçilen engel: %@ · En iyi seri: %@ · Kristal: %@";
+"endless.distance.v2" = "%@ m";
+"endless.feedback.crystal" = "Kristal + enerji";
+"endless.feedback.chain" = "Temiz geçiş!";
+"endless.feedback.heart" = "Bir kalp geri geldi!";
+"endless.feedback.shield" = "Kalkan hazır!";
+"endless.feedback.shieldSpent" = "Kalkan seni korudu!";
+"endless.feedback.damage" = "Bir kalp kaybettin";

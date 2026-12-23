@@ -132,6 +132,11 @@ final class ModeSelectionViewController: UIViewController {
         }
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        GameAudio.shared.beginMenu()
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         let saved = checkpointStore.latest()

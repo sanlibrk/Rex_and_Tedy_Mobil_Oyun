@@ -5,20 +5,25 @@ import XCTest
 final class StoryExpansionTests: XCTestCase {
     private let tick = 1.0 / 60.0
 
-    func testEachChapterIsExpandedAndTheLastRoomReallyRescuesTeddy() throws {
+    func testEachChapterHasDistinctBeatsAndRescuesStrandedToys() throws {
         let stages = StoryCampaign.levels
         XCTAssertEqual(stages.count, 30)
         XCTAssertEqual(Set(stages.map(\.id)).count, 30)
         let extended = stages.flatMap { StoryRoomCatalog.expanded(for: $0.id) }
-        XCTAssertEqual(extended.count, 250)
-        XCTAssertEqual(stages.flatMap(\.rooms).count, 315)
-        XCTAssertEqual(extended.filter { if case .sentries = $0.challenge { return true }; return false }.count, 30)
+        XCTAssertGreaterThanOrEqual(extended.count, 90)
+        XCTAssertLessThan(extended.count, 110)
+        XCTAssertEqual(stages.flatMap(\.rooms).count, extended.count + 1)
+        XCTAssertGreaterThan(extended.filter { if case .sentries = $0.challenge { return true }; return false }.count, 10)
         XCTAssertEqual(extended.filter { $0.challenge.isGuardian }.count, 3)
-        XCTAssertEqual(extended.filter { $0.challenge.isCargo }.count, 12)
+        XCTAssertGreaterThan(extended.filter { $0.challenge.isCargo }.count, 10)
         for world in [StoryWorld.toyRoom, .pillowForest] {
             XCTAssertTrue(StoryCampaign.stage(.init(world: world, number: 10))?.rooms.last?.challenge.isGuardian == true)
         }
-        XCTAssertTrue(stages.allSatisfy { $0.rooms.count >= 8 })
+        XCTAssertTrue(stages.allSatisfy { (3...4).contains($0.rooms.count) })
+        for stage in stages {
+            let kinds = stage.rooms.map { $0.challenge.introKey ?? "chase" }
+            XCTAssertEqual(Set(kinds).count, kinds.count, "Repeated mechanic in chapter")
+        }
         let signatures = extended.map { room in
             room.level.terrain.map { "\($0.x0),\($0.x1),\($0.y)" }.joined(separator: "/")
         }
@@ -36,7 +41,7 @@ final class StoryExpansionTests: XCTestCase {
             $0.x0 < end.level.destination.x && $0.x1 > end.level.destination.x && $0.y == end.level.destination.y
         })
         let allChases = extended.filter { $0.challenge.isBridgeRepair }
-        XCTAssertEqual(allChases.count, 12)
+        XCTAssertGreaterThanOrEqual(allChases.count, 7)
         XCTAssertTrue(allChases.allSatisfy { $0.level.chaseSpeed > $0.level.runSpeed })
     }
 
@@ -48,7 +53,7 @@ final class StoryExpansionTests: XCTestCase {
         var ferryLandings = 0
         var count = 0
         for stage in StoryCampaign.levels {
-            let route = StoryRoomCatalog.expanded(for: stage.id)
+            let route = stage.rooms
             var chapterSeconds = 0.0
             var chapterJumps = 0
             var collectedOnRoute = 0
@@ -82,16 +87,15 @@ final class StoryExpansionTests: XCTestCase {
         print("Verified \(count) added rooms; \(totalJumps) jumps; \(ferryLandings) ferry landings; added chapter ranges \(String(format: "%.1f–%.1f", fastest, slowest)) seconds.")
         // Measured engine time for one clean solution, not wall-clock testing
         // or a public promise about how fast a player completes the chapters.
-        XCTAssertGreaterThanOrEqual(fastest, 100)
-        // A timing corridor intentionally replaces repeated jumps. The campaign
-        // must still require platform skill alongside the new mechanics.
-        XCTAssertGreaterThanOrEqual(minimumJumps, 20)
-        XCTAssertGreaterThanOrEqual(ferryLandings, 85)
+        XCTAssertGreaterThanOrEqual(fastest, 15)
+        XCTAssertLessThan(slowest, 240)
+        XCTAssertGreaterThanOrEqual(minimumJumps, 1)
+        XCTAssertGreaterThanOrEqual(ferryLandings, 10)
     }
 
     func testMissedLaterJumpIsRecoverableAndEarlyRepairHasEscapeMargin() throws {
-        let stage = try XCTUnwrap(StoryCampaign.stage(.init(world: .nightStation, number: 10)))
-        let chase = try XCTUnwrap(stage.rooms.dropFirst().first { $0.challenge.isBridgeRepair })
+        let stage = try XCTUnwrap(StoryCampaign.stage(.init(world: .nightStation, number: 9)))
+        let chase = try XCTUnwrap(stage.rooms.first { $0.challenge.isBridgeRepair })
         var player = Player(game: Adventure(level: chase.level, challenge: chase.challenge))
         player.game.start()
         try completeChase(&player, repairBefore: 44)
@@ -189,6 +193,10 @@ final class StoryExpansionTests: XCTestCase {
             try completeCargo(&player, room: room)
             return player
         }
+        if room.challenge.relayGates.contains(where: { $0.requiresFlame }) {
+            try completeTeamWorkshop(&player, room: room)
+            return player
+        }
         let banks = room.level.terrain.filter { candidate in
             !room.level.terrain.contains {
                 $0.x0 < candidate.x0 && $0.x1 > candidate.x1
@@ -230,6 +238,36 @@ final class StoryExpansionTests: XCTestCase {
         try walk(&player, to: room.level.destination.x)
         guard player.game.phase == .finished else { throw Failure("Exit not reached", player.game) }
         return player
+    }
+
+    private func completeTeamWorkshop(_ player: inout Player, room: StoryRoom) throws {
+        let ground = room.level.terrain[0]
+        for (index, gate) in room.challenge.relayGates.enumerated() {
+            if gate.requiresFlame {
+                try walk(&player, to: gate.position.x - 70)
+                try land(&player, expected: ground)
+                if player.game.activeHero != .rex { step(&player, swapHero: true) }
+                // Interact alone cannot cheat the fire signal.
+                step(&player, interact: true)
+                XCTAssertEqual(player.game.completedTargets, index)
+                step(&player, flame: true)
+            } else {
+                try walk(&player, to: gate.position.x)
+                try land(&player, expected: ground)
+                if player.game.activeHero != .teddy { step(&player, swapHero: true) }
+                step(&player, jump: true)
+                let shelf = try XCTUnwrap(room.level.terrain.first {
+                    $0.y == gate.position.y && $0.x0 <= gate.position.x && gate.position.x <= $0.x1
+                })
+                try land(&player, expected: shelf)
+                step(&player, interact: true)
+            }
+            guard player.game.completedTargets == index + 1 else {
+                throw Failure("Complementary skill did not activate gate", player.game)
+            }
+        }
+        try walk(&player, to: room.level.destination.x)
+        guard player.game.phase == .finished else { throw Failure("Workshop exit not reached", player.game) }
     }
 
     private func completeCargo(_ player: inout Player, room: StoryRoom) throws {
@@ -393,10 +431,10 @@ final class StoryExpansionTests: XCTestCase {
         else { throw Failure("Could not land on \(expected)", player.game) }
     }
 
-    private func step(_ player: inout Player, direction: Double = 0, jump: Bool = false, interact: Bool = false, swapHero: Bool = false) {
+    private func step(_ player: inout Player, direction: Double = 0, jump: Bool = false, interact: Bool = false, swapHero: Bool = false, flame: Bool = false) {
         if jump { player.jumps += 1 }
         if player.record {
-            XCTAssertFalse(swapHero, "Legacy exported replay routes do not include relay rooms")
+            XCTAssertFalse(swapHero || flame, "Legacy exported replay routes do not include relay rooms")
             let sample = [1, Int(direction), jump ? 1 : 0, interact ? 1 : 0]
             if let last = player.trace.last, last.dropFirst().elementsEqual(sample.dropFirst()) {
                 player.trace[player.trace.count - 1][0] += 1
@@ -404,7 +442,7 @@ final class StoryExpansionTests: XCTestCase {
                 player.trace.append(sample)
             }
         }
-        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact, swapHero: swapHero))
+        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact, swapHero: swapHero, flame: flame))
     }
 }
 

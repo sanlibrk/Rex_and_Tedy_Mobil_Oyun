@@ -74,19 +74,53 @@ final class AdventureTests: XCTestCase {
 
 final class RelayRoomTests: XCTestCase {
     private let dt = 1.0 / 60
-    func testThirtyChaptersContainDistinctTeamRelayAndFinalRescueStaysIntact() {
-        for stage in StoryCampaign.levels {
-            let relayRooms = stage.rooms.filter { if case .relay = $0.challenge { return true }; return false }
-            XCTAssertEqual(relayRooms.count, 1, "Chapter \(stage.id)")
-            guard let relay = relayRooms.first, case .relay(let gates) = relay.challenge else {
-                XCTFail("Missing team relay"); continue
+    func testTeamWorkshopUsesPhysicalSkillsInAllThreeWorlds() {
+        for world in StoryWorld.allCases {
+            let relayRooms = StoryCampaign.levels.filter { $0.id.world == world }
+                .flatMap(\.rooms).filter { if case .relay = $0.challenge { return true }; return false }
+            XCTAssertGreaterThanOrEqual(relayRooms.count, 4)
+            for room in relayRooms {
+                let gates = room.challenge.relayGates
+                XCTAssertTrue(gates.contains { $0.hero == .rex && $0.requiresFlame })
+                XCTAssertTrue(gates.contains { $0.hero == .teddy && $0.position.y - room.level.spawn.y >= 120 })
+                XCTAssertGreaterThanOrEqual(gates.count, 3)
             }
-            XCTAssertGreaterThanOrEqual(gates.count, 3)
-            XCTAssertTrue(gates.contains { $0.hero == .rex })
-            XCTAssertTrue(gates.contains { $0.hero == .teddy })
         }
         XCTAssertFalse(StoryCampaign.levels.last!.rooms.last!.challenge.isRelay)
     }
+
+    func testRexCannotReachHighTeddySwitchAndNeedsFlameForHisSignal() {
+        let shelf = Platform(130, 250, 154)
+        let level = Level(terrain: [Platform(0, 650, 30), shelf, Platform(900, 1100, 30)],
+                          bridge: Platform(650, 900, 30), button: Position(-100, -100),
+                          plank: Position(-100, -100), repair: Position(-100, -100),
+                          destination: Position(1030, 30), spawn: Position(190, 30))
+        var game = Adventure(level: level, challenge: .relay([
+            RelayGate(Position(190,154), .teddy),
+            RelayGate(Position(420,30), .rex, requiresFlame: true)
+        ]))
+        game.start()
+        game.step(dt, input: Controls(jump: true))
+        for _ in 0..<80 { game.step(dt, input: Controls()) }
+        XCTAssertEqual(game.position.y, 30)
+        game.step(dt, input: Controls(swapHero: true))
+        game.step(dt, input: Controls(jump: true))
+        for _ in 0..<80 { game.step(dt, input: Controls()) }
+        XCTAssertEqual(game.position.y, 154)
+        game.step(dt, input: Controls(interact: true))
+        XCTAssertEqual(game.completedTargets, 1)
+        while game.position.x < 350 { game.step(dt, input: Controls(direction: 1)) }
+        for _ in 0..<80 { game.step(dt, input: Controls()) }
+        game.step(dt, input: Controls(flame: true))
+        XCTAssertEqual(game.completedTargets, 1)
+        game.step(dt, input: Controls(swapHero: true))
+        game.step(dt, input: Controls(interact: true))
+        XCTAssertEqual(game.completedTargets, 1)
+        game.step(dt, input: Controls(flame: true))
+        XCTAssertEqual(game.completedTargets, 2)
+        XCTAssertTrue(game.crossingOpen)
+    }
+
     func testWrongHeroCannotOperateGateAndSwappingRequiresGround() {
         let level = Level(terrain: [Platform(0, 500, 30), Platform(750, 1100, 30)],
                           bridge: Platform(500, 750, 30), button: Position(-100, -100),
@@ -150,6 +184,26 @@ final class SentryLaneTests: XCTestCase {
         XCTAssertFalse(lane.clearWindow(at: 1.5, for: 0.5))
     }
 
+    func testShieldProtectsExactlyOneSentryCorridorWithoutRepeatedFrameConsumption() {
+        let first = SentryLane(start: 110, end: 180, safeDuration: 0.2,
+                               warningDuration: 0.1, dangerDuration: 2, offset: 0.5)
+        let second = SentryLane(start: 230, end: 270, safeDuration: 0.2,
+                                warningDuration: 0.1, dangerDuration: 2, offset: 0.5)
+        let level = Level(terrain: [Platform(0, 420, 30)], bridge: Platform(0,0,30),
+                          button: Position(-100,-100), plank: Position(-100,-100),
+                          repair: Position(-100,-100), destination: Position(380,30))
+        var game = Adventure(level: level, challenge: .sentries([first,second]))
+        game.start()
+        var hits = 0
+        for _ in 0..<180 where game.phase != .lost && game.phase != .finished {
+            game.step(dt, input: Controls(direction: 1, shield: hits == 0))
+            if game.didConsumeShield { hits += 1 }
+        }
+        XCTAssertEqual(hits, 1)
+        XCTAssertEqual(game.phase, .lost)
+        XCTAssertGreaterThanOrEqual(game.position.x, second.start)
+    }
+
     func testActiveLaneCostsAnAttemptButRetryRestartsTheRoomClock() {
         let lane = SentryLane(start: 100, end: 180, safeDuration: 1.4,
                               dangerDuration: 1, offset: 1.8)
@@ -171,6 +225,24 @@ final class SentryLaneTests: XCTestCase {
 
 final class CargoRoomTests: XCTestCase {
     private let dt = 1.0 / 60
+    func testTeddyCannotPushHeavyCargoButRexCan() {
+        let station = CargoStation(origin: Position(160,30), plate: Position(285,30),
+                                   minX: 100, maxX: 320)
+        let level = Level(terrain: [Platform(0, 400, 30), Platform(650,1000,30)],
+                          bridge: Platform(400,650,30), button: Position(-100,-100),
+                          plank: Position(-100,-100), repair: Position(-100,-100),
+                          destination: Position(900,30))
+        var game = Adventure(level: level, challenge: .cargo([station]))
+        game.start()
+        game.step(dt, input: Controls(swapHero: true))
+        for _ in 0..<100 { game.step(dt, input: Controls(direction: 1)) }
+        XCTAssertEqual(game.cargoPositions[0], station.origin)
+        XCTAssertFalse(game.crossingOpen)
+        game.step(dt, input: Controls(swapHero: true))
+        for _ in 0..<120 { game.step(dt, input: Controls(direction: 1)) }
+        XCTAssertTrue(game.crossingOpen)
+    }
+
     func testCratePushLatchesMatchingPlateAndRetryResets() {
         let station = CargoStation(origin: Position(160, 30), plate: Position(290, 30),
                                    minX: 100, maxX: 320)

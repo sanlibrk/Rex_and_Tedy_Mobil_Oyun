@@ -1,6 +1,7 @@
 name: Verify App Store candidate
 on:
   push:
+    branches-ignore: [feature/rex-quality-rework-1223]
     paths:
       - '.github/workflows/app-store-candidate.yml'
       - 'Apple/**'

@@ -1,26 +1,26 @@
 # Oyun tasarımı
 
-Bu belge Apple incelemesine gönderilen, ücretsiz ve reklamsız 0.1.0 sürümünün oynanışını tarif eder. Hikâye ve Sonsuz Koşu ilk sürümde birlikte yer alır.
+Bu belge ücretsiz ve reklamsız 0.1.0 (4) geliştirme adayının tasarımını tarif eder. Release ve cihaz testlerinin durumu ayrı doğrulanır.
 
 ## Hikâye Modu
 
-Kurmalı istasyon bekçisi kontrolden çıkıp oyuncak treni çalıştırır. Teddy trenden kurtulur ama istasyonun sinyal kulübesinde mahsur kalır. Teddy geride bilerek bıraktığı düğmeyle Rex’e yol gösterir, içeriden bir geçidi açar. Rex son sinyal düzeneklerini çalıştırıp Teddy’yi kurtarır. Oyun, her biri on bölümden oluşan üç dünyaya ayrılır.
+Ay Düğmesi kırılır ve karanlıkta oyuncak treni durur. İlk bölümde Rex Teddy ile kavuşur; birlikte ışık parçalarını bulup rayları ve geçitleri onarır, mahsur kalan oyuncakları eve ulaştırırlar. Oyun, her biri on bölümden oluşan üç dünyaya ayrılır.
 
 1. **Oyuncak Odası:** Hareket, zıplama ve eşya kullanma. Raylar, sandıklar ve eksik köprü parçalarıyla oyuncuya temel kuralları öğretir.
 2. **Yastık Ormanı:** Hareketli platformlar, farklı yükseklikler ve rota seçimi. Basit ana yolun yanında daha çevik oyunculara isteğe bağlı kestirmeler sunar.
 3. **Gece İstasyonu:** Ray düzenekleri, zamanlama ve trenin peşinden koşu. Bölüm finalinde Rex ve Teddy’nin hikâyesi sonuca ulaşır.
 
-315 odada ilerleme, bölüm içi kontrol noktalarıyla kesilmeden devam eder. Eklenen rotalar daha uzun sıçrama dizileri, ileri ve geri platform kullanımı, birkaç hareketli geçiş, sıralı kollar ve yakınlaşan kurmalı oyuncak kovalamacaları içerir. Ölçülen otomatik rota süresi, gerçek oyuncu süresi olarak sunulmaz.
+96 odada, bölüm başına 3–4 farklı mekanik kullanılır. Bölüm içi kontrol noktaları ilk iki can kaybını karşılar; üçüncü kayıp bölümü baştan başlatır. Teddy'nin yüksek sıçraması, Rex'in ağırlık itişi ve alev sinyalleri, zamanlı koridorlar, hareketli geçişler, zıplama rotaları, kovalamacalar ve üç muhafız farklı kararlar gerektirir. Ölçülen otomatik rota süresi, gerçek oyuncu süresi olarak sunulmaz.
 
-### Düğmeler, yıldızlar ve Rex’in yetenekleri
+### Düğmeler, yıldızlar ve karakter yetenekleri
 
 - Her bölümde toplanan düğmeler ve aktif oyun süresi ölçülür. Bitirişte yaklaşık üçte bir düğme bir yıldız verir. İki yıldız için yaklaşık üçte iki ve süre hedefi; üç yıldız için tüm düğmeler ve daha sıkı süre hedefi gerekir. Bir yıldız almadan sonraki bölüm açılmaz.
-- Düğmeler bir oda içinde yalnız bir kez sayılır; kaçırılan odanın yeniden denemesi ücretsizdir. Duraklatma süreye eklenmez. En iyi yıldızlar cihazda kalır ve bölüm ekranında görülür.
-- Rex ateşiyle fener yakabilir ve kasaları kırabilir. Üstten düşmek de kasayı kırar. Çıkan güç yakından alınır: ek hava sıçraması 8 saniye, kurmalı oyuncaktan gelen bir darbeyi engelleyen kalkan 11 saniye kullanılabilir. İkisi de tek kullanımlıdır. Kalkan uçurum düşüşünü engellemez.
+- Düğmeler bir oda içinde yalnız bir kez sayılır; üç farklı parça geçici yetenek kazandırır; kaçırılan odanın yeniden denemesi ücretsizdir. Duraklatma süreye eklenmez. En iyi yıldızlar cihazda kalır ve bölüm ekranında görülür.
+- Rex ateşiyle fener yakabilir, kasaları kırabilir ve ağır sandıkları eşleşen plakalara itebilir. Teddy yüksek mekanizmalara ulaşır. Üstten düşmek de kasayı kırar. Çıkan güç yakından alınır: ek hava sıçraması 8 saniye, kurmalı oyuncaktan gelen bir darbeyi engelleyen kalkan 11 saniye kullanılabilir. İkisi de tek kullanımlıdır. Kalkan uçurum düşüşünü engellemez.
 
 ## Sonsuz Koşu
 
-Hikâyeden bağımsız açılır. Oyuncu **Rex** veya **Teddy** ile koşar, engelleri aşar ve kendi rekorunu geçmeye çalışır. İlk sürümde iki karakterin hareket ve çarpışma kuralları aynıdır. Her rotada geçilebilir engel aralıkları korunur, tempo kademeli artar ve bir üst sınırda kalır. Puanın ana kaynağı ileri mesafedir; güvenli risk alan bonuslar ayrıca eklenebilir.
+Hikâyeden bağımsız açılır. Oyuncu **Rex** veya **Teddy** ile koşar, engelleri aşar ve kendi rekorunu geçmeye çalışır. Rex yerde hızla atılır ve mavi kapıları aşar; Teddy havada süzülerek alternatif rota kullanır. Tohumlu 12 engel dizilimi ve 5 engel çeşidi, üç dünya boyunca kademeli zorluk sunar. Üç can vardır; sekiz kristal enerji eksik canı tamamlar veya kalkan kazandırır. Temiz geçişler seri ve çarpanı artırır; hasar seriyi kırar. Mesafe, kristal ve geçiş skorları birlikte kullanılır. Eski rekorlar korunur ama yeni puan ölçeğine karıştırılmaz.
 
 İlk hedef cihazda kayıtlı kişisel rekorlar ve hızlı ücretsiz tekrar denemedir. Hesap veya çevrimiçi liderlik tablosu gerekmez.
 

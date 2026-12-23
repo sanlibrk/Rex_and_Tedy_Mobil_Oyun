@@ -144,6 +144,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
 
     private func update(phase: EndlessPhase, points: Int) {
         score.text = "  " + String.localizedStringWithFormat(L("endless.points"), points.formatted()) + "  "
+        score.accessibilityValue = scene.statusText
         guard phase != self.phase else { return }
         self.phase = phase
         gamepad.discardHeldInput()
@@ -160,7 +161,7 @@ final class EndlessViewController: UIViewController, PauseableGame {
         case .running: break
         case .finished:
             titleLabel.text = L("endless.finish")
-            result.text = String.localizedStringWithFormat(L("endless.best"), bestScore.formatted())
+            result.text = scene.summaryText + "\n" + String.localizedStringWithFormat(L("endless.best"), bestScore.formatted())
             button.setTitle(L("lost.retry"), for: .normal)
             if !gamePaused { GameAudio.shared.play(.finished) }
         }

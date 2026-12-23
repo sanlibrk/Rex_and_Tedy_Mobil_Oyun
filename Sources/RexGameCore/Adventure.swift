@@ -134,9 +134,10 @@ public struct Controls {
     public var airJump: Bool
     public var shield: Bool
     public var swapHero: Bool
+    public var flame: Bool
 
     public init(direction: Double = 0, jump: Bool = false, interact: Bool = false,
-                allowExit: Bool = true, airJump: Bool = false, shield: Bool = false, swapHero: Bool = false) {
+                allowExit: Bool = true, airJump: Bool = false, shield: Bool = false, swapHero: Bool = false, flame: Bool = false) {
         self.direction = direction
         self.jump = jump
         self.interact = interact
@@ -144,6 +145,7 @@ public struct Controls {
         self.airJump = airJump
         self.shield = shield
         self.swapHero = swapHero
+        self.flame = flame
     }
 }
 
@@ -154,7 +156,7 @@ public struct Adventure {
     public private(set) var cargoPositions: [Position] = []
     public private(set) var cargoCompleted: Set<Int> = []
     public private(set) var activeHero: RelayHero = .rex
-    public var canSwapHero: Bool { challenge.isRelay }
+    public var canSwapHero: Bool { !challenge.isBridgeRepair }
     public var expectedRelayHero: RelayHero? {
         let gates = challenge.relayGates
         guard gates.indices.contains(completedTargets) else { return nil }
@@ -186,6 +188,7 @@ public struct Adventure {
     public private(set) var didAirJump = false
     public private(set) var didConsumeShield = false
     private var movingSupport: Int?
+    private var shieldedSentryIndex: Int?
     private var velocityY = 0.0
     private var jumpBuffer = 0.0
     private var groundGrace = 0.0
@@ -226,6 +229,7 @@ public struct Adventure {
         groundGrace = 0
         collapseX = level.repair.x - 90
         movingSupport = nil
+        shieldedSentryIndex = nil
         didAirJump = false
         didConsumeShield = false
     }
@@ -304,9 +308,19 @@ public struct Adventure {
         }
 
         if !challenge.isBridgeRepair {
-            if challenge.sentryLanes.contains(where: { $0.hits(position, at: self.elapsed) }) {
-                phase = .lost
-                return
+            let lanes = challenge.sentryLanes
+            if let index = shieldedSentryIndex,
+               !lanes.indices.contains(index) || !(lanes[index].start...lanes[index].end).contains(position.x) {
+                shieldedSentryIndex = nil
+            }
+            if let hit = lanes.indices.first(where: { $0 != shieldedSentryIndex && lanes[$0].hits(position, at: self.elapsed) }) {
+                if input.shield {
+                    didConsumeShield = true
+                    shieldedSentryIndex = hit
+                } else {
+                    phase = .lost
+                    return
+                }
             }
             stepChallenge(input)
             if position.y < -130, phase != .finished { phase = .lost }
@@ -347,6 +361,8 @@ public struct Adventure {
             let distanceFromFace = (crate.x - position.x) * sign
             guard distanceFromFace >= 0, distanceFromFace <= 33,
                   (crate.x - proposedX) * sign <= 27 else { continue }
+            // Teddy is agile, but the heavy counterweight needs Rex.
+            if activeHero != .rex { return cargoPositions[index].x - sign * 29 }
             let station = stations[index]
             let proposedCrate = crate.x + 132 * sign * dt
             let shifted = max(station.minX, min(station.maxX, proposedCrate))
@@ -378,9 +394,15 @@ public struct Adventure {
                near(switches[completedTargets], x: 42, y: 35) { completedTargets += 1 }
             if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
         case .relay(let gates), .guardian(let gates, _):
-            if input.interact, grounded, gates.indices.contains(completedTargets),
-               let hero = expectedRelayHero, hero == activeHero,
-               near(gates[completedTargets].position, x: 42, y: 35) { completedTargets += 1 }
+            if grounded, gates.indices.contains(completedTargets),
+               let hero = expectedRelayHero, hero == activeHero {
+                let gate = gates[completedTargets]
+                let forward = (gate.position.x - position.x) * facing
+                let activated = gate.requiresFlame
+                    ? input.flame && forward >= 19 && forward <= StoryFireState.reach + 19 && abs(position.y - gate.position.y) <= 18
+                    : input.interact && near(gate.position, x: 42, y: 35)
+                if activated { completedTargets += 1 }
+            }
             if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
         case .cargo:
             if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }

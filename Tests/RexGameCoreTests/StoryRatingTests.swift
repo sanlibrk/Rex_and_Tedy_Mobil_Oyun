@@ -62,6 +62,24 @@ final class StoryRatingTests: XCTestCase {
         XCTAssertEqual(store.load(), migrated)
     }
 
+    func testPriorCampaignStarsSurviveWithoutIncomparableScoreRecords() throws {
+        let name = "Rex.ScoreRevision." + UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { db.removePersistentDomain(forName:name) }
+        let data = Data("""
+        {"1-1":{"stars":3,"result":{"stars":3,"buttonsCollected":120,"activeTime":99},"fastest":99,"maxButtons":120}}
+        """.utf8)
+        db.set(data, forKey:"RexAndTeddy.story.progress.v2")
+        let store = StoryProgressStore(storage:db)
+        let migrated = store.load()
+        XCTAssertEqual(migrated.bestStars(for:StoryCampaign.first.id), 3)
+        XCTAssertNil(migrated.bestResult(for: StoryCampaign.first.id))
+        XCTAssertNil(migrated.mostButtons(for: StoryCampaign.first.id))
+        store.save(migrated)
+        XCTAssertEqual(store.load(), migrated)
+        XCTAssertNil(db.data(forKey:"RexAndTeddy.story.progress.v2"))
+    }
+
     func testButtonsActuallyCollectOnceAndRespawnOnRoomRetryWhileClockKeepsFailures() {
         let level = Level(terrain: [Platform(0, 360, 30), Platform(510, 690, 30)],
                           bridge: .init(360, 510, 30),
@@ -197,6 +215,17 @@ final class ChapterCheckpointTests: XCTestCase {
         XCTAssertEqual(store.latest()?.remainingHearts, 0)
         store.clear(for: stage.id)
         XCTAssertNil(reopened.latest())
+    }
+
+    func testOldRoomIndexDoesNotResumeInDifferentRevisedRoom() throws {
+        let name = "Rex.CheckpointRevision." + UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { db.removePersistentDomain(forName:name) }
+        let data = Data("""
+        {"records":{"1-1":{"schema":1,"stageID":{"world":1,"number":1},"roomIndex":1,"bankedButtons":1,"activeTime":12,"remainingHearts":2}},"latest":{"world":1,"number":1}}
+        """.utf8)
+        db.set(data,forKey:"RexAndTeddy.story.checkpoints.v1")
+        XCTAssertNil(ChapterCheckpointStore(storage:db).latest())
     }
 
     func testInvalidCheckpointsCannotGrantProgressOrLives() throws {

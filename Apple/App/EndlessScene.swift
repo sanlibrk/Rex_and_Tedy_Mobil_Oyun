@@ -5,6 +5,21 @@ final class EndlessScene: SKScene {
     var onChange: ((EndlessPhase, Int) -> Void)?
     private var run: EndlessRun
     private let terrain = SKNode()
+    private let backgroundFront = SKSpriteNode()
+    private let backgroundNext = SKSpriteNode()
+    private let hud = SKNode()
+    private let healthCard = SKShapeNode()
+    private let comboCard = SKShapeNode()
+    private let healthLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let energyLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let zoneLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+    private let distanceLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+    private let comboLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let feedbackLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private var backdropZone: RunZone?
+    private var feedbackSerial = -1
+    private var lastHUDSize = CGSize.zero
+    private var feedbackUntil = 0.0
     private let runner = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private var textures: [SKTexture] = []
     private var segments: [Int: SKNode] = [:]
@@ -21,6 +36,15 @@ final class EndlessScene: SKScene {
     var onSkillAvailability: ((Bool) -> Void)?
     private var lastSkillAvailability: Bool?
 
+    var statusText: String {
+        String.localizedStringWithFormat(L("endless.status.v2"), run.hearts.formatted(),
+                                         run.energy.formatted(), run.multiplier.formatted())
+    }
+    var summaryText: String {
+        String.localizedStringWithFormat(L("endless.summary.v2"), run.clearedHazards.formatted(),
+                                         run.bestCombo.formatted(), run.pickups.formatted())
+    }
+
     init(character: RunCharacter, seed: UInt64) {
         run = EndlessRun(character: character, seed: seed)
         super.init(size: CGSize(width: 960, height: 440))
@@ -31,7 +55,31 @@ final class EndlessScene: SKScene {
     override func didMove(to view: SKView) {
         guard terrain.parent == nil else { return }
         backgroundColor = shade(0x182D47)
+        backgroundFront.zPosition = -30
+        backgroundNext.zPosition = -29
+        addChild(backgroundFront)
+        addChild(backgroundNext)
         addChild(terrain)
+        hud.zPosition = 20
+        addChild(hud)
+        for card in [healthCard, comboCard] {
+            card.fillColor = SKColor(white: 0.05, alpha: 0.78)
+            card.strokeColor = SKColor(white: 1, alpha: 0.16)
+            card.lineWidth = 1
+            card.zPosition = -1
+            hud.addChild(card)
+        }
+        for label in [healthLabel, energyLabel, zoneLabel, distanceLabel, comboLabel, feedbackLabel] {
+            label.verticalAlignmentMode = .center
+            label.horizontalAlignmentMode = .center
+            label.fontColor = .white
+            hud.addChild(label)
+        }
+        healthLabel.fontColor = shade(0xFF908E)
+        energyLabel.fontColor = shade(0xF7D77A)
+        comboLabel.fontColor = shade(0xB8EFFC)
+        feedbackLabel.fontColor = shade(0xFFF0C0)
+        feedbackLabel.alpha = 0
         let prefix = run.character == .rex ? "Rex" : "Teddy"
         textures = [prefix, prefix + "RunA", prefix + "RunB", prefix + "Jump"].map(SKTexture.init(imageNamed:))
         for texture in textures { texture.filteringMode = .linear }
@@ -49,11 +97,15 @@ final class EndlessScene: SKScene {
 
     func retry() {
         guard run.phase == .finished else { return }
-        restartCurrentRun()
+        reset(seed: UInt64.random(in: UInt64.min...UInt64.max))
     }
 
     func restartCurrentRun() {
-        run = EndlessRun(character: run.character, seed: run.course.seed)
+        reset(seed: run.course.seed)
+    }
+
+    private func reset(seed: UInt64) {
+        run = EndlessRun(character: run.character, seed: seed)
         run.start()
         jumpQueued = false
         skillQueued = false
@@ -63,6 +115,10 @@ final class EndlessScene: SKScene {
         bonuses.removeAll()
         hazards.removeAll()
         lastSegment = -1
+        backdropZone = nil
+        feedbackSerial = -1
+        feedbackUntil = 0
+        display(time: lastTime ?? 0)
         publish()
     }
 
@@ -93,11 +149,11 @@ final class EndlessScene: SKScene {
         while accumulator >= step {
             let formerY = run.position.y
             let wasGrounded = run.grounded
-            let wasSkill = run.skillActive
+            let wasSkill = run.skillActive || run.glideTime > 0
             let oldPickups = run.pickups
             run.tick(step, jump: jumpQueued, skill: skillQueued)
             skillQueued = false
-            if !wasSkill && run.skillActive {
+            if !wasSkill && (run.skillActive || run.glideTime > 0) {
                 DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.fire) } }
             }
             if run.pickups > oldPickups {
@@ -126,7 +182,8 @@ final class EndlessScene: SKScene {
         runner.xScale = scale
         runner.yScale = scale * (run.skillActive ? 0.51 : 1)
         runner.color = shade(0xE9AA6D)
-        runner.colorBlendFactor = run.skillActive ? 0.22 : 0
+        runner.colorBlendFactor = run.skillActive ? 0.22 : (run.glideTime > 0 ? 0.32 : 0)
+        runner.alpha = run.recoveryTime > 0 ? 0.64 : 1
         if lastSkillAvailability != run.canUseSkill {
             lastSkillAvailability = run.canUseSkill
             onSkillAvailability?(run.canUseSkill)
@@ -134,6 +191,8 @@ final class EndlessScene: SKScene {
         runner.position = CGPoint(x: (x - offset) * scale, y: floor + CGFloat(run.position.y) * scale)
         let frame = run.phase != .running ? 0 : (run.grounded ? 1 + Int(abs(time) * 10) % 2 : 3)
         runner.texture = textures[frame]
+        drawBackground(scale: scale)
+        drawHUD(time: time, scale: scale)
 
         let segment = run.course.segment(containing: Double(offset)).index
         let count = max(2, Int(ceil((size.width / scale) / CGFloat(RunCourse.length))) + 2)
@@ -150,8 +209,14 @@ final class EndlessScene: SKScene {
                 addSegment(run.course.segment(at: index))
             }
         }
+        for (index, node) in hazards {
+            if let obstacle = run.course.segment(at: index).obstacle, obstacle.kind == .sweeper {
+                node.position.y = CGFloat(obstacle.clearance(at: run.distance) - obstacle.kind.height)
+            }
+        }
         if let index = run.lastPickupIndex { bonuses[index]?.isHidden = true }
         if let index = run.clearedGateIndex { hazards[index]?.isHidden = true }
+        if let index = run.lastClearedHazard { hazards[index]?.alpha = 0.45 }
     }
 
     private func publish() {
@@ -159,6 +224,94 @@ final class EndlessScene: SKScene {
         lastPhase = run.phase
         lastScore = run.score
         onChange?(run.phase, run.score)
+    }
+
+    private func backgroundTexture(_ zone: RunZone) -> SKTexture {
+        switch zone {
+        case .toyRoom: return SKTexture(imageNamed: "ToyRoomBackdrop")
+        case .pillowForest: return SKTexture(imageNamed: "PillowForestBackdrop")
+        case .nightStation: return SKTexture(imageNamed: "NightStationBackdrop")
+        }
+    }
+
+    private func drawBackground(scale: CGFloat) {
+        let segment = run.course.segment(containing: run.position.x)
+        if backdropZone != segment.zone {
+            backdropZone = segment.zone
+            backgroundFront.texture = backgroundTexture(segment.zone)
+            backgroundNext.texture = backgroundTexture(RunZone.at(segment: segment.index + 8))
+        }
+        let zonePosition = (run.position.x / RunCourse.length).truncatingRemainder(dividingBy: 8)
+        let blend = CGFloat(max(0, min(1, (zonePosition - 6.7) / 1.3)))
+        backgroundNext.alpha = blend
+        backgroundFront.alpha = 1
+        for (index, node) in [backgroundFront, backgroundNext].enumerated() {
+            guard let texture = node.texture else { continue }
+            let source = texture.size()
+            let factor = max(size.width * 1.19 / max(1, source.width), size.height / max(1, source.height))
+            node.size = CGSize(width: source.width * factor, height: source.height * factor)
+            let sway = sin(run.distance / 1750 + Double(index) * 0.4)
+            node.position = CGPoint(x: size.width * 0.5 + CGFloat(sway) * size.width * 0.085, y: size.height * 0.5)
+            node.color = shade(0x263A50)
+            node.colorBlendFactor = 0.32
+        }
+    }
+
+    private func drawHUD(time: TimeInterval, scale: CGFloat) {
+        hud.isHidden = run.phase != .running
+        let font = max(15, min(29, 25 * scale))
+        healthLabel.fontSize = font
+        energyLabel.fontSize = font * 0.78
+        comboLabel.fontSize = font
+        zoneLabel.fontSize = font * 0.78
+        distanceLabel.fontSize = font * 0.70
+        feedbackLabel.fontSize = font * 0.88
+        let edge = min(size.width * 0.17, max(66, 110 * scale))
+        let y = size.height * 0.78
+        healthLabel.position = CGPoint(x: edge, y: y)
+        energyLabel.position = CGPoint(x: edge, y: y - font - 5)
+        comboLabel.position = CGPoint(x: size.width - edge, y: y)
+        let segment = run.course.segment(containing: run.position.x)
+        zoneLabel.position = CGPoint(x: size.width * 0.5, y: y)
+        distanceLabel.position = CGPoint(x: size.width * 0.5, y: y - font)
+        setText(zoneLabel, L("story.world.\(segment.zone.rawValue + 1)") + " · \(segment.index / 24 + 1)")
+        setText(distanceLabel, String.localizedStringWithFormat(L("endless.distance.v2"), Int(run.distance / 10).formatted()))
+        let cardWidth = min(size.width * 0.29, max(110, 165 * scale))
+        if size != lastHUDSize {
+            lastHUDSize = size
+            healthCard.path = CGPath(roundedRect: CGRect(x: -cardWidth / 2, y: -font * 1.65,
+                                                       width: cardWidth, height: font * 2.25),
+                                     cornerWidth: 11, cornerHeight: 11, transform: nil)
+            comboCard.path = CGPath(roundedRect: CGRect(x: -cardWidth / 2, y: -font * 0.65,
+                                                      width: cardWidth, height: font * 1.3),
+                                    cornerWidth: 11, cornerHeight: 11, transform: nil)
+        }
+        healthCard.position = healthLabel.position
+        comboCard.position = comboLabel.position
+        setText(healthLabel, String(repeating: "♥ ", count: run.hearts) +
+            String(repeating: "♡ ", count: EndlessRun.maximumHearts - run.hearts) + (run.shield ? " ◈" : ""))
+        setText(energyLabel, "◆ \(run.energy)/\(EndlessRun.energyTarget)")
+        setText(comboLabel, "×\(run.multiplier) · \(run.combo)")
+        if feedbackSerial != run.feedbackSerial {
+            feedbackSerial = run.feedbackSerial
+            feedbackUntil = time + 1.25
+            switch run.feedback {
+            case .none: feedbackLabel.text = ""
+            case .crystal: feedbackLabel.text = L("endless.feedback.crystal")
+            case .chain: feedbackLabel.text = L("endless.feedback.chain")
+            case .heart: feedbackLabel.text = L("endless.feedback.heart")
+            case .shield: feedbackLabel.text = L("endless.feedback.shield")
+            case .shieldSpent: feedbackLabel.text = L("endless.feedback.shieldSpent")
+            case .damage: feedbackLabel.text = L("endless.feedback.damage")
+            }
+            feedbackLabel.fontColor = run.feedback == .damage ? shade(0xFFAB98) : shade(0xFFF0C0)
+        }
+        feedbackLabel.position = CGPoint(x: size.width * 0.5, y: size.height * 0.63)
+        feedbackLabel.alpha = time < feedbackUntil ? CGFloat(min(1, max(0, (feedbackUntil - time) * 4))) : 0
+    }
+
+    private func setText(_ label: SKLabelNode, _ text: String) {
+        if label.text != text { label.text = text }
     }
 
     private func addSegment(_ s: RunSegment) {
@@ -169,24 +322,28 @@ final class EndlessScene: SKScene {
         let width = CGFloat(s.landingEnd - s.start)
         let length = CGFloat(RunCourse.length)
         let floor = CGFloat(EndlessRun.floor)
-        box(in: group, center: CGPoint(x: length / 2, y: 70),
-            size: CGSize(width: length + 1, height: 212), radius: 0, color: 0x213E5D, z: -6)
-        box(in: group, center: CGPoint(x: length * 0.48, y: 87),
-            size: CGSize(width: 280, height: s.index % 2 == 0 ? 106 : 136), radius: 42, color: 0x344D6E, z: -5)
-        for i in 0..<5 {
-            let star = SKShapeNode(circleOfRadius: i % 3 == 0 ? 3 : 2)
-            star.fillColor = shade(i % 4 == 0 ? 0xF8DB9D : 0x91AFCE)
-            star.strokeColor = .clear
-            star.position = CGPoint(x: 24 + i * 83, y: 171 + ((i + s.index % 12) * 61) % 122)
-            star.zPosition = -4
-            group.addChild(star)
+        let groundColor: UInt32
+        let trim: UInt32
+        switch s.zone {
+        case .toyRoom: groundColor = 0x77564B; trim = 0xF6C78E
+        case .pillowForest: groundColor = 0x35594F; trim = 0x9FE5B3
+        case .nightStation: groundColor = 0x423D68; trim = 0xACB8F4
         }
+        // A repeating foreground silhouette moves faster than the scenic
+        // texture behind it. Zone colors and silhouettes evolve together.
+        let silhouette = SKShapeNode(rectOf: CGSize(width: 44, height: CGFloat(58 + (s.index % 4) * 21)), cornerRadius: 10)
+        silhouette.fillColor = shade(groundColor)
+        silhouette.strokeColor = .clear
+        silhouette.alpha = 0.40
+        silhouette.position = CGPoint(x: 36, y: floor + 29)
+        silhouette.zPosition = -3
+        group.addChild(silhouette)
         box(in: group, center: CGPoint(x: length / 2, y: -106),
             size: CGSize(width: length + 1, height: 190), radius: 0, color: 0x121E31, z: -2)
         box(in: group, center: CGPoint(x: width / 2, y: floor - 23),
-            size: CGSize(width: width, height: 46), radius: 6, color: 0x614451, z: 0)
+            size: CGSize(width: width, height: 46), radius: 6, color: groundColor, z: 0)
         box(in: group, center: CGPoint(x: width / 2, y: floor - 4),
-            size: CGSize(width: width, height: 8), radius: 4, color: 0xE9AA6D, z: 1)
+            size: CGSize(width: width, height: 8), radius: 4, color: trim, z: 1)
         for i in 0..<Int(width / 27) {
             box(in: group, center: CGPoint(x: 14 + i * 27, y: 34),
                 size: CGSize(width: 5, height: 10), radius: 1, color: 0xB88365, z: -1)
@@ -198,12 +355,21 @@ final class EndlessScene: SKScene {
             group.addChild(node)
             hazards[s.index] = node
             let kind = obstacle.kind
-            let bodyHeight: CGFloat = kind == .lowBeam ? 32 : CGFloat(kind.height)
-            let bodyY = kind == .lowBeam ? floor + 53 : floor + bodyHeight / 2
-            let color: UInt32 = kind == .lowBeam ? 0xE7B65F : (kind == .tallGate ? 0x7AACC3 : 0xC77B69)
+            let isBeam = kind == .lowBeam || kind == .sweeper
+            let bodyHeight: CGFloat = isBeam ? 27 : CGFloat(kind.height)
+            let bodyY = isBeam ? floor + CGFloat(kind.height) - bodyHeight / 2 : floor + bodyHeight / 2
+            let color: UInt32 = isBeam ? 0xE7B65F : (kind == .tallGate ? 0x7AACC3 : 0xC77B69)
             box(in: node, center: CGPoint(x: localX, y: bodyY),
                 size: CGSize(width: w, height: bodyHeight), radius: 5, color: color, z: 3)
-            let marker = SKLabelNode(text: kind == .lowBeam ? "↓" : (kind == .tallGate && run.character == .rex ? "✦" : "↑"))
+            let cue: String
+            switch kind {
+            case .lowBeam: cue = "↓"
+            case .sweeper: cue = "↓  ↑"
+            case .tallGate: cue = run.character == .rex ? "✦" : "↑↑"
+            case .jumpBlock: cue = run.character == .rex ? "↑  ✦" : "↑"
+            case .wideBlock: cue = "↑"
+            }
+            let marker = SKLabelNode(text: cue)
             marker.fontSize = 30
             marker.fontColor = .white
             marker.verticalAlignmentMode = .center
@@ -211,14 +377,40 @@ final class EndlessScene: SKScene {
             marker.zPosition = 4
             node.addChild(marker)
         }
-        let coin = SKShapeNode(circleOfRadius: 11)
+        if s.gap > 0 {
+            // Three bright edge signs are readable before reaching the pit.
+            for i in 0..<3 {
+                let cue = SKLabelNode(text: "↗")
+                cue.fontName = "AvenirNext-Heavy"
+                cue.fontSize = 22
+                cue.fontColor = shade(trim)
+                cue.position = CGPoint(x: width - 68 + CGFloat(i * 22), y: floor + 27)
+                cue.zPosition = 4
+                group.addChild(cue)
+            }
+        }
+        let diamond = CGMutablePath()
+        diamond.move(to: CGPoint(x: 0, y: 13))
+        diamond.addLine(to: CGPoint(x: 10, y: 0))
+        diamond.addLine(to: CGPoint(x: 0, y: -13))
+        diamond.addLine(to: CGPoint(x: -10, y: 0))
+        diamond.closeSubpath()
+        let coin = SKShapeNode(path: diamond)
         coin.lineWidth = 3
-        coin.strokeColor = shade(0xF1C27D)
-        coin.fillColor = shade(0x99603E)
-        coin.position = CGPoint(x: CGFloat(s.bonusX - s.start), y: 76)
+        coin.strokeColor = shade(s.pickupKind == .high ? 0xD1F8FF : 0xFFF1AC)
+        coin.fillColor = shade(s.pickupKind == .high ? 0x4EB4DB : 0xDFA34D)
+        coin.position = CGPoint(x: CGFloat(s.bonusX - s.start), y: CGFloat(s.bonusY))
         coin.zPosition = 3
         group.addChild(coin)
         bonuses[s.index] = coin
+        if run.character == .teddy && s.pickupKind == .high && s.obstacle?.kind != .tallGate {
+            let glideCue = SKLabelNode(text: "✦")
+            glideCue.fontSize = 16
+            glideCue.fontColor = shade(0xD1F8FF)
+            glideCue.position = CGPoint(x: 0, y: 19)
+            glideCue.zPosition = 1
+            coin.addChild(glideCue)
+        }
     }
 
     private func shade(_ v: UInt32) -> SKColor {

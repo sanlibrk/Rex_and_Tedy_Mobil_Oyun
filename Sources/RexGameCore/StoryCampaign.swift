@@ -49,12 +49,17 @@ public struct StoryStage {
 
     /// Stable first layout remains available for callers and previous level tests.
     public var rooms: [StoryRoom] {
-        [StoryRoom(level: level, challenge: .bridgeRepair)] + StoryRoomCatalog.extra(for: id)
+        let route = StoryRoomCatalog.extra(for: id)
+        return id.world == .toyRoom && id.number == 1
+            ? [StoryRoom(level: level, challenge: .bridgeRepair)] + route : route
     }
 
     public var isWorldFinale: Bool { id.number == 10 }
     public var isFinale: Bool { id.world == .nightStation && isWorldFinale }
-    public var completionStoryKey: String? { isWorldFinale ? "story.world.\(id.world.rawValue).ending" : nil }
+    public var completionStoryKey: String? {
+        if id.world == .toyRoom && id.number == 1 { return "story.stage.1.1.ending" }
+        return isWorldFinale ? "story.world.\(id.world.rawValue).ending" : nil
+    }
     public var titleKey: String { "story.stage.\(id.world.rawValue).\(id.number)" }
 }
 

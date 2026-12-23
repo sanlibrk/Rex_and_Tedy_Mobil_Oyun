@@ -51,6 +51,18 @@ final class StoryPowerTests: XCTestCase {
         XCTAssertFalse(state.consumeAirJump())
     }
 
+    func testDistinctButtonsChargeOnePowerAndCannotBeFarmedByStandingStill() {
+        var state = StoryPowerState()
+        XCTAssertFalse(state.chargeAfterButtons(previous: 1, current: 2, reward: .shield))
+        XCTAssertTrue(state.chargeAfterButtons(previous: 2, current: 3, reward: .shield))
+        XCTAssertTrue(state.consumeShield())
+        XCTAssertFalse(state.chargeAfterButtons(previous: 3, current: 3, reward: .shield))
+        XCTAssertFalse(state.consumeShield())
+        XCTAssertTrue(state.chargeAfterButtons(previous: 5, current: 7, reward: .airJump))
+        XCTAssertTrue(state.consumeAirJump())
+        XCTAssertFalse(state.consumeAirJump())
+    }
+
     func testSameRewardRefreshesInsteadOfStackingAndResetClearsRoom() {
         var state = StoryPowerState(crates: [crate("a", .shield), crate("b", .shield), crate("c")])
         state.breakCrate("a", using: .flame)

@@ -37,8 +37,8 @@ public struct StoryPowerState {
     public static let crateHalfWidth: Double = 19
     public static let crateHalfHeight: Double = 18
     public static let pickupRadius: Double = 27
-    public static let airJumpLifetime: Double = 8
-    public static let shieldLifetime: Double = 11
+    public static let airJumpLifetime: Double = 24
+    public static let shieldLifetime: Double = 28
 
     public let crates: [StorySupplyCrate]
     public private(set) var brokenCrateIDs: Set<String> = []
@@ -107,11 +107,28 @@ public struct StoryPowerState {
         }
         guard let hit = nearest else { return nil }
         let drop = drops.remove(at: hit.index)
-        switch drop.reward {
+        grant(drop.reward)
+        return drop
+    }
+
+    /// Three distinct buttons in a room charge a single, usable power. It
+    /// refreshes rather than stacks, and never restores the chapter's hearts.
+    public static let buttonsPerCharge = 3
+
+    /// Called with unique engine-owned pickup counts before/after a physics step.
+    @discardableResult
+    public mutating func chargeAfterButtons(previous: Int, current: Int, reward: StoryPowerReward) -> Bool {
+        guard previous >= 0, current > previous,
+              current / Self.buttonsPerCharge > previous / Self.buttonsPerCharge else { return false }
+        grant(reward)
+        return true
+    }
+
+    public mutating func grant(_ reward: StoryPowerReward) {
+        switch reward {
         case .airJump: airJumpRemaining = Self.airJumpLifetime
         case .shield: shieldRemaining = Self.shieldLifetime
         }
-        return drop
     }
 
     /// Only advance with active gameplay time; nothing drains on pause.

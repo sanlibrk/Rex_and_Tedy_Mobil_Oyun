@@ -25,13 +25,21 @@ private struct TVRootView: View {
     @State private var route: TVRoute?
     @State private var selectingStory = false
     @State private var showingPrivacy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var launchStarted = false
+    @State private var launchComplete = false
+    @State private var brandRevealed = false
+    @State private var soundEnabled = true
+    @State private var musicEnabled = true
     private let progress = StoryProgressStore()
     private let checkpoints = ChapterCheckpointStore()
     private let records = EndlessRecordStore()
 
     var body: some View {
         Group {
-            if let route {
+            if !launchComplete {
+                startup
+            } else if let route {
                 TVPlayView(route: route) { self.route = nil }
                     .id(route.id)
             } else {
@@ -46,12 +54,67 @@ private struct TVRootView: View {
                     if selectingStory { storyPicker }
                     else { menu }
                 }
+                .onAppear {
+                    soundEnabled = GameAudio.shared.enabled
+                    musicEnabled = GameAudio.shared.musicEnabled
+                    GameAudio.shared.beginMenu()
+                }
                 .alert(L("privacy.title"), isPresented: $showingPrivacy) {
                     Button(L("privacy.close"), role: .cancel) {}
                 } message: { Text(L("privacy.body")) }
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: route?.id) { value in
+            if value != nil { GameAudio.shared.stopMenu() }
+        }
+    }
+
+    private var startup: some View {
+        ZStack {
+            GeometryReader { geo in
+                Image("MainMenuBackdrop").resizable().scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height).clipped()
+                    .accessibilityHidden(true)
+            }.ignoresSafeArea()
+            Color(red: 0.025, green: 0.05, blue: 0.105).opacity(0.73).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Image(systemName: "sparkle").font(.system(size: 45, weight: .medium))
+                    .foregroundColor(.yellow).accessibilityHidden(true)
+                ZStack {
+                    Circle().fill(Color.yellow.opacity(0.10)).frame(width: 370)
+                        .overlay(Circle().stroke(Color.yellow.opacity(0.24), lineWidth: 3))
+                        .scaleEffect(brandRevealed || reduceMotion ? 1 : 0.85)
+                        .accessibilityHidden(true)
+                    HStack(spacing: 24) {
+                        Image("Rex").resizable().scaledToFit().frame(width: 240, height: 240)
+                            .offset(x: brandRevealed || reduceMotion ? 0 : -115)
+                        Image("Teddy").resizable().scaledToFit().frame(width: 240, height: 240)
+                            .offset(x: brandRevealed || reduceMotion ? 0 : 115)
+                    }
+                    .opacity(brandRevealed || reduceMotion ? 1 : 0)
+                    .accessibilityHidden(true)
+                }
+                Text("Rex & Teddy").font(.system(size: 76, weight: .heavy))
+                    .foregroundColor(.white).accessibilityAddTraits(.isHeader)
+                    .opacity(brandRevealed || reduceMotion ? 1 : 0)
+            }
+            .accessibilityIdentifier("launch.intro")
+        }
+        .onAppear {
+            guard !launchStarted else { return }
+            launchStarted = true
+            GameAudio.shared.beginStartup()
+            if reduceMotion {
+                brandRevealed = true
+            } else {
+                withAnimation(.spring(response: 0.82, dampingFraction: 0.78)) { brandRevealed = true }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 1.10 : 1.65)) {
+                if reduceMotion { launchComplete = true }
+                else { withAnimation(.easeInOut(duration: 0.28)) { launchComplete = true } }
+            }
+        }
     }
 
     private var menu: some View {
@@ -74,7 +137,17 @@ private struct TVRootView: View {
                     }
                 }
             }
-            Button(L("privacy.title")) { showingPrivacy = true }
+            HStack(spacing: 22) {
+                Button(L(soundEnabled ? "audio.effectsOn" : "audio.effectsOff")) {
+                    GameAudio.shared.enabled.toggle()
+                    soundEnabled = GameAudio.shared.enabled
+                }.accessibilityIdentifier("audio.effects")
+                Button(L(musicEnabled ? "audio.musicOn" : "audio.musicOff")) {
+                    GameAudio.shared.musicEnabled.toggle()
+                    musicEnabled = GameAudio.shared.musicEnabled
+                }.accessibilityIdentifier("audio.music")
+                Button(L("privacy.title")) { showingPrivacy = true }
+            }
             Text(PL("platform.controller.required")).font(.callout)
                 .multilineTextAlignment(.center).foregroundColor(.white.opacity(0.88))
         }
@@ -357,8 +430,10 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
             if started && view.roomNumber > 1 && connected && panel == nil {
                 view.begin()
             } else {
-                display(view.roomObjective.introKey.map(L) ?? L(stage.titleKey),
-                        room + " · " + (view.roomObjective.hintKey.map(L) ?? L(stage.titleKey + ".intro")),
+                let chapterIntro = stage.id == StoryCampaign.first.id ? L("intro.body") : L(stage.titleKey + ".intro")
+                let narrative = view.roomNumber == 1 ? chapterIntro + "\n" : ""
+                display(view.roomNumber == 1 ? L(stage.titleKey) : (view.roomObjective.introKey.map(L) ?? L(stage.titleKey)),
+                        narrative + room + " · " + clue,
                         L("story.room.continue")) { [weak self, weak view] in
                     self?.started = true
                     view?.begin()
@@ -415,9 +490,15 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
     }
     func didLightRoomLamp() { if let stage { hint = L(stage.objective.interactionHintKey) } }
     func updateRelayHUD(hero: RelayHero, expected: RelayHero?) {
-        hint = (hero == .rex ? "Rex" : "Teddy") + " · " +
-            (expected.map { L(adventure?.roomObjective.hintKey ?? "story.room.relay.hint") + " · " + ($0 == .rex ? "Rex" : "Teddy") } ??
-             L("story.room.relay.complete"))
+        guard let objective = adventure?.roomObjective else { return }
+        let name = hero == .rex ? "Rex" : "Teddy"
+        if objective.isRelay || objective.isGuardian {
+            hint = name + " · " +
+                (expected.map { L(objective.hintKey ?? stage?.objective.interactionHintKey ?? "story.intro") + " · " + ($0 == .rex ? "Rex" : "Teddy") } ??
+                 L("story.room.relay.complete"))
+        } else {
+            hint = name + " · " + L(objective.hintKey ?? stage?.objective.interactionHintKey ?? "story.intro")
+        }
     }
     func checkpointChanged(_ checkpoint: ChapterCheckpoint) { checkpoints.save(checkpoint) }
 
@@ -428,10 +509,11 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
         case .ready:
             display(L("mode.endless"), L("endless.tip"), L("endless.start")) { [weak self] in self?.endless?.start() }
         case .running:
-            hint = L("endless.tip")
+            hint = "" // live scene renders hearts, energy, zone, combo and obstacle cues
         case .finished:
             let best = records.record(score, for: character)
-            display(L("endless.finish"), String.localizedStringWithFormat(L("endless.best"), best.formatted()),
+            let summary = endless?.summaryText ?? ""
+            display(L("endless.finish"), summary + "\n" + String.localizedStringWithFormat(L("endless.best"), best.formatted()),
                     L("lost.retry")) { [weak self] in self?.endless?.retry() }
         }
     }

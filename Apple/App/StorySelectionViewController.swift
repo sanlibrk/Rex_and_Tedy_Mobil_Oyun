@@ -35,7 +35,7 @@ final class StorySelectionViewController: UIViewController {
         title.accessibilityTraits.insert(.header)
         title.translatesAutoresizingMaskIntoConstraints = false
         let hint = UILabel()
-        hint.text = L("story.pick")
+        hint.text = L("story.journey.pick")
         hint.textColor = UIColor(white: 0.92, alpha: 1)
         hint.textAlignment = .center
         hint.font = .preferredFont(forTextStyle: .subheadline)
@@ -71,6 +71,11 @@ final class StorySelectionViewController: UIViewController {
         ])
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        GameAudio.shared.beginMenu()
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         refreshWorlds(columns: preferredColumns)
@@ -93,6 +98,17 @@ final class StorySelectionViewController: UIViewController {
         currentColumns = columns
         for row in rows.arrangedSubviews.dropFirst() { row.removeFromSuperview() }
         let progress = progressStore.load()
+        let chapters = StoryCampaign.levels
+        let journey = UILabel()
+        journey.font = .preferredFont(forTextStyle: .headline)
+        journey.adjustsFontForContentSizeCategory = true
+        journey.textColor = UIColor(red: 1, green: 0.82, blue: 0.48, alpha: 1)
+        journey.textAlignment = .center
+        journey.numberOfLines = 0
+        let earnedStars = chapters.reduce(0) { $0 + progress.bestStars(for: $1.id) }
+        journey.text = String.localizedStringWithFormat(L("story.journey.total"), progress.cleared.count.formatted(), chapters.count.formatted(), earnedStars.formatted())
+        journey.accessibilityIdentifier = "story.journey.progress"
+        rows.addArrangedSubview(journey)
         for world in StoryWorld.allCases {
             let stages = StoryCampaign.levels.filter { $0.id.world == world }
             let heading = UILabel()
@@ -110,10 +126,36 @@ final class StorySelectionViewController: UIViewController {
             summary.adjustsFontForContentSizeCategory = true
             summary.textColor = UIColor(white: 0.88, alpha: 1)
             summary.numberOfLines = 0
-            let stageRows = UIStackView(arrangedSubviews: [heading, summary])
+            let worldCopy = UILabel()
+            worldCopy.text = L("story.journey.world.\(world.rawValue)")
+            worldCopy.font = .preferredFont(forTextStyle: .footnote)
+            worldCopy.adjustsFontForContentSizeCategory = true
+            worldCopy.textColor = UIColor(white: 0.94, alpha: 1)
+            worldCopy.numberOfLines = 0
+            let names = ["ToyRoomBackdrop", "PillowForestBackdrop", "NightStationBackdrop"]
+            let portrait = UIImageView(image: UIImage(named: names[world.rawValue - 1]))
+            portrait.contentMode = .scaleAspectFill
+            portrait.clipsToBounds = true
+            portrait.layer.cornerRadius = 8
+            portrait.isAccessibilityElement = false
+            portrait.widthAnchor.constraint(equalToConstant: 84).isActive = true
+            portrait.heightAnchor.constraint(equalToConstant: 58).isActive = true
+            let description = UIStackView(arrangedSubviews: [heading, worldCopy, summary])
+            description.axis = .vertical
+            description.spacing = 3
+            let banner = UIStackView(arrangedSubviews: [portrait, description])
+            banner.axis = .horizontal
+            banner.alignment = .center
+            banner.spacing = 10
+            let progressTrack = UIProgressView(progressViewStyle: .default)
+            progressTrack.progressTintColor = UIColor(red: 1, green: 0.78, blue: 0.40, alpha: 1)
+            progressTrack.trackTintColor = UIColor(white: 1, alpha: 0.16)
+            progressTrack.progress = Float(completed) / Float(max(1, stages.count))
+            progressTrack.isAccessibilityElement = false // summary announces the same state
+            let stageRows = UIStackView(arrangedSubviews: [banner, progressTrack])
             stageRows.axis = .vertical
             stageRows.spacing = 8
-            stageRows.setCustomSpacing(2, after: heading)
+            stageRows.setCustomSpacing(8, after: banner)
             stageRows.isLayoutMarginsRelativeArrangement = true
             stageRows.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
             stageRows.backgroundColor = UIColor(red: 0.13, green: 0.20, blue: 0.30, alpha: 1)
@@ -143,7 +185,8 @@ final class StorySelectionViewController: UIViewController {
         var config = UIButton.Configuration.filled()
         config.baseBackgroundColor = saved != nil
             ? UIColor(red: 0.22, green: 0.37, blue: 0.39, alpha: 1)
-            : UIColor(red: 0.17, green: 0.26, blue: 0.37, alpha: 1)
+            : (stars > 0 ? UIColor(red: 0.25, green: 0.32, blue: 0.23, alpha: 1)
+                         : UIColor(red: 0.17, green: 0.26, blue: 0.37, alpha: 1))
         let chapterKey = stage.titleKey
         let translatedTitle = L(chapterKey)
         let chapterTitle = translatedTitle == chapterKey
@@ -151,7 +194,9 @@ final class StorySelectionViewController: UIViewController {
         config.title = chapterTitle
         config.titleLineBreakMode = .byWordWrapping
         config.subtitleLineBreakMode = .byWordWrapping
-        config.image = unlocked ? (saved == nil ? nil : UIImage(systemName: "play.circle.fill")) : UIImage(systemName: "lock.fill")
+        config.image = unlocked
+            ? (saved != nil ? UIImage(systemName: "play.circle.fill") : (stars > 0 ? UIImage(systemName: "checkmark.seal.fill") : nil))
+            : UIImage(systemName: "lock.fill")
         config.imagePadding = 3
         config.baseForegroundColor = .white
         let score = AdventureViewController.starsText(stars)

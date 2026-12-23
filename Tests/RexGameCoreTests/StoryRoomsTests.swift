@@ -63,7 +63,7 @@ final class StoryRoomsTests: XCTestCase {
 
     func testIncorrectLeverDoesNotOpenBridgeAndFreeRetryRestartsRoom() {
         let id = StoryStageID(world: .toyRoom, number: 4)
-        guard let room = StoryCampaign.stage(id)?.rooms.last,
+        guard let room = StoryRoomCatalog.classicExtra(for: id).last,
               case let .switches(positions) = room.challenge else {
             return XCTFail("This room should contain ordered levers")
         }

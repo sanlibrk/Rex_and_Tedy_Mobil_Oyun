@@ -3,18 +3,23 @@
 "control.repair" = "Reparieren";
 "control.repair.label" = "Brücke reparieren";
 "control.jump" = "Springen";
-"intro.title" = "Rex and Teddy: Der verlorene Knopf";
-"intro.body" = "Als der Uhrwerkwächter ausfiel, fuhr der Nachtzug los. Teddy blieb in der Signalhütte gefangen und hinterließ Rex den Mondknopf. Sein Licht ruft Teddys Echo an Teamtoren. Folge den Hinweisen, beruhige die Maschinen und vereine die Freunde.";
+"intro.title" = "Rex und Teddy: Der verlorene Knopf";
+
+"intro.body" = "Als der Mondknopf zerbrach, erlosch der Nachtzug. Finde Teddy, sammelt gemeinsam die Lichtstücke und repariert den Heimweg.";
+
 "intro.start" = "Abenteuer starten";
-"hint.button" = "Folge den Schienen und finde Teddys Knopf.";
+"hint.button" = "Folge den Spuren des Mondknopfs.";
+
 "hint.plank" = "Spring auf die Kisten, um das Brückenteil zu holen.";
 "hint.repair" = "Geh zur Brücke und tippe auf „Reparieren“.";
 "hint.escape" = "Lauf! Spring über die Lücken.";
 "lost.title" = "Versuchen wir es noch mal!";
 "lost.body" = "Rex wartet auf dich. Du kannst kostenlos neu starten.";
 "lost.retry" = "Erneut versuchen";
-"finished.title" = "Teddy ist in Sicherheit!";
-"finished.body" = "Rex öffnete das letzte Signal und befreite Teddy aus der Bude. Auf dem Heimweg flackerte am Tunnelende ein kleines Licht.";
+"finished.title" = "Das Licht ist zurück!";
+
+"finished.body" = "Rex und Teddy vereinten das Mondlicht, retteten die gestrandeten Spielzeuge und starteten den Zug nach Hause.";
+
 "finished.replay" = "Noch mal spielen";
 
 /* Mode selector, story navigation and endless run. */
@@ -23,7 +28,7 @@
 "mode.best" = "%1$@: %2$@";
 "mode.home" = "Menü";
 "endless.points" = "Punkte: %@";
-"endless.tip" = "↑ Springen, ↓/✦ rutschen oder Kraft einsetzen. Rex durchbricht blaue Tore, Teddy springt darüber. Tastatur: Leertaste / ↓. Controller: A / B oder X.";
+"endless.tip" = "↑ Springen, ↓/✦ Fähigkeit. Rex stürmt; Teddy gleitet in der Luft. ◆ Kristalle heilen oder geben einen Schild. Saubere Hindernisse erhöhen den Multiplikator. Tastatur: Leertaste / ↓. Controller: A / B.";
 "endless.skill" = "Rutschen / Kraft";
 "endless.best" = "Bestleistung: %@";
 "endless.start" = "Lauf starten";
@@ -66,28 +71,35 @@
 /* Story room objectives and chapter endings. */
 "story.room.number" = "Raum %1$@ von %2$@";
 "story.room.continue" = "Raum betreten";
-"story.room.clues.title" = "Teddys Spur";
+"story.room.clues.title" = "Spuren des Mondknopfs";
+
 "story.room.clues.hint" = "Sammle die leuchtenden Hinweise der Reihe nach und finde den Ausgang.";
 "story.room.ferry.title" = "Beweglicher Übergang";
 "story.room.ferry.hint" = "Spring auf die bewegliche Plattform und fahr hinüber.";
 "story.room.switches.title" = "Verborgener Übergang";
 "story.room.switches.hint" = "Betätige die leuchtenden Hebel der Reihe nach, um den Übergang zu öffnen.";
 "story.room.switches.control" = "Ziehen";
-"story.world.1.ending" = "Teddy hat den Knopf nicht verloren. Sie ließ ihn an den Gleisen zurück. Ihre Spur führt Rex in den Kissenwald.";
-"story.world.2.ending" = "Teddy zieht drinnen am Hebel und öffnet den Durchgang. Jetzt ist der Weg zum Nachtbahnhof frei.";
-"story.world.3.ending" = "Rex öffnete das letzte Signal und befreite Teddy aus der Bude. Auf dem Heimweg flackerte am Tunnelende ein kleines Licht.";
+"story.world.1.ending" = "Die Freunde haben das erste Licht repariert. Der Weg in den Wald ist sichtbar.";
 
-"story.score.metrics" = "Knöpfe: %1$@/%2$@ · Zeit: %3$@";
+"story.world.2.ending" = "Die Lichter des Waldes leuchten wieder. Gemeinsam finden sie die Gleise zum Bahnhof.";
+
+"story.world.3.ending" = "Das letzte Licht leuchtet. Die Spielzeuge kehren sicher nach Hause zurück.";
+
+"story.score.metrics" = "Teile: %1$@/%2$@ · Zeit: %3$@";
+
 "story.score.stars" = "%1$@ von 3 Sternen";
 "story.score.notPassed" = "Kein Stern erreicht";
-"story.score.minimum" = "Sammle mindestens %1$@ Knöpfe für das nächste Level.";
+"story.score.minimum" = "Sammle mindestens %1$@ Teile für das nächste Kapitel.";
+
 "story.fire" = "Feuer";
 "story.fire.hint" = "Tippe auf Feuer, um die Laterne anzuzünden.";
-"story.power.hint" = "Zerbrich die Kiste und hol dir die Kraft.";
+"story.power.hint" = "3 verschiedene Knopfstücke geben eine vorübergehende Fähigkeit. Kisten können ebenfalls Kräfte enthalten.";
+
 "story.chase.hint" = "Lauf vor dem Aufziehspielzeug weg!";
 
 "story.room.relay.title" = "Teamstaffel";
-"story.room.relay.hint" = "Wechsle am Boden; betätige den nächsten Hebel mit der passenden Figur.";
+"story.room.relay.hint" = "Teddy springt zu hohen Schaltern, Rex entzündet Flammenzeichen. Wechsel am Boden mit ↔.";
+
 "story.room.relay.swap" = "Figur wechseln";
 "story.room.relay.complete" = "Tor offen. Erreiche den Ausgang.";
 
@@ -102,69 +114,98 @@
 "story.room.guardian.hint" = "Passiere die Strahlen und nutze den richtigen Helden für drei Hebel.";
 
 "story.room.cargo.title" = "Gewichtewerkstatt";
-"story.room.cargo.hint" = "Schiebe jede nummerierte Kiste auf die passende Druckplatte. Springe darüber, um die Seite zu wechseln.";
+"story.room.cargo.hint" = "Rex schiebt nummerierte Kisten auf passende Platten. Spring darüber, um die andere Seite zu erreichen.";
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "Erste Spur";
-"story.stage.1.1.intro" = "Nach der entlaufenen Bahn findet Rex die erste Spur von Teddys Mondknopf.";
+"story.stage.1.1.intro" = "Rex findet Teddys Spur im dunklen Spielzimmer. Das erste Lichtstück führt beide zusammen.";
+
 "story.stage.1.2" = "Schubladengeheimnis";
-"story.stage.1.2.intro" = "Rex sucht den nächsten Hinweis und entdeckt die Gewichtewerkstatt.";
+"story.stage.1.2.intro" = "Teddy ist zurück! Gemeinsam suchen sie in der Schublade die erste Lichtquelle.";
+
 "story.stage.1.3" = "Verlorene Spule";
-"story.stage.1.3.intro" = "Ein Faden von Teddy führt in eine vergessene Ecke.";
+"story.stage.1.3.intro" = "Ein Faden des Knopfs hängt an einer vergessenen Spule.";
+
 "story.stage.1.4" = "Unter dem Tisch";
-"story.stage.1.4.intro" = "Rex folgt der Spur zu einem Ausgang, während der Wächter näher kommt.";
+"story.stage.1.4.intro" = "Das Rattern unter dem Tisch stammt von der Maschine, die die Spielzeuge festhält.";
+
 "story.stage.1.5" = "Gewichtewerkstatt";
-"story.stage.1.5.intro" = "Die Spielzeuge sind durcheinander; jedes Teil muss an seinen Platz.";
+"story.stage.1.5.intro" = "Die Freunde suchen einen Weg zwischen den schweren Teilen der Werkstatt.";
+
 "story.stage.1.6" = "Sanduhr";
-"story.stage.1.6.intro" = "Im schwindenden Mondlicht lernt Rex den Rhythmus der Durchgänge.";
+"story.stage.1.6.intro" = "Der Rhythmus der Sanduhr verbirgt das Geheimnis des dunklen Durchgangs.";
+
 "story.stage.1.7" = "Drehende Zahnräder";
-"story.stage.1.7.intro" = "Die alten Maschinen erwachen und verstärken Teddys Signal.";
+"story.stage.1.7.intro" = "Setzt die alten Zahnräder in Bewegung und nähert euch dem ersten Licht.";
+
 "story.stage.1.8" = "Umgekehrte Regale";
-"story.stage.1.8.intro" = "Alles steht Kopf; Rex muss jeden Schritt neu überlegen.";
+"story.stage.1.8.intro" = "Auf den umgedrehten Regalen ändert sich der Weg. Erkundet ihn in Ruhe.";
+
 "story.stage.1.9" = "Mondfenster";
-"story.stage.1.9.intro" = "Im Fenster erscheint zum ersten Mal Teddys Echo.";
+"story.stage.1.9.intro" = "Das Mondfenster zeigt, was dem ersten Licht fehlt.";
+
 "story.stage.1.10" = "Spielzeugwächter";
-"story.stage.1.10.intro" = "Beruhige den Uhrwerkwächter und öffne den Waldweg.";
+"story.stage.1.10.intro" = "Beruhigt den Spielzeugwächter und erhellt den Waldweg.";
+
 "story.stage.2.1" = "Weicher Pfad";
-"story.stage.2.1.intro" = "Im Kissenwald verbindet das Echo des Mondknopfs die Freunde.";
+"story.stage.2.1.intro" = "Neue Lichtspuren erscheinen auf dem weichen Waldpfad.";
+
 "story.stage.2.2" = "Knotenpfade";
-"story.stage.2.2.intro" = "Ordne die Gewichte zwischen den weichen Wegen.";
+"story.stage.2.2.intro" = "Entwirrt die Wege, damit die Spielzeuge heimkehren können.";
+
 "story.stage.2.3" = "Schlafhügel";
-"story.stage.2.3.intro" = "Position und Timing führen zum nächsten Hinweis.";
+"story.stage.2.3.intro" = "Folgt dem Licht vorsichtig am schlafenden Hügel.";
+
 "story.stage.2.4" = "Schattenpassage";
-"story.stage.2.4.intro" = "Rex folgt Teddys Zeichen durch die Schatten.";
+"story.stage.2.4.intro" = "Schatten verdecken den alten Pfad. Die Freunde suchen einen anderen Übergang.";
+
 "story.stage.2.5" = "Windbotschaft";
-"story.stage.2.5.intro" = "Das Echo wird stärker; Eile ist nicht immer die Lösung.";
+"story.stage.2.5.intro" = "Der Wind trägt die Teile zum Herzen des Waldes.";
+
 "story.stage.2.6" = "Kissenbrücke";
-"story.stage.2.6.intro" = "Die verschiedenen Fähigkeiten der Helden ermöglichen den Übergang.";
+"story.stage.2.6.intro" = "Die Kissenbrücke wartet auf beide Helden.";
+
 "story.stage.2.7" = "Nachtglocke";
-"story.stage.2.7.intro" = "Eine ferne Glocke weist zum Bahnhof.";
+"story.stage.2.7.intro" = "Eine ferne Glocke verrät den verlassenen Nachtbahnhof.";
+
 "story.stage.2.8" = "Verlorene Naht";
-"story.stage.2.8.intro" = "Ordne die Teile, damit der vergessene Weg sichtbar wird.";
+"story.stage.2.8.intro" = "Hinter der gerissenen Naht liegt ein geheimer Waldweg.";
+
 "story.stage.2.9" = "Mondlichtung";
-"story.stage.2.9.intro" = "Mitten im Wald sendet Teddy Rex ein letztes Signal.";
+"story.stage.2.9.intro" = "Das letzte Waldlicht zeigt den Weg zu den Gleisen.";
+
 "story.stage.2.10" = "Waldwächter";
-"story.stage.2.10.intro" = "Betätige drei Hebel zur richtigen Zeit und öffne den Bahnhofsweg.";
+"story.stage.2.10.intro" = "Überwindet den Waldwächter und repariert den Weg zum Bahnhof.";
+
 "story.stage.3.1" = "Erster Bahnsteig";
-"story.stage.3.1.intro" = "Rex folgt dem ersten Nachtzug und kommt Teddy näher.";
+"story.stage.3.1.intro" = "Sie erreichen den Bahnhof. Gestrandete Spielzeuge warten auf den dunklen Gleisen.";
+
 "story.stage.3.2" = "Gleiswerkstatt";
-"story.stage.3.2.intro" = "Ordne die Gleise; das Bahnhofstor bewegt sich.";
+"story.stage.3.2.intro" = "Findet die erste Gleisverbindung für den Heimweg.";
+
 "story.stage.3.3" = "Signalhaus";
-"story.stage.3.3.intro" = "Teddy zeigt im Mondlicht den sicheren Teil des Weges.";
+"story.stage.3.3.intro" = "Mondlicht zeigt den sicheren markierten Übergang.";
+
 "story.stage.3.4" = "Verspäteter Zug";
-"story.stage.3.4.intro" = "Das Signal belohnt den richtigen Zeitpunkt.";
+"story.stage.3.4.intro" = "Geht im richtigen Moment, wenn das Signal aufleuchtet.";
+
 "story.stage.3.5" = "Defekter Wagen";
-"story.stage.3.5.intro" = "Ordne die Teile und finde die Ursache der Sperre.";
+"story.stage.3.5.intro" = "Hinter dem verschlossenen Wartungsgang liegt das fehlende Lichtstück.";
+
 "story.stage.3.6" = "Nachtschicht";
-"story.stage.3.6.intro" = "Der Bahnhof lebt; Rex muss vorsichtiger vorgehen.";
+"story.stage.3.6.intro" = "Die Bahnhofsmaschinen laufen wieder. Achtet auf Gefahren.";
+
 "story.stage.3.7" = "Flüstertunnel";
-"story.stage.3.7.intro" = "Finden beide denselben Rhythmus, öffnet sich der Weg.";
+"story.stage.3.7.intro" = "Rex und Teddy sind kurz davor, die letzten Signale gemeinsam zu lösen.";
+
 "story.stage.3.8" = "Rückkehrweiche";
-"story.stage.3.8.intro" = "Richtungen ändern sich; folge Teddys schwächer werdendem Signal.";
+"story.stage.3.8.intro" = "Folgt den Lichtstücken über die wechselnden Gleise.";
+
 "story.stage.3.9" = "Letztes Signal";
-"story.stage.3.9.intro" = "Die letzte Spur führt zur verschlossenen Signalhütte.";
+"story.stage.3.9.intro" = "Das letzte Lichtstück weist auf den Bahnsteig der gestrandeten Spielzeuge.";
+
 "story.stage.3.10" = "Wiedersehen";
-"story.stage.3.10.intro" = "Beruhige den Wächter, vereine die Signale und erreiche Teddy.";
+"story.stage.3.10.intro" = "Beruhigt den letzten Wächter, vereint das Licht und bringt die Spielzeuge heim.";
 
 /* Accessible menu and independent local audio controls. */
 "mode.tagline" = "Erlebe ein Abenteuer oder schlage deinen Endloslauf-Rekord.";
@@ -175,3 +216,18 @@
 "audio.musicOn" = "Musik: an";
 "audio.musicOff" = "Musik: aus";
 "story.world.progress" = "%1$@ von %2$@ Leveln abgeschlossen";
+"story.journey.pick" = "Findet gemeinsam das Licht und den Heimweg.";
+"story.journey.total" = "%1$@ / %2$@ Kapitel · %3$@ Sterne";
+"story.journey.world.1" = "Finde Teddy im Spielzimmer und stelle das erste Licht wieder her.";
+"story.journey.world.2" = "Verbinde die Waldwege und folge dem Mondlicht.";
+"story.journey.world.3" = "Repariere die Gleise am Bahnhof und rette die gestrandeten Spielzeuge.";
+"story.stage.1.1.ending" = "Rex und Teddy sind wieder vereint! Sie versprechen, die Stücke des Mondknopfs zu finden und den Spielzeugzug heimzubringen.";
+"endless.status.v2" = "%@ Herzen, %@ Kristallenergie, %@ Punktemultiplikator";
+"endless.summary.v2" = "Hindernisse: %@ · Beste Serie: %@ · Kristalle: %@";
+"endless.distance.v2" = "%@ m";
+"endless.feedback.crystal" = "Kristallenergie";
+"endless.feedback.chain" = "Sauber geschafft!";
+"endless.feedback.heart" = "Herz zurück!";
+"endless.feedback.shield" = "Schild bereit!";
+"endless.feedback.shieldSpent" = "Schild schützt dich!";
+"endless.feedback.damage" = "Herz verloren";

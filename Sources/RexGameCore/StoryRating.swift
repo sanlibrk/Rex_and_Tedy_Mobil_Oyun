@@ -90,11 +90,12 @@ public struct StoryProgress: Equatable {
             guard var entry = stored[stage.id.saveKey], (1...3).contains(entry.stars) else { break }
             if let result = entry.result,
                result.stars != entry.stars || !result.activeTime.isFinite ||
-               result.activeTime <= 0 || result.buttonsCollected < 0 {
+               result.activeTime <= 0 || result.buttonsCollected < 0 ||
+               result.buttonsCollected > stage.ratingRules.totalButtons {
                 entry.result = nil
             }
             if let time = entry.fastest, !time.isFinite || time <= 0 { entry.fastest = nil }
-            if let buttons = entry.maxButtons, buttons < 0 { entry.maxButtons = nil }
+            if let buttons = entry.maxButtons, buttons < 0 || buttons > stage.ratingRules.totalButtons { entry.maxButtons = nil }
             records[stage.id] = entry
         }
     }
@@ -134,7 +135,8 @@ public struct StoryProgress: Equatable {
 
 public struct StoryProgressStore {
     private let storage: UserDefaults
-    private let key = "RexAndTeddy.story.progress.v2"
+    private let key = "RexAndTeddy.story.progress.v3"
+    private let previousRatedKey = "RexAndTeddy.story.progress.v2"
     private let legacyKey = "RexAndTeddy.story.progress.v1"
 
     public init(storage: UserDefaults = .standard) { self.storage = storage }
@@ -145,6 +147,12 @@ public struct StoryProgressStore {
                   let records = try? JSONDecoder().decode([String: StoryProgress.Record].self, from: data)
             else { return StoryProgress() }
             return StoryProgress(stored: records)
+        }
+        // The shorter, physically changed chapters make older time and pickup
+        // records incomparable. Preserve earned stars/unlocks, not stale scores.
+        if let data = storage.data(forKey: previousRatedKey),
+           let previous = try? JSONDecoder().decode([String: StoryProgress.Record].self, from: data) {
+            return StoryProgress(stored: previous.mapValues { StoryProgress.Record(stars: $0.stars) })
         }
         // Previous versions had no star grade. Preserve known earned progress
         // as 1 star, without inventing a time or button record.
@@ -158,12 +166,14 @@ public struct StoryProgressStore {
         let records = Dictionary(uniqueKeysWithValues: progress.records.map { ($0.key.saveKey, $0.value) })
         if let data = try? JSONEncoder().encode(records) {
             storage.set(data, forKey: key)
+            storage.removeObject(forKey: previousRatedKey)
             storage.removeObject(forKey: legacyKey)
         }
     }
 
     public func reset() {
         storage.removeObject(forKey: key)
+        storage.removeObject(forKey: previousRatedKey)
         storage.removeObject(forKey: legacyKey)
     }
 }
@@ -200,7 +210,7 @@ public struct ChapterCheckpoint: Codable, Equatable {
 
     public init(stageID: StoryStageID, roomIndex: Int, bankedButtons: Int,
                 activeTime: Double, remainingHearts: Int) {
-        schema = 1
+        schema = 2
         self.stageID = stageID
         self.roomIndex = roomIndex
         self.bankedButtons = bankedButtons
@@ -209,7 +219,7 @@ public struct ChapterCheckpoint: Codable, Equatable {
     }
 
     public var isValid: Bool {
-        guard schema == 1, let stage = StoryCampaign.stage(stageID),
+        guard schema == 2, let stage = StoryCampaign.stage(stageID),
               stage.rooms.indices.contains(roomIndex), (0...ChapterHearts.maximum).contains(remainingHearts),
               bankedButtons >= 0, activeTime.isFinite, activeTime >= 0 else { return false }
         if remainingHearts == 0 { return roomIndex == 0 && bankedButtons == 0 && activeTime == 0 }

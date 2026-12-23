@@ -36,6 +36,10 @@ final class AdventureScene: SKScene {
     private let world = SKNode()
     private var backdropName: String?
     private var backdrop: SKSpriteNode?
+    private let midground = SKNode()
+    private let guidance = SKNode()
+    private let guidanceGlyph = SKLabelNode(fontNamed: "HelveticaNeue-Bold")
+    private let exitStatus = SKLabelNode(fontNamed: "HelveticaNeue-Bold")
     private let button = SKNode()
     private let plank = SKNode()
     private let bridge = SKNode()
@@ -114,6 +118,9 @@ final class AdventureScene: SKScene {
         clearActions()
         guard world.parent != nil else { return }
         world.removeAllChildren()
+        midground.removeAllChildren()
+        guidance.removeAllChildren()
+        exitStatus.removeFromParent()
         [button, plank, bridge, shadow].forEach { $0.removeAllChildren() }
         ferryNodes.removeAll()
         objectiveNodes.removeAll()
@@ -138,6 +145,7 @@ final class AdventureScene: SKScene {
         addSentries()
         addCargoCrates()
         addStoryProps()
+        addGuidance()
         addBonusButtons()
         addFireAndPowerProps()
         if isRescueRoom { addRescueBooth() }
@@ -152,7 +160,7 @@ final class AdventureScene: SKScene {
         teddy.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         teddy.position = worldPoint(game.level.destination)
         teddy.zPosition = 4
-        if stage == nil || (stage?.isFinale == true && roomNumber == roomCount) {
+        if stage == nil || (stage?.id == StoryCampaign.first.id && roomNumber == 1) {
             world.addChild(teddy)
         }
         render(time: 0)
@@ -242,16 +250,17 @@ final class AdventureScene: SKScene {
             let wasGrounded = game.grounded
             let move = direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0)
             let active = game.phase != .intro && game.phase != .lost && game.phase != .finished
+            var didBreathe = false
             if active {
                 fire.advance(step)
                 power.advance(step)
-                if tapped.contains(.fire), game.activeHero == .rex { breathe(direction: move != 0 ? move : game.facing) }
+                if tapped.contains(.fire), game.activeHero == .rex { didBreathe = breathe(direction: move != 0 ? move : game.facing) }
             }
             let beforeCount = game.collectedButtonIndices.count
             game.step(step, input: Controls(direction: move, jump: tapped.contains(.jump),
                                             interact: tapped.contains(.interact), allowExit: isRequiredLampLit,
                                             airJump: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0,
-                                            swapHero: tapped.contains(.swapHero)))
+                                            swapHero: tapped.contains(.swapHero), flame: didBreathe))
             if active, game.phase == .lost {
                 _ = hearts.lose()
                 reportCheckpoint()
@@ -265,7 +274,13 @@ final class AdventureScene: SKScene {
                     playCue(.pickup)
                 }
             }
-            if game.collectedButtonIndices.count > beforeCount { playCue(.pickup) }
+            if game.collectedButtonIndices.count > beforeCount {
+                playCue(.pickup)
+                let reward: StoryPowerReward = roomObjective.isBridgeRepair || !roomObjective.sentryLanes.isEmpty ? .shield : .airJump
+                if power.chargeAfterButtons(previous: beforeCount, current: game.collectedButtonIndices.count, reward: reward) {
+                    showCharge(reward)
+                }
+            }
             if (wasGrounded || game.didAirJump) && game.position.y > before.y && !game.grounded {
                 DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
             }
@@ -297,6 +312,8 @@ final class AdventureScene: SKScene {
         let cameraRise = max(0, CGFloat(game.position.y) - 168)
         world.setScale(scale)
         world.position = CGPoint(x: -leftEdge * scale, y: size.height * 0.26 - cameraRise * scale)
+        midground.position.x = leftEdge * 0.38
+        updateGuidance(left: leftEdge, visibleWidth: viewWidth, time: time)
         for (ferry, node) in zip(game.level.movingTerrain, ferryNodes) {
             let bounds = ferry.platform(at: game.elapsed)
             node.position = CGPoint(x: CGFloat((bounds.x0 + bounds.x1) / 2), y: CGFloat(bounds.y))
@@ -380,7 +397,7 @@ final class AdventureScene: SKScene {
             lastPhase = game.phase
             hud?.show(phase: game.phase)
         }
-        if roomObjective.isRelay, game.phase == .repairBridge {
+        if !roomObjective.isBridgeRepair {
             let state = (hero: game.activeHero, expected: game.expectedRelayHero)
             if phaseChanged || lastRelayHUD?.hero != state.hero || lastRelayHUD?.expected != state.expected {
                 lastRelayHUD = state
@@ -459,9 +476,14 @@ final class AdventureScene: SKScene {
         guard let node = backdrop, let texture = node.texture else { return }
         let pixels = texture.size()
         guard size.width > 0, size.height > 0, pixels.width > 0, pixels.height > 0 else { return }
-        let cover = max(size.width / pixels.width, size.height / pixels.height)
+        let cover = max(size.width / pixels.width, size.height / pixels.height) * 1.20
         node.size = CGSize(width: pixels.width * cover, height: pixels.height * cover)
-        node.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        let progress = min(1, max(0, game.position.x / max(1, game.level.destination.x)))
+        let drift = max(0, node.size.width - size.width) * 0.46
+        node.position = CGPoint(x: size.width / 2 + drift * CGFloat(1 - 2 * progress), y: size.height / 2)
+        // The horizon opens up as the heroes restore the missing light.
+        let chapter = Double(stage?.id.number ?? 1)
+        node.colorBlendFactor = CGFloat(max(0.16, 0.48 - chapter * 0.025 - Double(roomNumber) * 0.02))
     }
 
     private func addBackdrop() {
@@ -469,6 +491,35 @@ final class AdventureScene: SKScene {
         if backdrop != nil {
             // Keep the lower playfield solid and gap silhouettes unmistakable.
             box(world, x: length / 2, y: -72, w: length, h: 202, radius: 0, fill: 0x121E31, z: -6)
+            // Scenery landmarks move at a slower rate than the collision layer.
+            // The silhouettes change with the chapter, room and world.
+            world.addChild(midground)
+            midground.zPosition = -7
+            let count = Int(length / 270) + 2
+            let chapter = stage?.id.number ?? 1
+            for i in 0..<count {
+                let x = CGFloat(i * 270 + 110)
+                let variation = (i + chapter * 3 + roomNumber) % 4
+                switch stage?.id.world {
+                case .pillowForest:
+                    box(midground, x: x, y: 105, w: 98, h: 148 + CGFloat(variation * 17), radius: 45, fill: 0x393D61).zRotation = CGFloat(variation - 2) * 0.07
+                    box(midground, x: x + 54, y: 60, w: 126, h: 86, radius: 30, fill: 0x625B87)
+                    disk(midground, x: x + 32, y: 188, radius: 5, fill: 0xF5D8AD)
+                case .nightStation:
+                    box(midground, x: x, y: 119, w: 9, h: 202, radius: 4, fill: 0x405568)
+                    box(midground, x: x, y: 214, w: 38, h: 28, radius: 9, fill: 0x92734F)
+                    disk(midground, x: x, y: 214, radius: 8, fill: 0xF8CE77)
+                    if variation == 0 {
+                        box(midground, x: x + 78, y: 107, w: 106, h: 118, radius: 12, fill: 0x384A58)
+                        box(midground, x: x + 78, y: 130, w: 75, h: 35, radius: 6, fill: 0x70909D)
+                    }
+                default:
+                    let h = CGFloat(77 + 29 * variation)
+                    box(midground, x: x, y: 55, w: 65, h: h, radius: 8, fill: 0x674F62)
+                    box(midground, x: x + 48, y: 39, w: 53, h: 65, radius: 7, fill: 0x5B667D)
+                    disk(midground, x: x + 22, y: 81 + h / 2, radius: 17, fill: 0xA68069)
+                }
+            }
             return
         }
         box(world, x: length / 2, y: 165, w: length, h: 385, radius: 0, fill: palette.horizon, z: -9)
@@ -656,11 +707,12 @@ final class AdventureScene: SKScene {
         }
     }
 
-    private func breathe(direction: Double) {
+    @discardableResult
+    private func breathe(direction: Double) -> Bool {
         let facing: StoryFireFacing = direction < 0 ? .left : .right
         let origin = Position(game.position.x + 19 * facing.rawValue, game.position.y + 24)
         guard let burst = fire.breathe(from: origin, facing: facing, occludedAt: fireOcclusion(from: origin, facing: facing),
-                                      excluding: power.brokenCrateIDs) else { return }
+                                      excluding: power.brokenCrateIDs) else { return false }
         let flame = SKNode()
         flame.position = worldPoint(burst.origin)
         flame.zPosition = 7
@@ -680,6 +732,7 @@ final class AdventureScene: SKScene {
                 reveal(drop)
             }
         }
+        return true
     }
 
     private func playCue(_ cue: GameAudio.Cue) {
@@ -721,6 +774,14 @@ final class AdventureScene: SKScene {
         box(booth, x: 4, y: 60, w: 108, h: 118, radius: 9, fill: 0x674D62, z: -1)
         box(booth, x: 4, y: 46, w: 78, h: 90, radius: 5, fill: 0x282443, z: 0)
         box(booth, x: 4, y: 116, w: 119, h: 16, radius: 6, fill: 0xDF9A68, z: 2)
+        // Three original toy carriages wait in the depot.
+        for i in 0..<3 {
+            let x = CGFloat(-24 + i * 27)
+            box(booth, x: x, y: 33, w: 23, h: 27, radius: 4, fill: [UInt32(0xB87970), 0x83AB95, 0xD0AD69][i], z: 3)
+            box(booth, x: x, y: 39, w: 13, h: 10, radius: 2, fill: 0xFBE0A2, z: 4)
+            disk(booth, x: x - 7, y: 17, radius: 4, fill: 0x29394F, z: 4)
+            disk(booth, x: x + 7, y: 17, radius: 4, fill: 0x29394F, z: 4)
+        }
         let shutter = SKNode()
         shutter.zPosition = 6
         for x in stride(from: -35.0, through: 42.0, by: 13) {
@@ -730,6 +791,85 @@ final class AdventureScene: SKScene {
         booth.addChild(shutter)
         rescueShutter = shutter
         world.addChild(booth)
+    }
+
+    private func addGuidance() {
+        guidance.zPosition = 10
+        let badge = disk(guidance, x: 0, y: 0, radius: 22, fill: 0x172C40)
+        badge.strokeColor = color(0xFFE19A)
+        badge.lineWidth = 2.5
+        guidanceGlyph.removeFromParent()
+        guidanceGlyph.fontSize = 24
+        guidanceGlyph.fontColor = color(0xFFE19A)
+        guidanceGlyph.verticalAlignmentMode = .center
+        guidanceGlyph.zPosition = 1
+        guidance.addChild(guidanceGlyph)
+        world.addChild(guidance)
+        exitStatus.position = CGPoint(x: CGFloat(game.level.destination.x + 58),
+                                      y: CGFloat(game.level.destination.y + 95))
+        exitStatus.fontSize = 33
+        exitStatus.fontColor = color(0xFFE19A)
+        exitStatus.zPosition = 5
+        world.addChild(exitStatus)
+    }
+
+    private func updateGuidance(left: CGFloat, visibleWidth: CGFloat, time: TimeInterval) {
+        var target = game.level.destination
+        var glyph = "→"
+        var ready = true
+        if roomObjective.isBridgeRepair {
+            switch game.phase {
+            case .intro, .findButton: target = game.level.button; glyph = "↓"; ready = false
+            case .findPlank: target = game.level.plank; glyph = "↓"; ready = false
+            case .repairBridge: target = game.level.repair; glyph = "⚒"; ready = false
+            default: break
+            }
+        } else if roomObjective.isCargo,
+                  let index = roomObjective.cargoStations.indices.first(where: { !game.cargoCompleted.contains($0) }) {
+            target = game.cargoPositions[index]
+            glyph = game.activeHero == .rex ? (target.x < roomObjective.cargoStations[index].plate.x ? "→" : "←") : "R↔"
+            ready = false
+        } else if let gate = roomObjective.relayGates.dropFirst(game.completedTargets).first {
+            target = gate.position
+            glyph = game.activeHero != gate.hero ? "↔" : (gate.requiresFlame ? "♨" : "↓")
+            ready = false
+        } else if game.targets.indices.contains(game.completedTargets) {
+            target = game.targets[game.completedTargets]; glyph = "↓"; ready = false
+        } else if case .ferry = roomObjective, !game.rodeMovingSupport,
+                  let ferry = game.level.movingTerrain.first {
+            let p = ferry.platform(at: game.elapsed)
+            target = Position((p.x0 + p.x1) / 2, p.y)
+            glyph = "↑"; ready = false
+        }
+        if !requiredFireTargets.isEmpty && !isRequiredLampLit,
+           let lamp = fire.targets.first(where: { requiredFireTargets.contains($0.id) && !fire.isResolved($0.id) }) {
+            target = lamp.center; glyph = "♨"; ready = false
+        }
+        let targetX = CGFloat(target.x)
+        let inset: CGFloat = 35
+        let nearX = min(max(targetX, left + inset), left + visibleWidth - inset)
+        guidance.position = CGPoint(x: nearX, y: max(100, min(CGFloat(target.y) + 92, CGFloat(game.position.y) + 155)))
+        if targetX < left + inset { glyph = "←" }
+        if targetX > left + visibleWidth - inset { glyph = "→" }
+        guidanceGlyph.text = glyph
+        guidance.alpha = game.phase == .lost || game.phase == .finished ? 0 : 1
+        exitStatus.text = ready ? "✓" : "×"
+        exitStatus.fontColor = color(ready ? 0xADFFCB : 0xFFD0A2)
+        guidance.setScale(1 + CGFloat(sin(time * 3.1)) * 0.045)
+    }
+
+    private func showCharge(_ reward: StoryPowerReward) {
+        let indicator = SKNode()
+        indicator.position = CGPoint(x: CGFloat(game.position.x), y: CGFloat(game.position.y + 95))
+        indicator.zPosition = 12
+        disk(indicator, x: 0, y: 0, radius: 22, fill: reward == .shield ? 0x85C9FD : 0xB6E487)
+        let mark = SKLabelNode(text: reward == .shield ? "◈" : "↑")
+        mark.fontSize = 28
+        mark.verticalAlignmentMode = .center
+        mark.fontColor = color(0x172D46)
+        indicator.addChild(mark)
+        world.addChild(indicator)
+        indicator.run(.sequence([.group([.moveBy(x: 0, y: 45, duration: 0.8), .fadeOut(withDuration: 0.8)]), .removeFromParent()]))
     }
 
     private func addBonusButtons() {
@@ -847,6 +987,12 @@ final class AdventureScene: SKScene {
                 icon.position.y = 25
                 icon.zPosition = 1
                 marker.addChild(icon)
+                let operation = SKLabelNode(text: gates[index].requiresFlame ? "♨" : "↓")
+                operation.fontName = "HelveticaNeue-Bold"
+                operation.fontSize = 20
+                operation.position.y = 50
+                operation.fontColor = color(0xFFE19A)
+                marker.addChild(operation)
                 disk(marker, x: 0, y: 2, radius: 5, fill: 0x543B45)
             case .switches:
                 // A high-contrast handle with distinct silhouette, not color alone.
@@ -857,6 +1003,13 @@ final class AdventureScene: SKScene {
                 box(marker, x: 0, y: 22, w: 19, h: 19, radius: 3, fill: 0xF8CD66).zRotation = .pi / 4
                 disk(marker, x: 0, y: 22, radius: 4, fill: 0x653A62)
             }
+            let sequence = SKLabelNode(text: (index + 1).formatted())
+            sequence.fontName = "HelveticaNeue-Bold"
+            sequence.fontSize = 14
+            sequence.fontColor = color(0xFFF0B1)
+            sequence.position = CGPoint(x: -23, y: 12)
+            sequence.zPosition = 3
+            marker.addChild(sequence)
             world.addChild(marker)
             objectiveNodes.append(marker)
         }

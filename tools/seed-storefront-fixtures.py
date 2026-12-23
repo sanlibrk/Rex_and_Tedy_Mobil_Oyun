@@ -17,7 +17,7 @@ if "CoreSimulator" not in str(container) or "/Containers/Data/Application/" not 
 prefs = container / "Library" / "Preferences" / "com.sanlibrk.rexandteddy.plist"
 prefs.parent.mkdir(parents=True, exist_ok=True)
 current = plistlib.loads(prefs.read_bytes()) if prefs.exists() else {}
-current["RexAndTeddy.story.progress.v2"] = (fixtures / "progress.json").read_bytes()
+current["RexAndTeddy.story.progress.v3"] = (fixtures / "progress.json").read_bytes()
 current["RexAndTeddy.story.checkpoints.v1"] = (fixtures / "checkpoints.json").read_bytes()
 with tempfile.NamedTemporaryFile(dir=prefs.parent, delete=False) as handle:
     handle.write(plistlib.dumps(current, fmt=plistlib.FMT_BINARY))

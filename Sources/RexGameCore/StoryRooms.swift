@@ -54,9 +54,13 @@ public struct SentryLane: Equatable {
 public struct RelayGate: Equatable {
     public let position: Position
     public let hero: RelayHero
-    public init(_ position: Position, _ hero: RelayHero) {
+    /// Rex powers a signal with a real breath of fire; Teddy operates a physical switch.
+    public let requiresFlame: Bool
+    public init(_ position: Position, _ hero: RelayHero, requiresFlame: Bool = false) {
+        precondition(!requiresFlame || hero == .rex)
         self.position = position
         self.hero = hero
+        self.requiresFlame = requiresFlame
     }
 }
 
@@ -152,17 +156,7 @@ public struct StoryRoom {
 /// route through longer, themed rooms before the original short coda.
 enum StoryRoomCatalog {
     static func extra(for stage: StoryStageID) -> [StoryRoom] {
-        let extended = expanded(for: stage)
-        let familiar = classicExtra(for: stage)
-        if stage.world == .nightStation && stage.number == 10 {
-            // Teddy's booth lies beyond the final shutter; it is the last room.
-            return Array(extended.dropLast()) + familiar + Array(extended.suffix(1))
-        }
-        // Each world's guardian ends the chapter, not a routine coda.
-        if stage.number == 10, let boss = extended.firstIndex(where: { $0.challenge.isGuardian }) {
-            return extended.enumerated().filter { $0.offset != boss }.map { $0.element } + familiar + [extended[boss]]
-        }
-        return extended + familiar
+        expanded(for: stage)
     }
 
     static func classicExtra(for stage: StoryStageID) -> [StoryRoom] {
@@ -180,45 +174,47 @@ enum StoryRoomCatalog {
     // with breather stretches instead of playing the same staircase repeatedly.
     private enum Beat {
         case rise, fall, wave, detour, ferry, signal, chase, rescue
+        case cargo, team, timing, guardian
     }
 
+    // Thirty authored chapter rhythms. First room teaches the chapter's idea;
+    // later rooms combine it with a different skill. No mechanically identical
+    // consecutive rooms, no compulsory bridge opener outside the prologue.
     private static let toyRoutes: [[Beat]] = [
-        [.rise, .wave, .fall, .detour, .ferry, .signal],
-        [.wave, .rise, .ferry, .detour, .fall, .wave, .signal],
-        [.rise, .detour, .fall, .wave, .ferry, .rise, .signal],
-        [.fall, .wave, .detour, .signal, .rise, .ferry, .wave],
-        [.rise, .signal, .wave, .ferry, .detour, .fall, .signal],
-        [.wave, .detour, .ferry, .fall, .signal, .rise, .detour],
-        [.signal, .rise, .ferry, .detour, .wave, .signal, .fall],
-        [.ferry, .detour, .rise, .wave, .signal, .fall, .ferry],
-        [.fall, .ferry, .wave, .signal, .detour, .rise, .signal, .wave],
-        [.rise, .detour, .signal, .fall, .ferry, .wave, .rise, .signal]
+        [.team, .rise],                     // reunion, climb for a moon fragment
+        [.team, .cargo, .signal],            // workshop, counterweight, cabinet
+        [.wave, .timing, .team],             // spool trail, warning lights
+        [.signal, .chase, .fall],            // escape the winding engine
+        [.cargo, .detour, .team],            // balance and retrieve
+        [.timing, .ferry, .signal],          // clockwork windows
+        [.team, .chase, .cargo],             // restore the gears
+        [.cargo, .team, .fall],              // reverse shelves
+        [.rise, .ferry, .timing],            // window ascent
+        [.team, .cargo, .guardian]           // unlock forest gate
     ]
-
     private static let forestRoutes: [[Beat]] = [
-        [.wave, .ferry, .rise, .detour, .fall, .ferry, .signal],
-        [.fall, .ferry, .detour, .wave, .signal, .rise, .ferry],
-        [.detour, .rise, .ferry, .fall, .signal, .wave, .detour],
-        [.ferry, .signal, .wave, .detour, .ferry, .rise, .fall, .signal],
-        [.rise, .detour, .fall, .ferry, .wave, .signal, .rise, .ferry],
-        [.ferry, .fall, .signal, .wave, .ferry, .detour, .rise, .wave],
-        [.signal, .ferry, .detour, .rise, .wave, .fall, .ferry, .signal],
-        [.wave, .ferry, .signal, .fall, .rise, .ferry, .detour, .wave],
-        [.detour, .rise, .wave, .ferry, .signal, .fall, .detour, .ferry, .signal],
-        [.ferry, .rise, .signal, .detour, .wave, .ferry, .fall, .rise, .signal]
+        [.wave, .ferry, .team],
+        [.cargo, .detour, .ferry],
+        [.rise, .timing, .team],
+        [.signal, .chase, .ferry],
+        [.ferry, .team, .timing],
+        [.team, .cargo, .signal],
+        [.timing, .chase, .rise],
+        [.cargo, .ferry, .team, .detour],
+        [.team, .wave, .timing],
+        [.ferry, .cargo, .team, .guardian]
     ]
-
     private static let stationRoutes: [[Beat]] = [
-        [.signal, .wave, .fall, .ferry, .detour, .rise, .signal, .wave],
-        [.wave, .signal, .detour, .ferry, .fall, .rise, .signal, .detour],
-        [.fall, .signal, .ferry, .rise, .detour, .wave, .signal, .fall],
-        [.signal, .ferry, .fall, .detour, .rise, .signal, .wave, .ferry],
-        [.rise, .detour, .signal, .wave, .ferry, .fall, .signal, .rise, .wave],
-        [.signal, .fall, .ferry, .detour, .wave, .signal, .rise, .ferry, .detour],
-        [.ferry, .wave, .signal, .fall, .detour, .rise, .ferry, .signal, .wave],
-        [.detour, .signal, .rise, .ferry, .wave, .fall, .signal, .detour, .ferry],
-        [.rise, .signal, .ferry, .wave, .detour, .fall, .signal, .rise, .ferry, .detour],
-        [.signal, .ferry, .detour, .rise, .wave, .signal, .fall, .ferry, .detour, .rescue]
+        [.timing, .team, .ferry],
+        [.cargo, .signal, .team],
+        [.team, .timing, .rise],
+        [.signal, .chase, .ferry],
+        [.ferry, .team, .timing, .cargo],
+        [.timing, .cargo, .signal],
+        [.team, .chase, .timing],
+        [.cargo, .ferry, .team, .signal],
+        [.timing, .rise, .team, .chase],
+        [.cargo, .team, .guardian, .rescue]
     ]
 
     static func expanded(for stage: StoryStageID) -> [StoryRoom] {
@@ -229,33 +225,52 @@ enum StoryRoomCatalog {
         case .nightStation: routes = stationRoutes
         }
         guard stage.number >= 1, routes.indices.contains(stage.number - 1) else { return [] }
-        var path = routes[stage.number - 1]
-        // Give scripted pursuits a purpose in the chapter rhythm. They start
-        // after an opening beat and alternate with non-timed puzzle rooms.
-        if [1, 4, 7, 10].contains(stage.number) {
-            let after = stage.world == .toyRoom ? 2 : (stage.world == .pillowForest ? 4 : 5)
-            path.insert(.chase, at: min(after, path.count - 1))
-        }
-        // One distinct teamwork encounter replaces the first ordinary signal room
-        // in each chapter; other signal rooms and the final rescue remain intact.
-        let relaySlot = path.firstIndex { if case .signal = $0 { return true }; return false }
-        let sentrySlot = path.firstIndex { if case .detour = $0 { return true }; return false }
-        let guardianSlot = stage.number == 10 ? path.lastIndex { if case .signal = $0 { return true }; return false } : nil
-        let cargoSlot = [2, 5, 8, 10].contains(stage.number)
-            ? path.firstIndex { if case .fall = $0 { return true }; return false } : nil
-        return path.enumerated().map { slot, beat in
+        return routes[stage.number - 1].enumerated().map { slot, beat in
             let recipe = RoomRecipe(world: stage.world.rawValue, chapter: stage.number, slot: slot)
             switch beat {
-            case .detour where slot == sentrySlot: return sentryRoom(recipe, guardian: false)
-            case .fall where slot == cargoSlot: return cargoRoom(recipe)
             case .rise, .fall, .wave, .detour: return ledges(beat, recipe: recipe)
             case .ferry: return ferryRoute(recipe)
-            case .signal where slot == guardianSlot && slot != relaySlot: return sentryRoom(recipe, guardian: true)
-            case .signal: return signalRoute(recipe, rescue: false, relay: slot == relaySlot)
+            case .signal: return signalRoute(recipe, rescue: false)
+            case .team: return teamWorkshop(recipe)
+            case .guardian: return sentryRoom(recipe, guardian: true)
+            case .timing: return sentryRoom(recipe, guardian: false)
+            case .cargo: return cargoRoom(recipe)
             case .chase: return chaseRoute(recipe)
             case .rescue: return signalRoute(recipe, rescue: true)
             }
         }
+    }
+
+    /// Two complementary physical skills, not merely skins: the elevated button
+    /// is unreachable by Rex's normal jump; only Rex can light the low signal.
+    /// Later workshops combine moving order, two elevated stations and fire.
+    private static func teamWorkshop(_ r: RoomRecipe) -> StoryRoom {
+        let firstX = Double(270 + (r.world - 1) * 100 + r.chapter * 7 + r.slot * 2)
+        let count = r.pressure >= 5 ? 4 : 3
+        var gates: [RelayGate] = []
+        var shelves: [Platform] = []
+        var bonuses: [Position] = [Position(170, 30)]
+        for i in 0..<count {
+            let x = firstX + Double(i * 290)
+            let elevated = (i + r.chapter + r.world).isMultiple(of: 2)
+            if elevated {
+                let shelf = Platform(x - 58, x + 64, 154)
+                shelves.append(shelf)
+                gates.append(RelayGate(Position(x, shelf.y), .teddy))
+                bonuses.append(Position(x + 42, 30))
+            } else {
+                gates.append(RelayGate(Position(x, 30), .rex, requiresFlame: true))
+                bonuses.append(Position(x + 105, 30))
+            }
+        }
+        let cutoff = firstX + Double(count * 290) + 55
+        let bridge = Platform(cutoff, cutoff + 242, 30)
+        let terrain = [Platform(0, cutoff, 30)] + shelves + [Platform(bridge.x1, bridge.x1 + 310, 30)]
+        let unavailable = Position(-100, -100)
+        let level = Level(terrain: terrain, bridge: bridge, button: unavailable,
+                          plank: unavailable, repair: unavailable, destination: Position(bridge.x1 + 220, 30),
+                          bonusButtons: bonuses + [Position(bridge.x1 + 95, 30)])
+        return StoryRoom(level: level, challenge: .relay(gates))
     }
 
     private struct RoomRecipe {
@@ -294,7 +309,7 @@ enum StoryRoomCatalog {
         case .wave: selected = 2
         default: selected = 3
         }
-        let count = min(13, 8 + r.pressure / 2 + (r.slot + r.chapter) % 2)
+        let count = min(9, 6 + r.pressure / 3 + (r.slot + r.chapter) % 2)
         let profile = profiles[selected]
         var banks = [Platform(0, Double(235 + r.variation % 37), 30)]
         for index in 1..<count {
@@ -321,8 +336,8 @@ enum StoryRoomCatalog {
     }
 
     private static func ferryRoute(_ r: RoomRecipe) -> StoryRoom {
-        let count = 8 + r.pressure / 3 + r.slot % 2
-        let ferryIndices = Set([2, 5] + (r.pressure >= 5 ? [count - 2] : []))
+        let count = 5 + r.pressure / 4 + r.slot % 2
+        let ferryIndices = Set([2] + (r.pressure >= 5 ? [count - 2] : []))
         var banks = [Platform(0, Double(225 + r.variation % 53), 30)]
         var supports: [MovingPlatform] = []
         for index in 1..<count {
@@ -353,7 +368,7 @@ enum StoryRoomCatalog {
     /// A physical pushing puzzle, not another collectible/lever sequence.
     /// Alternating plate directions require approaching crates from both sides.
     private static func cargoRoom(_ r: RoomRecipe) -> StoryRoom {
-        let count = min(5, 3 + r.pressure / 4)
+        let count = min(3, 2 + r.pressure / 4)
         var stations: [CargoStation] = []
         var bonuses: [Position] = [Position(155, 30)]
         var x = Double(230 + r.variation % 71)
@@ -365,7 +380,7 @@ enum StoryRoomCatalog {
             stations.append(CargoStation(origin: Position(crate, 30), plate: Position(plate, 30),
                                         minX: x + 22, maxX: x + 408))
             bonuses.append(Position(x + 443, 30))
-            x += Double(500 + (r.variation + index * 13) % 61)
+            x += Double(430 + (r.variation + index * 13) % 43)
         }
         let cutoff = x + 125
         let bridge = Platform(cutoff, cutoff + 245, 30)
@@ -382,7 +397,7 @@ enum StoryRoomCatalog {
     /// a nonviolent clockwork guardian controlled through three alternating relays.
     private static func sentryRoom(_ r: RoomRecipe, guardian: Bool) -> StoryRoom {
         // Early timing rooms teach several distinct rhythms, later rooms add pressure.
-        let count = guardian ? 3 : min(7, max(5, 4 + r.pressure / 3))
+        let count = guardian ? 3 : min(5, 3 + r.pressure / 3)
         var x = Double(260 + r.variation % 67)
         var lanes: [SentryLane] = []
         var gates: [RelayGate] = []
@@ -426,8 +441,8 @@ enum StoryRoomCatalog {
     }
 
     private static func signalRoute(_ r: RoomRecipe, rescue: Bool, relay: Bool = false) -> StoryRoom {
-        let approach = rescue ? 9 : min(9, 6 + r.pressure / 3)
-        let beyond = rescue ? 1 : 3 + r.slot % 2
+        let approach = rescue ? 7 : min(7, 5 + r.pressure / 4)
+        let beyond = rescue ? 1 : 2
         let span = rescue ? 248.0 : Double(210 + r.pressure * 4 + r.variation % 16)
         var banks = [Platform(0, Double(238 + r.variation % 59), 30)]
         var shutter = Platform(0, 0, 30)
@@ -441,7 +456,7 @@ enum StoryRoomCatalog {
             let start = prior.x1 + gap
             banks.append(Platform(start, start + r.width(index) + (index == approach + beyond - 1 ? 170 : 0), y))
         }
-        let order: [Int] = rescue ? [2, 5, 3, 7, 4, 8] : (r.pressure >= 6 ? [2, 4, 1, 5, 3, approach - 1] : [1, 3, 2, approach - 1])
+        let order: [Int] = rescue ? [2, 5, 3, 1, 4, 6] : (r.pressure >= 6 ? [2, 4, 1, 3, approach - 1] : [1, 3, approach - 1])
         let indices = order.reduce(into: [Int]()) { result, index in
             if !result.contains(index) { result.append(index) }
         }
@@ -475,7 +490,7 @@ enum StoryRoomCatalog {
         let repair = Position(crossing - 48, 30)
         let firstLanding = bridge.x1
         let bumps = [0.0, 35, 69, 38, 60, 24, 54, 19, 46, 20, 40, 11]
-        let count = min(12, 7 + r.pressure / 2)
+        let count = min(9, 5 + r.pressure / 2)
         var exits: [Platform] = []
         var x = firstLanding
         for index in 0..<count {
