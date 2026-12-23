@@ -151,10 +151,13 @@ final class StoryExpansionTests: XCTestCase {
         XCTAssertGreaterThan(player.game.position.x - player.game.collapseX, 8)
         XCTAssertLessThan(player.game.position.x - player.game.collapseX, 45)
 
+        // The late chapter now has a timed moving crossing instead of a
+        // fixed ledge route. Walking into its gap still must cost a heart.
         let steep = try XCTUnwrap(stage.rooms.first {
-            if case .clues = $0.challenge { return true }
+            if case .ferry = $0.challenge { return true }
             return false
         })
+        XCTAssertGreaterThanOrEqual(steep.level.movingTerrain.count, 2)
         var attempt = Adventure(level: steep.level, challenge: steep.challenge)
         attempt.start()
         for _ in 0..<220 where attempt.phase != .lost {
