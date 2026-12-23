@@ -27,14 +27,28 @@ final class RexFlowTests: XCTestCase {
         add(attachment)
     }
 
+    private func stageButton(world: Int, chapter: Int) -> XCUIElement {
+        tap("story.world.select.\(world)")
+        let stage = app.buttons["stage-\(world)-\(chapter)"]
+        let scroll = app.scrollViews["story.chapter.scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 8))
+        XCTAssertTrue(stage.waitForExistence(timeout: 8), "Chapter list must contain \(world)-\(chapter)")
+        XCTAssertTrue(stage.isEnabled, "Seeded chapter should be unlocked")
+        // Short directional drags instead of high-momentum swipes. The old
+        // one-direction loop overshot Pillow Forest into Night Station.
+        for _ in 0..<12 where !stage.isHittable {
+            let below = stage.frame.midY > scroll.frame.midY
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: below ? 0.82 : 0.18))
+            let end = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: below ? 0.36 : 0.64))
+            start.press(forDuration: 0.08, thenDragTo: end)
+        }
+        XCTAssertTrue(stage.isHittable, "Chapter \(world)-\(chapter) cannot be reached")
+        return stage
+    }
+
     private func openStage(_ world: Int, _ chapter: Int) {
         tap("menu.story")
-        let stage = app.buttons["stage-\(world)-\(chapter)"]
-        for _ in 0..<16 where !stage.isHittable {
-            app.scrollViews.firstMatch.swipeUp()
-        }
-        XCTAssertTrue(stage.exists && stage.isEnabled && stage.isHittable)
-        stage.tap()
+        stageButton(world: world, chapter: chapter).tap()
         XCTAssertTrue(app.buttons["game.pause"].waitForExistence(timeout: 15))
         let primary = app.buttons["game.primary"]
         if primary.waitForExistence(timeout: 2), primary.isHittable { primary.tap() }
@@ -64,9 +78,7 @@ final class RexFlowTests: XCTestCase {
         tap("menu.story")
         XCTAssertTrue(app.staticTexts["story.journey.progress"].waitForExistence(timeout: 8))
         capture("03-chapter-selection")
-        let first = app.buttons["stage-1-1"]
-        for _ in 0..<8 where !first.isHittable { app.scrollViews.firstMatch.swipeUp() }
-        tap("stage-1-1")
+        stageButton(world: 1, chapter: 1).tap()
         let primary = app.buttons["game.primary"]
         if primary.waitForExistence(timeout: 2), primary.isHittable { primary.tap() }
         XCTAssertTrue(app.staticTexts["game.hud"].waitForExistence(timeout: 10))

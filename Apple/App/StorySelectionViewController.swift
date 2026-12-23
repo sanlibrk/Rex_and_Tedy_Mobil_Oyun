@@ -5,6 +5,8 @@ final class StorySelectionViewController: UIViewController {
     private let progressStore: StoryProgressStore
     private let checkpointStore = ChapterCheckpointStore()
     private var currentColumns = 0
+    private var selectedWorld: StoryWorld = .toyRoom
+    private var worldButtons: [UIButton] = []
     private let rows = UIStackView()
     private let scroll = UIScrollView()
 
@@ -46,20 +48,40 @@ final class StorySelectionViewController: UIViewController {
         rows.addArrangedSubview(hint)
         rows.translatesAutoresizingMaskIntoConstraints = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.accessibilityIdentifier = "story.chapter.scroll"
+        scroll.alwaysBounceVertical = false
         scroll.addSubview(rows)
         let header = UIStackView(arrangedSubviews: [home, title])
         header.axis = .horizontal
         header.alignment = .center
         header.spacing = 12
         header.translatesAutoresizingMaskIntoConstraints = false
-        [header, scroll].forEach { view.addSubview($0) }
+        let worlds = UIStackView()
+        worlds.axis = .horizontal
+        worlds.distribution = .fillEqually
+        worlds.spacing = 8
+        worlds.translatesAutoresizingMaskIntoConstraints = false
+        for world in StoryWorld.allCases {
+            let button = UIButton(type: .system)
+            button.accessibilityIdentifier = "story.world.select.\(world.rawValue)"
+            button.accessibilityLabel = L(world.titleKey)
+            button.addAction(UIAction { [weak self] _ in self?.selectWorld(world) }, for: .touchUpInside)
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            worlds.addArrangedSubview(button)
+            worldButtons.append(button)
+        }
+        updateWorldButtons()
+        [header, worlds, scroll].forEach { view.addSubview($0) }
         let area = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
             header.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 14),
             header.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -14),
             header.topAnchor.constraint(equalTo: area.topAnchor, constant: 8),
             home.widthAnchor.constraint(lessThanOrEqualTo: header.widthAnchor, multiplier: 0.48),
-            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            worlds.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
+            worlds.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 14),
+            worlds.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -14),
+            scroll.topAnchor.constraint(equalTo: worlds.bottomAnchor, constant: 6),
             scroll.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -6),
             scroll.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 14),
             scroll.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -14),
@@ -94,6 +116,38 @@ final class StorySelectionViewController: UIViewController {
         return 5
     }
 
+    private func selectWorld(_ world: StoryWorld) {
+        guard selectedWorld != world else { return }
+        selectedWorld = world
+        updateWorldButtons()
+        refreshWorlds(columns: preferredColumns)
+        view.layoutIfNeeded()
+        scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
+    }
+
+    private func updateWorldButtons() {
+        for (world, button) in zip(StoryWorld.allCases, worldButtons) {
+            let selected = selectedWorld == world
+            var config = UIButton.Configuration.filled()
+            config.title = L(world.titleKey)
+            config.titleLineBreakMode = .byWordWrapping
+            config.titleAlignment = .center
+            config.baseBackgroundColor = selected
+                ? UIColor(red: 0.42, green: 0.32, blue: 0.17, alpha: 1)
+                : UIColor(red: 0.18, green: 0.26, blue: 0.37, alpha: 1)
+            config.baseForegroundColor = selected ? UIColor(red: 1, green: 0.87, blue: 0.58, alpha: 1) : .white
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var style = incoming
+                style.font = .preferredFont(forTextStyle: .footnote)
+                return style
+            }
+            button.configuration = config
+            if selected { button.accessibilityTraits.insert(.selected) }
+            else { button.accessibilityTraits.remove(.selected) }
+        }
+    }
+
     private func refreshWorlds(columns: Int) {
         currentColumns = columns
         for row in rows.arrangedSubviews.dropFirst() { row.removeFromSuperview() }
@@ -115,7 +169,7 @@ final class StorySelectionViewController: UIViewController {
         }
         journey.accessibilityIdentifier = "story.journey.progress"
         rows.addArrangedSubview(journey)
-        for world in StoryWorld.allCases {
+        for world in [selectedWorld] {
             let stages = StoryCampaign.levels.filter { $0.id.world == world }
             let heading = UILabel()
             heading.text = L(world.titleKey)
@@ -200,7 +254,8 @@ final class StorySelectionViewController: UIViewController {
         let label = stage.id.number.formatted()
         let button = UIButton(type: .system)
         button.accessibilityIdentifier = "stage-\(stage.id.world.rawValue)-\(stage.id.number)"
-        ModeSelectionViewController.configure(button, title: label, systemIcon: unlocked ? nil : "lock.fill")
+        // Use one configuration title only; a legacy setTitle call overrides
+        // authored chapter names on some UIKit versions.
         var config = UIButton.Configuration.filled()
         config.baseBackgroundColor = saved != nil
             ? UIColor(red: 0.22, green: 0.37, blue: 0.39, alpha: 1)
@@ -226,6 +281,12 @@ final class StorySelectionViewController: UIViewController {
         config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
         config.titleAlignment = .center
         config.titlePadding = 3
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var style = incoming
+            style.font = .preferredFont(forTextStyle: .subheadline)
+            style.foregroundColor = UIColor(white: 0.96, alpha: 1)
+            return style
+        }
         config.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var style = incoming
             style.font = .preferredFont(forTextStyle: .caption1)
@@ -233,9 +294,10 @@ final class StorySelectionViewController: UIViewController {
             return style
         }
         button.configuration = config
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 64).isActive = true
         button.isEnabled = unlocked
-        if !unlocked { button.alpha = 0.50 }
+        // Disabled style and the lock icon indicate the state; avoid
+        // multiplying it by a second alpha reduction that obscures labels.
         let name = [L(stage.id.world.titleKey), countLabel, chapterTitle].joined(separator: " · ")
         button.accessibilityLabel = unlocked ? name : name + ", " + L("story.locked")
         let starsDescription = String.localizedStringWithFormat(L("story.score.stars"), stars.formatted())
