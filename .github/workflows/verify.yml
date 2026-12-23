@@ -1,66 +1,29 @@
-name: Verify game
+name: Build 5 iPhone fallback QA
 on:
   push:
-  pull_request:
-
+    branches: [qa/rex-build5-iphone-fallback-a0b11cf]
 permissions:
   contents: read
-
 concurrency:
   group: verify-game-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  core-rules:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Verify portable Swift rules and deterministic chapter routes
-        run: |
-          swift --version
-          swift test
-  core-and-ios:
-    needs: core-rules
-    # Candidate has dedicated native interaction QA and Release archive jobs.
-    if: ${{ github.ref_name != 'feature/rex-quality-rework-1223' && !contains(github.event.head_commit.message, '[two-phone-candidate]') }}
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-      - name: Verify portable game rules
-        run: swift test
-      - name: Build the iOS Simulator target without signing
-        run: >
-          xcodebuild -project RexAndTeddy.xcodeproj -scheme RexAndTeddy
-          -configuration Debug -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO build
-      - name: Capture the prototype on an iPhone simulator
-        run: |
-          set -euo pipefail
-          id=$(xcrun simctl list devices available -j | python3 -c 'import json, sys; d=json.load(sys.stdin)["devices"]; print(next(v["udid"] for k,a in d.items() if "SimRuntime.iOS" in k for v in a if v["name"].startswith("iPhone")))')
-          xcrun simctl boot "$id"
-          xcrun simctl bootstatus "$id" -b
-          path=$(find ~/Library/Developer/Xcode/DerivedData -path '*/Debug-iphonesimulator/RexAndTeddy.app' -type d -print -quit)
-          test -n "$path"
-          xcrun simctl install "$id" "$path"
-          xcrun simctl launch "$id" com.sanlibrk.rexandteddy
-          sleep 4
-          xcrun simctl io "$id" screenshot rex-and-teddy-simulator.png
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rex-and-teddy-simulator
-          path: rex-and-teddy-simulator.png
-          if-no-files-found: error
   quality-native:
-    needs: core-rules
-    if: github.ref_name == 'feature/rex-quality-rework-1223' && github.event_name == 'push'
-    runs-on: macos-26
+    if: github.event.repository.visibility == 'public'
+    runs-on: macos-15
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact Build 5 product source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^1)" = a0b11cf9f74d9a11bb368df0e5af34bc9665835d
+          git diff --exit-code a0b11cf9f74d9a11bb368df0e5af34bc9665835d HEAD -- Apple Sources Tests Package.swift RexAndTeddy.xcodeproj tools
       - name: Build the genuine iPhone app and interaction tests
         run: |
           set -euo pipefail
