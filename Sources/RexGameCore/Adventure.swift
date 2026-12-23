@@ -27,16 +27,19 @@ public struct MovingPlatform {
     public let center: Platform
     public let travel: Double
     public let period: Double
+    /// Alternating launch directions avoid identical timing at each crossing.
+    public let phaseOffset: Double
 
-    public init(center: Platform, travel: Double, period: Double) {
-        precondition(travel >= 0 && period > 0)
+    public init(center: Platform, travel: Double, period: Double, phaseOffset: Double = 0) {
+        precondition(travel >= 0 && period > 0 && phaseOffset.isFinite)
         self.center = center
         self.travel = travel
         self.period = period
+        self.phaseOffset = phaseOffset
     }
 
     public func platform(at elapsed: Double) -> Platform {
-        let delta = travel * sin((elapsed / period) * 2 * .pi)
+        let delta = travel * sin(((elapsed / period) + phaseOffset) * 2 * .pi)
         return Platform(center.x0 + delta, center.x1 + delta, center.y)
     }
 }

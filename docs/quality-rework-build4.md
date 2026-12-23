@@ -31,3 +31,6 @@ The original Rex and Teddy portraits animate on cold launch (reduced-motion fall
 - Only the final verified signed test package for the two registered iPhones proceeds to Burak and Erva. App Store review remains on hold until the new candidate is accepted on both.
 
 Automated completion is not a claim that subjective game feel is perfect. This candidate specifically needs real play on both phones.
+
+### Timing crossings
+Moving-platform rooms now contain two or three long-gap crossings. The paired platforms begin in alternating directions and have larger travel spans; a visible rail and end markers telegraph the timing. Real fixed-step routes must board and ride every crossing, with measured waiting ticks.

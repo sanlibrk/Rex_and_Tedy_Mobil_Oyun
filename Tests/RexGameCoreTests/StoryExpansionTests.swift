@@ -16,6 +16,13 @@ final class StoryExpansionTests: XCTestCase {
         XCTAssertGreaterThan(extended.filter { if case .sentries = $0.challenge { return true }; return false }.count, 10)
         XCTAssertEqual(extended.filter { $0.challenge.isGuardian }.count, 3)
         XCTAssertGreaterThan(extended.filter { $0.challenge.isCargo }.count, 10)
+        let crossingRooms = extended.filter { if case .ferry = $0.challenge { return true }; return false }
+        let ferries = crossingRooms.flatMap { $0.level.movingTerrain }
+        XCTAssertGreaterThanOrEqual(ferries.count, 32)
+        XCTAssertTrue(crossingRooms.allSatisfy { $0.level.movingTerrain.count >= 2 })
+        XCTAssertTrue(ferries.contains { $0.phaseOffset == 0.5 })
+        XCTAssertTrue(ferries.contains { $0.phaseOffset == 0 })
+        XCTAssertTrue(ferries.allSatisfy { $0.travel >= 68 })
         for world in [StoryWorld.toyRoom, .pillowForest] {
             XCTAssertTrue(StoryCampaign.stage(.init(world: world, number: 10))?.rooms.last?.challenge.isGuardian == true)
         }
@@ -51,6 +58,7 @@ final class StoryExpansionTests: XCTestCase {
         var minimumJumps = Int.max
         var totalJumps = 0
         var ferryLandings = 0
+        var ferryWaitTicks = 0
         var defeated = 0
         var count = 0
         for stage in StoryCampaign.levels {
@@ -67,6 +75,7 @@ final class StoryExpansionTests: XCTestCase {
                     if case .ferry = room.challenge {
                         XCTAssertEqual(observed.ferries, room.level.movingTerrain.count, tag)
                         ferryLandings += observed.ferries
+                        ferryWaitTicks += observed.ferryWaitTicks
                     }
                     if index + 1 < route.count {
                         let next = try XCTUnwrap(ChapterCheckpoint.advancing(stage:stage,roomIndex:index,
@@ -100,13 +109,14 @@ final class StoryExpansionTests: XCTestCase {
             totalJumps += chapterJumps
             minimumJumps = min(minimumJumps, chapterJumps)
         }
-        print("Verified \(count) added rooms; \(totalJumps) jumps; \(ferryLandings) ferry landings; added chapter ranges \(String(format: "%.1f–%.1f", fastest, slowest)) seconds.")
+        print("Verified \(count) added rooms; \(totalJumps) jumps; \(ferryLandings) ferry landings; \(ferryWaitTicks) actual waiting ticks; added chapter ranges \(String(format: "%.1f–%.1f", fastest, slowest)) seconds.")
         // Measured engine time for one clean solution, not wall-clock testing
         // or a public promise about how fast a player completes the chapters.
         XCTAssertGreaterThanOrEqual(fastest, 15)
         XCTAssertLessThan(slowest, 240)
         XCTAssertGreaterThanOrEqual(minimumJumps, 1)
-        XCTAssertGreaterThanOrEqual(ferryLandings, 10)
+        XCTAssertGreaterThanOrEqual(ferryLandings, 32)
+        XCTAssertGreaterThan(ferryWaitTicks, 120, "Timed crossings must require real waiting, not just ordinary jumps")
         XCTAssertGreaterThanOrEqual(defeated, 5)
     }
 
@@ -211,6 +221,7 @@ final class StoryExpansionTests: XCTestCase {
         var game: Adventure
         var jumps = 0
         var ferries = 0
+        var ferryWaitTicks = 0
         var record = false
         var mastery = false
         var trace: [[Int]] = []
@@ -437,6 +448,7 @@ final class StoryExpansionTests: XCTestCase {
                 boardAt = x
                 break
             }
+            player.ferryWaitTicks += 1
             step(&player)
         }
         guard let boardAt else { throw Failure("No ferry boarding window", player.game) }
@@ -449,6 +461,7 @@ final class StoryExpansionTests: XCTestCase {
         let exitFlight = jumpTime(rise: target.y - ferry.center.y)
         for _ in 0..<Int(ferry.period / tick) + 5 {
             if disembark - player.game.position.x < 210 * exitFlight - 12 { break }
+            player.ferryWaitTicks += 1
             step(&player)
             guard player.game.grounded else { throw Failure("Ferry did not carry the player", player.game) }
         }

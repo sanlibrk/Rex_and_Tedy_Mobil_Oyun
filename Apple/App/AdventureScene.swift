@@ -870,6 +870,22 @@ final class AdventureScene: SKScene {
         for ferry in game.level.movingTerrain {
             let node = SKNode()
             let width = CGFloat(ferry.center.x1 - ferry.center.x0)
+            let centerX = CGFloat((ferry.center.x0 + ferry.center.x1) / 2)
+            let y = CGFloat(ferry.center.y)
+            let travel = CGFloat(ferry.travel)
+            // The visible guide rail and end markers show the whole travel
+            // path before a player commits to a jump.
+            box(world, x: centerX, y: y - 13, w: travel * 2 + width, h: 3,
+                radius: 1, fill: 0xB3CED8, z: -1)
+            for endpoint in [centerX - travel, centerX + travel] {
+                box(world, x: endpoint, y: y - 14, w: 7, h: 10,
+                    radius: 2, fill: 0xF2CE73, z: 0)
+            }
+            let arrows = SKLabelNode(text: "↔")
+            arrows.fontName = "HelveticaNeue-Bold"; arrows.fontSize = 17
+            arrows.fontColor = color(0xFFF0BE); arrows.verticalAlignmentMode = .center
+            arrows.position = CGPoint(x: 0, y: -8); arrows.zPosition = 4
+            node.addChild(arrows)
             box(node, x: 0, y: -9, w: width, h: 18, radius: 8, fill: palette.ledge, z: 1)
             box(node, x: 0, y: -3, w: width, h: 6, radius: 3, fill: 0xA9D0C4, z: 2)
             world.addChild(node)

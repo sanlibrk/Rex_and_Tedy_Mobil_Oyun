@@ -188,32 +188,32 @@ enum StoryRoomCatalog {
         [.cargo, .detour, .team],            // balance and retrieve
         [.timing, .ferry, .signal],          // clockwork windows
         [.team, .chase, .cargo],             // restore the gears
-        [.cargo, .team, .fall],              // reverse shelves
+        [.cargo, .team, .ferry],             // counterweight and timed crossing
         [.rise, .ferry, .timing],            // window ascent
         [.team, .cargo, .guardian]           // unlock forest gate
     ]
     private static let forestRoutes: [[Beat]] = [
         [.wave, .ferry, .team],
         [.cargo, .detour, .ferry],
-        [.rise, .timing, .team],
+        [.ferry, .timing, .team],
         [.signal, .chase, .ferry],
         [.ferry, .team, .timing],
         [.team, .cargo, .signal],
         [.timing, .chase, .rise],
         [.cargo, .ferry, .team, .detour],
-        [.team, .wave, .timing],
+        [.team, .ferry, .timing],
         [.ferry, .cargo, .team, .guardian]
     ]
     private static let stationRoutes: [[Beat]] = [
         [.timing, .team, .ferry],
         [.cargo, .signal, .team],
-        [.team, .timing, .rise],
+        [.team, .timing, .ferry],
         [.signal, .chase, .ferry],
         [.ferry, .team, .timing, .cargo],
         [.timing, .cargo, .signal],
         [.team, .chase, .timing],
         [.cargo, .ferry, .team, .signal],
-        [.timing, .rise, .team, .chase],
+        [.timing, .ferry, .team, .chase],
         [.cargo, .team, .guardian, .rescue]
     ]
 
@@ -338,8 +338,10 @@ enum StoryRoomCatalog {
     }
 
     private static func ferryRoute(_ r: RoomRecipe) -> StoryRoom {
-        let count = 5 + r.pressure / 4 + r.slot % 2
-        let ferryIndices = Set([2] + (r.pressure >= 5 ? [count - 2] : []))
+        let count = 6 + r.pressure / 4 + r.slot % 2
+        // Every crossing room has two real moving sections; advanced worlds
+        // add a third with a different phase and a narrower landing.
+        let ferryIndices = Set(r.pressure >= 5 ? [1, 3, count - 2] : [2, count - 1])
         var banks = [Platform(0, Double(225 + r.variation % 53), 30)]
         var supports: [MovingPlatform] = []
         for index in 1..<count {
@@ -348,17 +350,18 @@ enum StoryRoomCatalog {
             let stridePattern = [0.0, 26, 42, 16, 39, 60, 28]
             let y = usesFerry ? prior.y + Double((r.variation + index) % 3 - 1) * 11
                 : 30 + stridePattern[(index + r.variation) % stridePattern.count]
-            let gap = usesFerry ? Double(236 + r.pressure * 4 + (r.variation + index) % 17)
+            let gap = usesFerry ? Double(290 + r.pressure * 5 + (r.variation + index) % 15)
                 : r.gap(index, rise: y - prior.y)
             let start = prior.x1 + gap
             banks.append(Platform(start, start + r.width(index) + (index == count - 1 ? 140 : 0), y))
             if usesFerry {
                 let center = prior.x1 + gap / 2
-                let halfWidth = Double(57 - r.pressure)
+                let halfWidth = Double(54 - r.pressure)
                 supports.append(MovingPlatform(
                     center: Platform(center - halfWidth, center + halfWidth, max(prior.y, y) + Double(12 + r.pressure)),
-                    travel: Double(25 + (r.variation + index) % 11 + r.pressure),
-                    period: Double(35 + (r.variation + 3 * index) % 15) / 10
+                    travel: Double(68 + (r.variation + index) % 12 + r.pressure),
+                    period: Double(45 + (r.variation + 3 * index) % 15) / 10,
+                    phaseOffset: (index + r.variation).isMultiple(of: 2) ? 0 : 0.5
                 ))
             }
         }
