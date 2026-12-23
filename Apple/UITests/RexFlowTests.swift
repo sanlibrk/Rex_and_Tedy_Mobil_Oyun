@@ -192,13 +192,23 @@ final class RexFlowTests: XCTestCase {
         let move = app.buttons["game.control.right"]
         XCTAssertTrue(move.isHittable)
         move.press(forDuration: 0.46)
+        // The real shot breaks the nearby supply crate; the walk collects
+        // its two-charge drop AND the separate one-charge road ember.
         let collected = NSPredicate { _, _ in
-            (fire.value as? String)?.replacingOccurrences(of: " ", with: "") == "1/4"
+            (fire.value as? String)?.replacingOccurrences(of: " ", with: "") == "3/4"
         }
         expectation(for: collected, evaluatedWith: fire)
         waitForExpectations(timeout: 5)
         XCTAssertTrue(fire.isEnabled)
         capture("16-combat-collected-ember")
+        // The replenished breath is usable and spends exactly one charge.
+        fire.tap()
+        let spentAgain = NSPredicate { _, _ in
+            (fire.value as? String)?.replacingOccurrences(of: " ", with: "") == "2/4"
+        }
+        expectation(for: spentAgain, evaluatedWith: fire)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(fire.isEnabled)
         pauseAndExit()
     }
 }

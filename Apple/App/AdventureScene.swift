@@ -426,9 +426,13 @@ final class AdventureScene: SKScene {
                 if let item = power.collect(near: Position(game.position.x, game.position.y + 24),
                                             allowEmber: game.fireAmmo < Adventure.fireAmmoCapacity) {
                     dropNodes.removeValue(forKey: item.crateID)?.removeFromParent()
-                    if item.reward == .ember { _ = game.replenishFire(2); showCharge(.ember) }
-                    else { feedback.pickup(at: worldPoint(item.position), reward: item.reward == .shield ? .shield : .ability) }
-                    playCue(item.reward == .ember ? .recharge : .upgrade)
+                    if item.reward == .ember {
+                        _ = game.replenishFire(2)
+                        showCharge(.ember) // includes its own recharge cue
+                    } else {
+                        feedback.pickup(at: worldPoint(item.position), reward: item.reward == .shield ? .shield : .ability)
+                        playCue(.upgrade)
+                    }
                 }
             }
             if game.collectedButtonIndices.count > beforeCount {
@@ -551,7 +555,10 @@ final class AdventureScene: SKScene {
         let scale = min(size.height / 425, size.width / 560)
         let viewWidth = size.width / scale
         let idealHeroScreenX = viewWidth * 0.34
-        let leftEdge = max(0, min(CGFloat(game.level.farEdge) + 90 - viewWidth, CGFloat(game.position.x) - idealHeroScreenX))
+        // Keep the entrance/checkpoint clear of the landscape camera cutout.
+        // The camera alone shifts; terrain, collisions and controls stay intact.
+        let leftMargin = (view?.safeAreaInsets.left ?? 0) / scale
+        let leftEdge = max(-leftMargin, min(CGFloat(game.level.farEdge) + 90 - viewWidth, CGFloat(game.position.x) - idealHeroScreenX))
         let cameraRise = max(0, CGFloat(game.position.y) - 168)
         world.setScale(scale)
         world.position = CGPoint(x: -leftEdge * scale, y: size.height * 0.26 - cameraRise * scale)
