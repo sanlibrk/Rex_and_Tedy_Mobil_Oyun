@@ -58,6 +58,7 @@ final class StoryExpansionTests: XCTestCase {
             var chapterSeconds = 0.0
             var chapterJumps = 0
             var collectedOnRoute = 0
+            var bankedEnemies = 0
             for (index, room) in route.enumerated() {
                 let tag = "world=\(stage.id.world.rawValue) chapter=\(stage.id.number) addedRoom=\(index + 1)"
                 do {
@@ -67,9 +68,22 @@ final class StoryExpansionTests: XCTestCase {
                         XCTAssertEqual(observed.ferries, room.level.movingTerrain.count, tag)
                         ferryLandings += observed.ferries
                     }
+                    if index + 1 < route.count {
+                        let next = try XCTUnwrap(ChapterCheckpoint.advancing(stage:stage,roomIndex:index,
+                            bankedButtons:collectedOnRoute,bankedEnemies:bankedEnemies,bankedActiveTime:chapterSeconds,
+                            finished:observed.game,hearts:ChapterHearts(remaining:2),spent:[.moonLeap]))
+                        XCTAssertEqual(next.roomIndex,index+1,tag)
+                        XCTAssertEqual(next.bankedButtons,collectedOnRoute+observed.game.collectedButtonIndices.count,tag)
+                        XCTAssertEqual(next.bankedEnemies,bankedEnemies+observed.game.disabledEnemies.count,tag)
+                        XCTAssertEqual(next.activeTime,chapterSeconds+observed.game.activePlayTime,accuracy:0.0001,tag)
+                        XCTAssertEqual(next.remainingHearts,2,tag)
+                        XCTAssertEqual(next.spentCampaignAbilities,[.moonLeap],tag)
+                        XCTAssertNil(next.lossReason,tag)
+                    }
                     chapterSeconds += observed.game.elapsed
                     chapterJumps += observed.jumps
                     collectedOnRoute += observed.game.collectedButtonIndices.count
+                    bankedEnemies += observed.game.disabledEnemies.count
                     defeated += observed.game.disabledEnemies.count
                     count += 1
                 } catch {

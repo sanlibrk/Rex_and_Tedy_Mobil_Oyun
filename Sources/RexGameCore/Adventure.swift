@@ -41,6 +41,24 @@ public struct MovingPlatform {
     }
 }
 
+/// A distinct maintenance railway lies below the player platforms. The
+/// service motor's nose and its rising pressure front share collapseX; neither
+/// samples the player's floor or needs a playable bridge segment to exist.
+public struct ChaseServiceRail: Equatable {
+    public let startX: Double
+    public let endX: Double
+    public let y: Double
+    public let pressureTop: Double
+
+    public func motorFront(at pressureX: Double) -> Position {
+        Position(min(endX,max(startX,pressureX)), y)
+    }
+
+    public func supportsFront(at pressureX: Double) -> Bool {
+        pressureX >= startX && pressureX <= endX
+    }
+}
+
 public struct Level {
     public let terrain: [Platform]
     public let bridge: Platform
@@ -125,6 +143,13 @@ public struct Level {
 
     public var farEdge: Double { max(destination.x + 140, terrain.map(\.x1).max() ?? 0) }
 
+    public var serviceRail: ChaseServiceRail {
+        let elevations = terrain.map(\.y) + movingTerrain.map { $0.center.y } + [spawn.y, bridge.y]
+        let lowerY = (elevations.min() ?? spawn.y) - 50
+        return ChaseServiceRail(startX: min(0,repair.x-190), endX: farEdge+100,
+                                y: lowerY, pressureTop: (elevations.max() ?? spawn.y)+220)
+    }
+
     public static let lostButton = Level(
         terrain: [
             Platform(0, 860, 30), Platform(980, 1200, 30),
@@ -140,6 +165,22 @@ public struct Level {
 
 public enum Phase: Equatable {
     case intro, findButton, findPlank, repairBridge, escape, lost, finished
+}
+
+/// Source-derived failure cause: set only when the real fixed-step engine
+/// transitions to lost; presentation never guesses from a character animation.
+public enum AdventureLossReason: String, Codable, Equatable, Sendable {
+    case pit, enemy, trap, service
+
+    public var localizationKey: String { "story.loss.\(rawValue)" }
+    public var glyph: String {
+        switch self {
+        case .pit: return "↓"
+        case .enemy: return "⚙"
+        case .trap: return "!"
+        case .service: return "›"
+        }
+    }
 }
 
 public enum RelayHero: String, Equatable {
@@ -208,9 +249,45 @@ public struct Adventure {
 
     public var targets: [Position] { challenge.targets }
     public private(set) var phase: Phase = .intro
+    public private(set) var lossReason: AdventureLossReason?
     public private(set) var position = Position(66, 30)
     public private(set) var facing = 1.0
     public private(set) var collapseX: Double = 810
+    public private(set) var motorStallRemaining: Double = 0
+    public var chaseRail: ChaseServiceRail? { challenge.isBridgeRepair ? level.serviceRail : nil }
+    public var isChaseMotorActive: Bool { challenge.isBridgeRepair && phase == .escape }
+    public var chaseMotorFront: Position? { chaseRail?.motorFront(at: collapseX) }
+
+    /// Same visible entry/exit trigger geometry used by the host and actual
+    /// fixed-step completion; no decorative portal displaced past the target.
+    public var exitHalfWidth: Double {
+        switch challenge {
+        case .clues, .ferry: return 42
+        default: return 45
+        }
+    }
+    public var exitHalfHeight: Double {
+        switch challenge {
+        case .bridgeRepair: return 80
+        case .clues: return 50
+        case .ferry: return 48
+        default: return 42
+        }
+    }
+    public func exitReady(allowExit: Bool = true) -> Bool {
+        guard allowExit else { return false }
+        switch challenge {
+        case .bridgeRepair: return phase == .escape || phase == .finished
+        case .clues(let markers): return completedTargets == markers.count
+        case .ferry: return rodeMovingSupport
+        case .switches, .relay, .guardian, .cargo: return crossingOpen
+        case .sentries: return true
+        }
+    }
+    public func isAtExit() -> Bool {
+        near(level.destination,x:exitHalfWidth,y:exitHalfHeight)
+    }
+
     public private(set) var grounded = true
     public private(set) var elapsed = 0.0
     /// Includes time spent in all attempts within this room. The caller stops
@@ -292,6 +369,7 @@ public struct Adventure {
         guard phase == .lost else { return }
         position = level.spawn
         elapsed = 0
+        lossReason = nil
         collectedButtonIndices.removeAll()
         collectedFirePickupIndices.removeAll()
         disabledEnemies.removeAll()
@@ -318,6 +396,7 @@ public struct Adventure {
         jumpBuffer = 0
         groundGrace = 0
         collapseX = level.repair.x - 90
+        motorStallRemaining = 0
         movingSupport = nil
         shieldedSentryIndex = nil
         didAirJump = false
@@ -406,8 +485,8 @@ public struct Adventure {
         collectFireCells()
         if input.flame { fireShot(props:input.fireTargets) }
         // Pits always cost a heart: no fire, stomp or shield can save a fallen hero.
-        if position.y < -130 { phase = .lost; return }
-        if !resolveEnemyContacts(previousFeetY: oldY, input: input) { phase = .lost; return }
+        if position.y < -130 { lose(.pit); return }
+        if !resolveEnemyContacts(previousFeetY: oldY, input: input) { lose(.enemy); return }
         updateRefill(dt)
 
         if !challenge.isBridgeRepair {
@@ -421,12 +500,12 @@ public struct Adventure {
                     didConsumeShield = true
                     shieldedSentryIndex = hit
                 } else {
-                    phase = .lost
+                    lose(.trap)
                     return
                 }
             }
             stepChallenge(input)
-            if position.y < -130, phase != .finished { phase = .lost }
+            if position.y < -130, phase != .finished { lose(.pit) }
             return
         }
 
@@ -438,21 +517,31 @@ public struct Adventure {
         case .repairBridge where input.interact && near(level.repair, x: 45, y: 36):
             phase = .escape
             collapseX = level.repair.x - 90
+            motorStallRemaining = 0
         case .escape:
-            collapseX += level.chaseSpeed * dt
-            if input.allowExit, near(level.destination, x: 45, y: 80) { phase = .finished }
-            else if position.x < collapseX {
+            // Shields stall the same motor temporarily rather than teleport
+            // it backward. A moving hero naturally reopens safe space.
+            let stalled = motorStallRemaining > 0
+            if stalled { motorStallRemaining = max(0,motorStallRemaining-dt) }
+            else { collapseX += level.chaseSpeed * dt }
+            if exitReady(allowExit:input.allowExit), isAtExit() { phase = .finished }
+            else if !stalled && position.x < collapseX {
                 if (input.shield || (input.reserveShield && activeHero == .rex)), position.y >= -130 {
-                    // This item only absorbs the pursuing collapse, never a pit.
-                    collapseX = position.x - 130
+                    motorStallRemaining = 0.48
                     didConsumeShield = true
                 } else {
-                    phase = .lost
+                    lose(.service)
                 }
             }
         default: break
         }
-        if position.y < -130, phase != .finished { phase = .lost }
+        if position.y < -130, phase != .finished { lose(.pit) }
+    }
+
+    private mutating func lose(_ reason: AdventureLossReason) {
+        guard phase != .lost && phase != .finished else { return }
+        lossReason = reason
+        phase = .lost
     }
 
     private mutating func collectFireCells() {
@@ -575,15 +664,15 @@ public struct Adventure {
         case .clues(let clues):
             if completedTargets < clues.count,
                near(clues[completedTargets], x: 25, y: 26) { completedTargets += 1 }
-            if input.allowExit, completedTargets == clues.count, near(level.destination, x: 42, y: 50) {
+            if exitReady(allowExit:input.allowExit), isAtExit() {
                 phase = .finished
             }
         case .ferry:
-            if input.allowExit, rodeMovingSupport, near(level.destination, x: 42, y: 48) { phase = .finished }
+            if exitReady(allowExit:input.allowExit), isAtExit() { phase = .finished }
         case .switches(let switches):
             if input.interact, completedTargets < switches.count,
                near(switches[completedTargets], x: 42, y: 35) { completedTargets += 1 }
-            if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+            if exitReady(allowExit:input.allowExit), isAtExit() { phase = .finished }
         case .relay(let gates), .guardian(let gates, _):
             if grounded, gates.indices.contains(completedTargets),
                let hero = expectedRelayHero, hero == activeHero {
@@ -599,11 +688,11 @@ public struct Adventure {
                 }
                 if activated { completedTargets += 1 }
             }
-            if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+            if exitReady(allowExit:input.allowExit), isAtExit() { phase = .finished }
         case .cargo:
-            if input.allowExit, crossingOpen, near(level.destination, x: 45, y: 42) { phase = .finished }
+            if exitReady(allowExit:input.allowExit), isAtExit() { phase = .finished }
         case .sentries:
-            if input.allowExit, near(level.destination, x: 45, y: 42) { phase = .finished }
+            if exitReady(allowExit:input.allowExit), isAtExit() { phase = .finished }
         case .bridgeRepair:
             break
         }

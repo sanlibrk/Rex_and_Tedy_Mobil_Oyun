@@ -1,4 +1,5 @@
 import SpriteKit
+@preconcurrency import UIKit
 import RexGameCore
 
 protocol AdventureSceneHUD: AnyObject {
@@ -9,9 +10,11 @@ protocol AdventureSceneHUD: AnyObject {
     func updateRelayHUD(hero: RelayHero, expected: RelayHero?)
     func checkpointChanged(_ checkpoint: ChapterCheckpoint)
     func updateCombatHUD(ammo: Int, enemies: Int)
+    func secureStageCompletion(stage: StoryStage, result: StoryStageResult)
 }
 extension AdventureSceneHUD {
     func updateCombatHUD(ammo: Int, enemies: Int) {}
+    func secureStageCompletion(stage: StoryStage, result: StoryStageResult) {}
 }
 
 final class AdventureScene: SKScene {
@@ -28,6 +31,10 @@ final class AdventureScene: SKScene {
     var isFinalRescueRoom: Bool { stage?.isFinale == true && roomNumber == roomCount }
     var isTeddyRescueBeat: Bool { stage?.isTeddyRescueRoom(roomIndex) == true }
     var remainingHearts: Int { hearts.remaining }
+    var lossReasonKey: String { game.lossReason?.localizationKey ?? "lost.title" }
+    private var resumeLossReason: AdventureLossReason?
+    var resumeLossReasonKey: String? { resumeLossReason?.localizationKey }
+    private(set) var resumedExhaustedChapter = false
     private var bankedButtons = 0
     private var bankedActiveTime: Double = 0
     private var lastRunHUD: (buttons: Int, seconds: Int)?
@@ -68,6 +75,18 @@ final class AdventureScene: SKScene {
     private let plank = SKNode()
     private let bridge = SKNode()
     private let shadow = SKNode()
+    private let pressureFront = SKNode()
+    private var pressureBand: SKShapeNode?
+    private var motorLamp: SKShapeNode?
+    private var motorSwitchLamp: SKShapeNode?
+    private var pressureSign: SKLabelNode?
+    private let entryGate = SKNode()
+    private let arrivalGate = SKNode()
+    private var exitDoor: SKShapeNode?
+    private var exitPad: SKShapeNode?
+    private var completionStarted = false
+    private var completionRemaining: TimeInterval = 0
+    private var pendingCheckpoint: ChapterCheckpoint?
     private var ferryNodes: [SKNode] = []
     private var objectiveNodes: [SKNode] = []
     private var cargoNodes: [SKNode] = []
@@ -106,8 +125,11 @@ final class AdventureScene: SKScene {
         self.stage = stage
         campaignProgress = progress
         activeRooms = stage.rooms
+        let verified = checkpoint.flatMap { $0.stageID == stage.id && $0.isValid ? $0 : nil }
+        resumeLossReason = verified?.lossReason
+        resumedExhaustedChapter = verified?.remainingHearts == 0
         resetRunTotals()
-        if let save = checkpoint, save.stageID == stage.id, save.isValid, save.remainingHearts > 0 {
+        if let save = verified, save.remainingHearts > 0 {
             bankedButtons = save.bankedButtons
             bankedEnemies = save.bankedEnemies
             bankedActiveTime = save.activeTime
@@ -124,14 +146,18 @@ final class AdventureScene: SKScene {
     func setCampaignProgress(_ progress: StoryProgress) { campaignProgress = progress }
 
     func safeCheckpoint() -> ChapterCheckpoint? {
+        if let pendingCheckpoint { return pendingCheckpoint }
         guard let stage, game.phase != .finished else { return nil }
-        if hearts.exhausted {
+        if hearts.exhausted || (resumedExhaustedChapter && game.phase == .intro) {
             return ChapterCheckpoint(stageID: stage.id, roomIndex: 0, bankedButtons: 0,
-                                     activeTime: 0, remainingHearts: 0)
+                                     activeTime: 0, remainingHearts: 0,
+                                     lossReason:game.lossReason ?? resumeLossReason)
         }
         return ChapterCheckpoint(stageID: stage.id, roomIndex: roomIndex, bankedButtons: bankedButtons,
                                  activeTime: stageActiveTime, remainingHearts: hearts.remaining,
-                                 spentCampaignAbilities: reserves.spent, bankedEnemies: bankedEnemies)
+                                 spentCampaignAbilities: reserves.spent, bankedEnemies: bankedEnemies,
+                                 lossReason:game.phase == .lost ? game.lossReason :
+                                     game.phase == .intro ? resumeLossReason : nil)
     }
 
     private func reportCheckpoint() {
@@ -145,6 +171,9 @@ final class AdventureScene: SKScene {
             ?? Adventure(level: room.level, challenge: room.challenge)
         configureProps()
         lastPhase = nil
+        completionStarted = false
+        completionRemaining = 0
+        pendingCheckpoint = nil
         lastRelayHUD = nil
         lastFrame = nil
         accumulator = 0
@@ -154,7 +183,11 @@ final class AdventureScene: SKScene {
         midground.removeAllChildren()
         guidance.removeAllChildren()
         exitStatus.removeFromParent()
-        [button, plank, bridge, shadow].forEach { $0.removeAllChildren() }
+        [button, plank, bridge, shadow, pressureFront, entryGate, arrivalGate].forEach {
+            $0.removeAllActions(); $0.removeAllChildren()
+        }
+        pressureBand = nil; motorLamp = nil; motorSwitchLamp = nil; pressureSign = nil
+        exitDoor = nil; exitPad = nil
         ferryNodes.removeAll()
         objectiveNodes.removeAll()
         sentryNodes.removeAll()
@@ -245,7 +278,19 @@ final class AdventureScene: SKScene {
         }
     }
 
-    func begin() { game.start(); clearActions() }
+    func begin() {
+        guard game.phase == .intro else { return }
+        let returning = resumeLossReason != nil || resumedExhaustedChapter
+        resumeLossReason = nil; resumedExhaustedChapter = false
+        game.start(); clearActions()
+        if returning {
+            showCheckpointReturn()
+            reportCheckpoint()
+        }
+        if !UIAccessibility.isReduceMotionEnabled {
+            entryGate.run(.sequence([.scale(to:1.06,duration:0.13),.scale(to:1,duration:0.23)]))
+        }
+    }
     func restart() {
         guard game.phase == .lost else { return }
         if hearts.exhausted { reset(); return }
@@ -257,8 +302,12 @@ final class AdventureScene: SKScene {
         litLampNodes.forEach { $0.removeFromParent() }
         litLampNodes.removeAll()
         clearActions()
+        showCheckpointReturn()
+        reportCheckpoint()
     }
     func reset() {
+        resumeLossReason = nil
+        resumedExhaustedChapter = false
         resetRunTotals()
         if !activeRooms.isEmpty {
             configureRoom(index: 0)
@@ -293,7 +342,28 @@ final class AdventureScene: SKScene {
         guard !isPaused else { return }
         let elapsed = lastFrame.map { currentTime - $0 } ?? 0
         lastFrame = currentTime
-        accumulator += min(max(elapsed, 0), 1.0 / 15.0)
+        let frameTime = min(max(elapsed, 0), 1.0 / 15.0)
+        if game.phase == .finished {
+            if !completionStarted { startCompletion() }
+            completionRemaining = max(0,completionRemaining-frameTime)
+            if completionRemaining == 0, roomNumber < roomCount {
+                if let saved = pendingCheckpoint {
+                    bankedButtons = saved.bankedButtons
+                    bankedEnemies = saved.bankedEnemies
+                    bankedActiveTime = saved.activeTime
+                    configureRoom(index:saved.roomIndex)
+                } else {
+                    // Invalid banked state is never promoted to a chapter clear.
+                    // Keep earlier safe totals and replay this room boundary.
+                    configureRoom(index:roomIndex)
+                }
+                reportCheckpoint()
+                return
+            }
+            render(time:currentTime)
+            return
+        }
+        accumulator += frameTime
         while accumulator >= step {
             let direction = Double((allHeld.contains(.right) ? 1 : 0) - (allHeld.contains(.left) ? 1 : 0))
             let before = game.position
@@ -333,6 +403,7 @@ final class AdventureScene: SKScene {
             if active, game.phase == .lost {
                 _ = hearts.lose()
                 feedback.damage(at: feet, shieldAbsorbed: false)
+                showLossMarker()
                 playCue(.damage)
                 reportCheckpoint()
             }
@@ -386,21 +457,92 @@ final class AdventureScene: SKScene {
             }
             tapped.removeAll()
             accumulator -= step
-            // A room is a free checkpoint, and only the last room unlocks the next stage.
-            if game.phase == .finished && roomNumber < roomCount {
-                bankedButtons += game.collectedButtonIndices.count
-                bankedEnemies += game.disabledEnemies.count
-                bankedActiveTime += game.activePlayTime
-                let carriedMovement = held.intersection([.left, .right])
-                let carriedController = controllerHeld.intersection([.left, .right])
-                configureRoom(index: roomIndex + 1)
-                reportCheckpoint()
-                held = carriedMovement
-                controllerHeld = carriedController
+            // The real engine reached its exit. Freeze physics while showing
+            // arrival, and bank the next checkpoint before the animation.
+            if game.phase == .finished {
+                startCompletion()
+                render(time:currentTime)
                 return
             }
         }
         render(time: currentTime)
+    }
+
+    private func showLossMarker() {
+        guard let reason = game.lossReason else { return }
+        let mark = SKNode()
+        mark.position = CGPoint(x:CGFloat(game.position.x),y:CGFloat(max(game.level.spawn.y,game.position.y)+78))
+        mark.zPosition = 10
+        disk(mark,x:0,y:0,radius:20,fill:0x7C4348)
+        let glyph=SKLabelNode(text:reason.glyph)
+        glyph.fontName="HelveticaNeue-Bold"; glyph.fontSize=25
+        glyph.verticalAlignmentMode = .center; glyph.fontColor=color(0xFFF1C7)
+        mark.addChild(glyph); world.addChild(mark)
+        mark.run(.sequence([.wait(forDuration:0.4),.fadeOut(withDuration:UIAccessibility.isReduceMotionEnabled ? 0 : 0.25),.removeFromParent()]))
+    }
+
+    private func showCheckpointReturn() {
+        let mark=SKNode()
+        mark.position=CGPoint(x:CGFloat(game.level.spawn.x+60),y:CGFloat(game.level.spawn.y+108))
+        mark.zPosition=11
+        let title=String.localizedStringWithFormat(L("story.route.resumeRoom"),roomNumber.formatted(),roomCount.formatted())
+        let label=SKLabelNode(text:"✓ " + title + "  " + String(repeating:"♥",count:hearts.remaining))
+        label.fontName="HelveticaNeue-Bold"; label.fontSize=15
+        label.verticalAlignmentMode = .center; label.fontColor=color(0xDAFFE0)
+        let width=max(CGFloat(160),min(340,label.frame.width+20))
+        box(mark,x:0,y:0,w:width,h:29,radius:9,fill:0x275347)
+        label.zPosition=1
+        if label.frame.width>width-12 { label.setScale((width-12)/label.frame.width) }
+        mark.addChild(label); world.addChild(mark)
+        mark.run(.sequence([.wait(forDuration:0.75),.fadeOut(withDuration:UIAccessibility.isReduceMotionEnabled ? 0 : 0.2),.removeFromParent()]))
+    }
+
+    private func startCompletion() {
+        guard game.phase == .finished, !completionStarted else { return }
+        completionStarted = true
+        completionRemaining = UIAccessibility.isReduceMotionEnabled ? 0.14 : 0.48
+        accumulator = 0
+        clearActions()
+        if let stage {
+            if roomNumber < roomCount {
+                let saved = ChapterCheckpoint.advancing(stage:stage,roomIndex:roomIndex,
+                    bankedButtons:bankedButtons,bankedEnemies:bankedEnemies,
+                    bankedActiveTime:bankedActiveTime,finished:game,hearts:hearts,spent:reserves.spent)
+                pendingCheckpoint = saved
+                // A background/close during the short arrival cannot discard this room.
+                if let saved { hud?.checkpointChanged(saved) }
+            } else {
+                // Persist actual last-room clear before the presentation delay.
+                let result = stage.ratingRules.rate(activeTime:stageActiveTime,buttonsCollected:stageButtonsCollected)
+                hud?.secureStageCompletion(stage:stage,result:result)
+            }
+        }
+        exitDoor?.isHidden = true
+        let result = SKNode()
+        result.position = CGPoint(x:CGFloat(game.level.destination.x),y:CGFloat(game.level.destination.y+138))
+        result.zPosition = 12
+        let caption = L(isTeddyRescueBeat ? "story.route.rescued" :
+                        roomNumber < roomCount ? "story.route.checkpoint" : "story.route.chapterComplete")
+        let label = SKLabelNode(text:"✓ " + caption)
+        label.fontName = "HelveticaNeue-Bold"
+        label.fontSize = 21
+        label.fontColor = color(0xD7FFCB)
+        label.verticalAlignmentMode = .center
+        let w = max(CGFloat(108), min(310,label.frame.width+22))
+        box(result,x:0,y:0,w:w,h:36,radius:10,fill:0x163C37)
+        label.zPosition = 1
+        if label.frame.width > w-16 { label.setScale((w-16)/label.frame.width) }
+        result.addChild(label); world.addChild(result)
+        if !UIAccessibility.isReduceMotionEnabled {
+            result.setScale(0.84)
+            result.run(.scale(to:1,duration:0.17))
+            if teddy.parent != nil && isTeddyRescueBeat {
+                // Small reunion motion only after the successful rescue.
+                teddy.run(.sequence([.moveBy(x:0,y:19,duration:0.16),
+                                     .moveBy(x:0,y:-19,duration:0.18)]))
+            }
+        }
+        if roomNumber < roomCount { playCue(.completed) }
     }
 
     private func render(time: TimeInterval) {
@@ -472,7 +614,7 @@ final class AdventureScene: SKScene {
         button.isHidden = !roomObjective.isBridgeRepair || (game.phase != .findButton && game.phase != .intro)
         plank.isHidden = !roomObjective.isBridgeRepair || game.phase != .findPlank
         bridge.isHidden = !game.crossingOpen
-        shadow.isHidden = game.phase != .escape
+        renderChaseMotor(cameraRise:cameraRise)
         for (node, position) in zip(cargoNodes, game.cargoPositions) {
             node.position = CGPoint(x: CGFloat(position.x), y: CGFloat(position.y + 21))
         }
@@ -484,10 +626,6 @@ final class AdventureScene: SKScene {
         for (index, marker) in bonusNodes.enumerated() {
             marker.isHidden = game.collectedButtonIndices.contains(index)
         }
-        shadow.position.x = CGFloat(game.collapseX)
-        let pursuerFloor = game.level.terrain.filter { $0.x0 <= game.collapseX && $0.x1 >= game.collapseX }
-            .map(\.y).min() ?? game.level.spawn.y
-        shadow.position.y = CGFloat(pursuerFloor)
         for (id, node) in fireNodes {
             node.isHidden = power.isBroken(id) || (fire.isResolved(id) && id != "signal-lamp")
         }
@@ -502,8 +640,10 @@ final class AdventureScene: SKScene {
             lastRunHUD = counters
             hud?.updateRunHUD(buttons: counters.buttons, seconds: counters.seconds)
         }
+        let awaitingArrival = game.phase == .finished &&
+            (!completionStarted || completionRemaining > 0 || pendingCheckpoint != nil)
         let phaseChanged = lastPhase != game.phase
-        if phaseChanged {
+        if phaseChanged && !awaitingArrival {
             lastPhase = game.phase
             hud?.show(phase: game.phase)
         }
@@ -736,18 +876,7 @@ final class AdventureScene: SKScene {
             ferryNodes.append(node)
         }
         world.addChild(bridge)
-        world.addChild(shadow)
-        // A visible original winding engine replaces the old anonymous collapse bar.
-        box(shadow, x: -28, y: 25, w: 69, h: 32, radius: 9, fill: 0x9F5247)
-        box(shadow, x: -48, y: 48, w: 32, h: 28, radius: 5, fill: 0xBD7454)
-        box(shadow, x: -7, y: 44, w: 12, h: 21, radius: 3, fill: 0x5D4655)
-        for wheel in [-49.0, -13.0] {
-            disk(shadow, x: wheel, y: 10, radius: 13, fill: 0x222638)
-            disk(shadow, x: wheel, y: 10, radius: 5, fill: 0xF1B85E)
-        }
-        disk(shadow, x: 5, y: 29, radius: 10, fill: 0xFEBC60)
-        disk(shadow, x: 6, y: 29, radius: 4, fill: 0xFFF1B4)
-        shadow.zPosition = 2
+        addChaseRail()
         let span = CGFloat(game.level.bridge.x1 - game.level.bridge.x0)
         let pieceCount = max(Int((span / 15).rounded(.up)), 0)
         let pieceWidth = span / CGFloat(max(pieceCount, 1))
@@ -759,6 +888,79 @@ final class AdventureScene: SKScene {
                 h: 16, radius: 2, fill: ix % 2 == 0 ? even : odd, z: 1)
         }
         bridge.isHidden = true
+    }
+
+    private func addChaseRail() {
+        guard let rail = game.chaseRail else { return }
+        let x = CGFloat((rail.startX+rail.endX)/2)
+        let y = CGFloat(rail.y)
+        let width = CGFloat(rail.endX-rail.startX)
+        // This fixed service railway is visibly separate from the player's
+        // breakable bridge. Wheels stay on it over every platform gap.
+        box(world,x:x,y:y-12,w:width,h:19,radius:2,fill:0x25304A,z:1)
+        for offset in stride(from:rail.startX+12,through:rail.endX-12,by:45.0) {
+            box(world,x:CGFloat(offset),y:y-9,w:11,h:17,radius:2,fill:0x9C795A,z:2)
+        }
+        box(world,x:x,y:y-1,w:width,h:4,radius:1,fill:0xCFBCC0,z:3)
+        box(world,x:x,y:y-13,w:width,h:4,radius:1,fill:0x9DB7D0,z:3)
+        let label = SKLabelNode(text:L("story.chase.serviceRail"))
+        label.fontName = "HelveticaNeue-Bold"; label.fontSize = 14
+        label.fontColor = color(0xC8D6E8); label.position = CGPoint(x:CGFloat(game.level.spawn.x+125),y:y-20)
+        label.zPosition = 4; world.addChild(label)
+
+        world.addChild(shadow)
+        shadow.zPosition = 4
+        // Nose ends at x=0, exactly where the core pressure front begins.
+        box(shadow,x:-38,y:23,w:72,h:31,radius:8,fill:0x995147)
+        box(shadow,x:-53,y:43,w:31,h:26,radius:5,fill:0xB86E4B)
+        box(shadow,x:-15,y:41,w:11,h:19,radius:3,fill:0x4D495A)
+        for wheel in [-58.0,-23.0] {
+            disk(shadow,x:wheel,y:11,radius:12,fill:0x1A283D)
+            disk(shadow,x:wheel,y:11,radius:5,fill:0xE8B65E)
+        }
+        motorLamp = disk(shadow,x:-7,y:27,radius:8,fill:0x927957,z:2)
+        let motorText = SKLabelNode(text:L("story.chase.motor"))
+        motorText.fontName = "HelveticaNeue-Bold"; motorText.fontSize = 13
+        motorText.fontColor = color(0xFFE3A0)
+        motorText.position = CGPoint(x:-38,y:62); motorText.zPosition = 3
+        shadow.addChild(motorText)
+
+        world.addChild(pressureFront)
+        pressureFront.zPosition = 7
+        let h = CGFloat(rail.pressureTop-rail.y)
+        let band = box(pressureFront,x:0,y:h/2,w:9,h:h,radius:4,fill:0xE7A047)
+        band.strokeColor = color(0xFFE1A0); band.lineWidth = 1.2
+        pressureBand = band
+        for offset in stride(from:35.0,through:Double(h)-15,by:65.0) {
+            let marker = SKLabelNode(text:"›")
+            marker.fontName = "HelveticaNeue-Bold"; marker.fontSize = 23
+            marker.fontColor = color(0xFCE6AB)
+            marker.position = CGPoint(x:12,y:CGFloat(offset)); marker.zPosition = 2
+            pressureFront.addChild(marker)
+        }
+        let warning = SKLabelNode(text:L("story.chase.warning"))
+        warning.fontName = "HelveticaNeue-Bold"; warning.fontSize = 14
+        warning.fontColor = color(0xFFE1A0); warning.zPosition = 3
+        pressureFront.addChild(warning)
+        pressureSign = warning
+        pressureFront.isHidden = true
+    }
+
+    private func renderChaseMotor(cameraRise: CGFloat) {
+        guard let front = game.chaseMotorFront, let rail = game.chaseRail else { return }
+        shadow.position = worldPoint(front)
+        shadow.isHidden = false
+        let active = game.isChaseMotorActive
+        let caught = game.phase == .lost && game.lossReason == .service
+        let stopped = game.motorStallRemaining > 0
+        shadow.alpha = active || caught ? 1 : 0.72
+        motorLamp?.fillColor = color(active && !stopped ? 0xFFBD62 : stopped ? 0x9BDBFF : 0x7F735F)
+        motorSwitchLamp?.fillColor = color(active ? 0x9ADEA9 : 0xF5CA72)
+        pressureFront.position = worldPoint(front)
+        pressureFront.isHidden = !(active || caught)
+        pressureBand?.fillColor = color(stopped ? 0x7CC7E9 : 0xF4A24D).withAlphaComponent(0.38)
+        pressureBand?.strokeColor = color(stopped ? 0xD0F2FF : 0xFFE1A0)
+        pressureSign?.position = CGPoint(x:54,y:min(CGFloat(rail.pressureTop-rail.y-12),180+cameraRise))
     }
 
     private func configureProps() {
@@ -1016,8 +1218,8 @@ final class AdventureScene: SKScene {
         guidanceGlyph.zPosition = 1
         guidance.addChild(guidanceGlyph)
         world.addChild(guidance)
-        exitStatus.position = CGPoint(x: CGFloat(game.level.destination.x + 58),
-                                      y: CGFloat(game.level.destination.y + 95))
+        exitStatus.position = CGPoint(x: CGFloat(game.level.destination.x),
+                                      y: CGFloat(game.level.destination.y + 80))
         exitStatus.fontSize = 33
         exitStatus.fontColor = color(0xFFE19A)
         exitStatus.zPosition = 5
@@ -1027,37 +1229,34 @@ final class AdventureScene: SKScene {
     private func updateGuidance(left: CGFloat, visibleWidth: CGFloat, time: TimeInterval) {
         var target = game.level.destination
         var glyph = "→"
-        var ready = true
         if roomObjective.isBridgeRepair {
             switch game.phase {
-            case .intro, .findButton: target = game.level.button; glyph = "↓"; ready = false
-            case .findPlank: target = game.level.plank; glyph = "↓"; ready = false
-            case .repairBridge: target = game.level.repair; glyph = "⚒"; ready = false
+            case .intro, .findButton: target = game.level.button; glyph = "↓"
+            case .findPlank: target = game.level.plank; glyph = "↓"
+            case .repairBridge: target = game.level.repair; glyph = "⚒"
             default: break
             }
         } else if roomObjective.isCargo,
                   let index = roomObjective.cargoStations.indices.first(where: { !game.cargoCompleted.contains($0) }) {
             target = game.cargoPositions[index]
             glyph = game.activeHero == .rex ? (target.x < roomObjective.cargoStations[index].plate.x ? "→" : "←") : "R↔"
-            ready = false
         } else if let gate = roomObjective.relayGates.dropFirst(game.completedTargets).first {
             target = gate.position
             glyph = game.activeHero != gate.hero ? "↔" : (gate.requiresFlame ? "♨" : "↓")
-            ready = false
         } else if game.targets.indices.contains(game.completedTargets) {
-            target = game.targets[game.completedTargets]; glyph = "↓"; ready = false
+            target = game.targets[game.completedTargets]; glyph = "↓"
         } else if case .ferry = roomObjective, !game.rodeMovingSupport,
                   let ferry = game.level.movingTerrain.first {
             let p = ferry.platform(at: game.elapsed)
             target = Position((p.x0 + p.x1) / 2, p.y)
-            glyph = "↑"; ready = false
+            glyph = "↑"
         }
         if !requiredFireTargets.isEmpty && !isRequiredLampLit,
            let lamp = fire.targets.first(where: { requiredFireTargets.contains($0.id) && !fire.isResolved($0.id) }) {
-            target = lamp.center; glyph = "♨"; ready = false
+            target = lamp.center; glyph = "♨"
         }
         if game.fireAmmo == 0, let refill = game.requiredFireRefillPoint {
-            target = refill; glyph = "♨"; ready = false
+            target = refill; glyph = "♨"
         }
         let targetX = CGFloat(target.x)
         let inset: CGFloat = 35
@@ -1067,9 +1266,12 @@ final class AdventureScene: SKScene {
         if targetX > left + visibleWidth - inset { glyph = "→" }
         guidanceGlyph.text = glyph
         guidance.alpha = game.phase == .lost || game.phase == .finished ? 0 : 1
-        exitStatus.text = ready ? "✓" : "×"
-        exitStatus.fontColor = color(ready ? 0xADFFCB : 0xFFD0A2)
-        guidance.setScale(1 + CGFloat(sin(time * 3.1)) * 0.045)
+        let open = game.exitReady(allowExit:isRequiredLampLit)
+        exitDoor?.isHidden = open
+        exitPad?.fillColor = color(open ? 0xA5ECCA : 0xE3BC76)
+        exitStatus.text = open ? "✓" : "×"
+        exitStatus.fontColor = color(open ? 0xADFFCB : 0xFFD0A2)
+        guidance.setScale(UIAccessibility.isReduceMotionEnabled ? 1 : 1 + CGFloat(sin(time * 3.1)) * 0.045)
     }
 
     private func showMilestoneUse(_ milestone: StoryMilestone) {
@@ -1137,30 +1339,58 @@ final class AdventureScene: SKScene {
     }
 
     private func addStoryProps() {
-        let start = SKNode()
-        start.position = CGPoint(x: 113, y: 31)
-        start.zPosition = -2
-        world.addChild(start)
-        box(start, x: 0, y: 13, w: 86, h: 15, radius: 7, fill: 0xB35E56)
-        box(start, x: -11, y: 27, w: 49, h: 21, radius: 10, fill: 0xC67361)
-        box(start, x: 18, y: 43, w: 40, h: 45, radius: 5, fill: 0xDB8867)
-        box(start, x: 18, y: 45, w: 18, h: 16, radius: 4, fill: 0xFFD88D)
-        disk(start, x: 23, y: 7, radius: 10, fill: 0x27354C)
-        disk(start, x: -26, y: 7, radius: 10, fill: 0x27354C)
+        entryGate.position = worldPoint(game.level.spawn)
+        entryGate.zPosition = -2
+        world.addChild(entryGate)
+        box(entryGate,x:0,y:39,w:94,h:76,radius:13,fill:0x325F59)
+        box(entryGate,x:0,y:30,w:70,h:57,radius:13,fill:0x23384B)
+        box(entryGate,x:0,y:2,w:88,h:5,radius:2,fill:0xA6E8C2,z:3)
+        let beginArrow = SKLabelNode(text:"▶")
+        beginArrow.fontSize = 24; beginArrow.fontColor = color(0xBAF4D2)
+        beginArrow.position = CGPoint(x:0,y:44); beginArrow.zPosition = 4
+        entryGate.addChild(beginArrow)
+        let beginTitle = roomNumber == 1 ? L("story.route.start") :
+            L("story.route.checkpoint") + " " + roomNumber.formatted() + "/" + roomCount.formatted()
+        let beginLabel = SKLabelNode(text:beginTitle)
+        beginLabel.fontName = "HelveticaNeue-Bold"; beginLabel.fontSize = 14
+        beginLabel.fontColor = color(0xD2FBE5)
+        beginLabel.position.y = 84; beginLabel.zPosition = 4
+        entryGate.addChild(beginLabel)
 
-        let portalX = CGFloat(game.level.destination.x) + 60
-        let portalY = CGFloat(game.level.destination.y) - 30
-        box(world, x: portalX, y: portalY + 82, w: 200, h: 150, radius: 74, fill: 0x455578, z: -4)
-        box(world, x: portalX, y: portalY + 62, w: 140, h: 123, radius: 62, fill: 0x151F36, z: -3)
-        disk(world, x: portalX + 40, y: portalY + 103, radius: 12, fill: 0xFECE7D, z: -2)
-        disk(world, x: portalX + 40, y: portalY + 103, radius: 5, fill: 0xFDF0B3, z: -1)
-        if let stage = stage, stage.isWorldFinale, roomNumber == roomCount {
-            addChapterEnding(for: stage.id.world, x: portalX, y: portalY)
+        let portalX = CGFloat(game.level.destination.x)
+        let portalY = CGFloat(game.level.destination.y)
+        arrivalGate.position = CGPoint(x:portalX,y:portalY)
+        arrivalGate.zPosition = -2
+        world.addChild(arrivalGate)
+        box(arrivalGate,x:0,y:63,w:130,h:126,radius:29,fill:0x47647D)
+        box(arrivalGate,x:0,y:48,w:96,h:96,radius:23,fill:0x172A3F,z:1)
+        // The ground stripe is exactly the engine's horizontal arrival radius.
+        exitPad = box(arrivalGate,x:0,y:2,w:CGFloat(game.exitHalfWidth*2),h:6,radius:3,fill:0xE3BC76,z:3)
+        exitDoor = box(arrivalGate,x:0,y:49,w:74,h:87,radius:8,fill:0x73546A,z:2)
+        if let door = exitDoor {
+            for i in [-23.0,0,23] {
+                box(door,x:CGFloat(i),y:0,w:5,h:71,radius:2,fill:0xF5C98B,z:1)
+            }
         }
-        if roomObjective.isBridgeRepair && stage?.objective == .switchTracks {
-            let x = CGFloat(game.level.repair.x)
-            box(world, x: x, y: 51, w: 12, h: 42, radius: 4, fill: 0xBB7D54, z: 2)
-            box(world, x: x, y: 73, w: 26, h: 11, radius: 5, fill: 0xFED780, z: 3)
+        let exitLabel = SKLabelNode(text:L("story.route.exit"))
+        exitLabel.fontName = "HelveticaNeue-Bold"; exitLabel.fontSize = 15
+        exitLabel.fontColor = color(0xE1F1FA)
+        exitLabel.position.y = 126; exitLabel.zPosition = 3
+        arrivalGate.addChild(exitLabel)
+        if let stage = stage, stage.isWorldFinale, roomNumber == roomCount {
+            addChapterEnding(for: stage.id.world,x:portalX,y:portalY-30)
+        }
+        if roomObjective.isBridgeRepair {
+            let point=game.level.repair
+            let motorSwitch=SKNode()
+            motorSwitch.position=worldPoint(point)
+            motorSwitch.zPosition=3
+            box(motorSwitch,x:0,y:18,w:14,h:36,radius:4,fill:0x635665)
+            box(motorSwitch,x:0,y:36,w:34,h:14,radius:5,fill:0xD9A96B)
+            motorSwitchLamp=disk(motorSwitch,x:0,y:37,radius:5,fill:0xF5CA72,z:3)
+            let label=SKLabelNode(text:"⚡")
+            label.fontSize=18; label.fontColor=color(0xFFE2A0); label.position.y=48
+            motorSwitch.addChild(label); world.addChild(motorSwitch)
         }
 
         let buttonPosition = worldPoint(game.level.button)

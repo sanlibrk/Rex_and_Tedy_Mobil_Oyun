@@ -278,10 +278,12 @@ public struct ChapterCheckpoint: Codable, Equatable {
     public var spentCampaignAbilities: Set<StoryMilestone> { spentReserves ?? [] }
     private let previousEnemyCount: Int?
     public var bankedEnemies: Int { previousEnemyCount ?? 0 }
+    public let lossReason: AdventureLossReason?
 
     public init(stageID: StoryStageID, roomIndex: Int, bankedButtons: Int,
                 activeTime: Double, remainingHearts: Int,
-                spentCampaignAbilities: Set<StoryMilestone> = [], bankedEnemies: Int = 0) {
+                spentCampaignAbilities: Set<StoryMilestone> = [], bankedEnemies: Int = 0,
+                lossReason: AdventureLossReason? = nil) {
         schema = 2
         self.stageID = stageID
         self.roomIndex = roomIndex
@@ -290,6 +292,25 @@ public struct ChapterCheckpoint: Codable, Equatable {
         self.remainingHearts = remainingHearts
         self.spentReserves = spentCampaignAbilities.isEmpty ? nil : spentCampaignAbilities
         self.previousEnemyCount = bankedEnemies == 0 ? nil : bankedEnemies
+        self.lossReason = lossReason
+    }
+
+    /// A successful room banks its actual results at the next safe boundary;
+    /// never accept an unresolved, failed, or final room as a next-room checkpoint.
+    public static func advancing(stage: StoryStage, roomIndex: Int, bankedButtons: Int,
+                                 bankedEnemies: Int, bankedActiveTime: Double, finished game: Adventure,
+                                 hearts: ChapterHearts, spent: Set<StoryMilestone>) -> ChapterCheckpoint? {
+        guard game.phase == .finished, !hearts.exhausted, bankedButtons >= 0, bankedEnemies >= 0,
+              bankedActiveTime.isFinite, bankedActiveTime >= 0,
+              bankedButtons <= Int.max-game.collectedButtonIndices.count,
+              bankedEnemies <= Int.max-game.disabledEnemies.count,
+              stage.rooms.indices.contains(roomIndex), stage.rooms.indices.contains(roomIndex+1) else { return nil }
+        let next = ChapterCheckpoint(stageID:stage.id,roomIndex:roomIndex+1,
+                                     bankedButtons:bankedButtons+game.collectedButtonIndices.count,
+                                     activeTime:bankedActiveTime+game.activePlayTime,
+                                     remainingHearts:hearts.remaining,spentCampaignAbilities:spent,
+                                     bankedEnemies:bankedEnemies+game.disabledEnemies.count)
+        return next.isValid ? next : nil
     }
 
     public var isValid: Bool {

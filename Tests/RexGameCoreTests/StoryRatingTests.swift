@@ -343,3 +343,52 @@ final class StoryMilestoneTests: XCTestCase {
         XCTAssertEqual(save.remainingHearts,2)
     }
 }
+
+extension ChapterCheckpointTests {
+    func testExhaustedCheckpointPreservesCauseButNeverOldRoomProgressOnReopen() throws {
+        let name="Rex.ThirdHeart." + UUID().uuidString
+        let db=try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { db.removePersistentDomain(forName:name) }
+        let stage=StoryCampaign.first
+        let store=ChapterCheckpointStore(storage:db)
+        var hearts=ChapterHearts()
+        XCTAssertTrue(hearts.lose())
+        let first=ChapterCheckpoint(stageID:stage.id,roomIndex:1,bankedButtons:1,
+                                    activeTime:30,remainingHearts:hearts.remaining,
+                                    spentCampaignAbilities:[.moonLeap],lossReason:.trap)
+        XCTAssertTrue(first.isValid); store.save(first)
+        XCTAssertEqual(store.latest()?.roomIndex,1)
+        XCTAssertEqual(store.latest()?.remainingHearts,2)
+        XCTAssertEqual(store.latest()?.lossReason,.trap)
+        XCTAssertTrue(hearts.lose()); XCTAssertTrue(hearts.lose())
+        let exhausted=ChapterCheckpoint(stageID:stage.id,roomIndex:0,bankedButtons:0,activeTime:0,
+                                        remainingHearts:hearts.remaining,lossReason:.service)
+        store.save(exhausted)
+        let relaunched=try XCTUnwrap(ChapterCheckpointStore(storage:db).latest())
+        XCTAssertEqual(relaunched.remainingHearts,0)
+        XCTAssertEqual(relaunched.roomIndex,0)
+        XCTAssertEqual(relaunched.bankedButtons,0)
+        XCTAssertEqual(relaunched.bankedEnemies,0)
+        XCTAssertEqual(relaunched.lossReason,.service)
+        XCTAssertTrue(relaunched.spentCampaignAbilities.isEmpty)
+        let invalid=ChapterCheckpoint(stageID:stage.id,roomIndex:1,bankedButtons:1,activeTime:30,
+                                       remainingHearts:0,lossReason:.service)
+        XCTAssertFalse(invalid.isValid)
+        store.save(invalid)
+        XCTAssertEqual(store.latest(),relaunched)
+        let rules=stage.ratingRules
+        var progress=StoryProgress()
+        XCTAssertTrue(progress.record(rules.rate(activeTime:1,buttonsCollected:rules.totalButtons),for:stage.id))
+        let progressStore=StoryProgressStore(storage:db)
+        progressStore.save(progress)
+        XCTAssertEqual(progressStore.load().bestStars(for:stage.id),3)
+        XCTAssertEqual(store.latest()?.remainingHearts,0)
+    }
+
+    func testCannotAdvanceCheckpointFromUnfinishedActualRoom() {
+        let stage=StoryCampaign.first
+        let game=Adventure(level:stage.rooms[0].level,challenge:stage.rooms[0].challenge)
+        XCTAssertNil(ChapterCheckpoint.advancing(stage:stage,roomIndex:0,bankedButtons:0,
+            bankedEnemies:0,bankedActiveTime:0,finished:game,hearts:ChapterHearts(),spent:[]))
+    }
+}

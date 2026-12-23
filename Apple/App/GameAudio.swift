@@ -8,7 +8,7 @@ import RexGameCore
 final class GameAudio {
     enum Cue: Hashable {
         case jump, completed, finished, pickup, fire, startup
-        case land, stomp, damage, shieldHit, upgrade, recharge, swap, combo, glide, roll
+        case land, stomp, damage, shieldHit, upgrade, recharge, swap, combo, glide, roll, charge
     }
     private enum Mode: Equatable { case idle, startup, menu, gameplay, pausedGameplay }
     private enum Track: Hashable, Sendable { case menu, gameplay }
@@ -218,8 +218,9 @@ final class GameAudio {
         let now = ProcessInfo.processInfo.systemUptime
         let spacing: TimeInterval
         switch cue {
-        case .land, .jump, .pickup, .fire: spacing = 0.12
-        case .combo, .glide, .roll, .recharge: spacing = 0.24
+        case .land, .jump, .pickup: spacing = 0.12
+        case .fire: spacing = 0.46
+        case .combo, .glide, .roll, .charge, .recharge: spacing = 0.24
         case .stomp, .damage, .shieldHit, .swap: spacing = 0.20
         case .upgrade, .finished, .completed, .startup: spacing = 0.42
         }
@@ -227,9 +228,11 @@ final class GameAudio {
         // A major success/damage cue should remain clear if a small landing or
         // crystal cue is delivered during the same update.
         let major: [Cue] = [.damage, .shieldHit, .upgrade, .finished, .completed]
-        if !major.contains(cue), major.contains(where: { clips[$0]?.isPlaying == true }) { return }
+        // Fire is a meaningful accepted action. Let its short, headroom-
+        // limited breath be heard even if the same shot earns a reward.
+        if cue != .fire, !major.contains(cue), major.contains(where: { clips[$0]?.isPlaying == true }) { return }
         if major.contains(cue) {
-            for item in clips.keys where item != cue { clips[item]?.stop() }
+            for item in clips.keys where item != cue && item != .fire { clips[item]?.stop() }
         }
         lastCueTime[cue] = now
         configureSession()
@@ -238,7 +241,8 @@ final class GameAudio {
                 switch cue {
                 case .jump: return [(410, 0.045), (635, 0.080)]
                 case .pickup: return [(700, 0.045), (960, 0.075)]
-                case .fire: return [(175, 0.075), (118, 0.055)]
+                case .charge: return [(175, 0.075), (118, 0.055)]
+                case .fire: return [] // Dedicated original breath synthesis below.
                 case .completed: return [(440, 0.075), (554, 0.070), (660, 0.105), (880, 0.200)]
                 case .finished: return [(520, 0.090), (395, 0.130)]
                 case .land: return [(148, 0.038), (112, 0.055)]
@@ -254,10 +258,17 @@ final class GameAudio {
                 case .startup: return []
                 }
             }()
-            clips[cue] = try? AVAudioPlayer(data: cue == .startup ? BrandAudio.startupWave() : Self.cueWave(tones))
+            let wave: Data
             switch cue {
+            case .startup: wave = BrandAudio.startupWave()
+            case .fire: wave = BrandAudio.fireWave()
+            default: wave = Self.cueWave(tones)
+            }
+            clips[cue] = try? AVAudioPlayer(data: wave)
+            switch cue {
+            case .fire: clips[cue]?.volume = 0.88
             case .land: clips[cue]?.volume = 0.34
-            case .combo, .glide, .roll, .recharge: clips[cue]?.volume = 0.65
+            case .combo, .glide, .roll, .charge, .recharge: clips[cue]?.volume = 0.65
             case .damage, .shieldHit, .stomp: clips[cue]?.volume = 0.80
             default: break
             }

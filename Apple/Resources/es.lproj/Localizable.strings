@@ -5,14 +5,14 @@
 "control.jump" = "Saltar";
 "intro.title" = "Rex y Teddy: El botón perdido";
 
-"intro.body" = "Cuando el botón lunar se rompió, el tren nocturno se apagó. Encuentra a Teddy, reunid los fragmentos de luz y reparad el camino de vuelta.";
+"intro.body" = "El botón lunar se rompió y el tren de pasajeros se apagó. ¡Encuentra a Teddy! Reparar el paso despertará un motor de servicio averiado. Recoge la luz y escapa.";
 
 "intro.start" = "Empezar la aventura";
 "hint.button" = "Sigue el rastro del botón lunar.";
 
 "hint.plank" = "Salta sobre las cajas para recoger la pieza del puente.";
-"hint.repair" = "Acércate al puente y toca «Reparar».";
-"hint.escape" = "¡Corre! Salta por encima de los huecos.";
+"hint.repair" = "Acércate al mando del puente y pulsa Reparar. El motor de servicio despertará.";
+"hint.escape" = "¡Mantente delante de la línea de peligro del motor y salta los huecos!";
 "lost.title" = "¡Intentémoslo otra vez!";
 "lost.body" = "Rex te espera. Puedes volver a empezar gratis.";
 "lost.retry" = "Volver a intentar";
@@ -95,7 +95,7 @@
 "story.fire.hint" = "Toca Fuego para encender el farol.";
 "story.power.hint" = "3 fragmentos distintos conceden una habilidad temporal. Las cajas también pueden contener poderes.";
 
-"story.chase.hint" = "¡Huye del juguete de cuerda!";
+"story.chase.hint" = "¡Escapa del motor de servicio! Mantente delante de su línea de peligro.";
 
 "story.room.relay.title" = "Relevo en equipo";
 "story.room.relay.hint" = "Teddy salta a los interruptores altos; Rex enciende las marcas de llama. Cambia en suelo firme con ↔.";
@@ -118,7 +118,7 @@
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "Primera pista";
-"story.stage.1.1.intro" = "Rex encuentra el rastro de Teddy en la habitación oscura. El primer fragmento los reunirá.";
+"story.stage.1.1.intro" = "Rex encuentra el rastro de Teddy en la habitación oscura. El paso puede despertar el motor de servicio averiado.";
 
 "story.stage.1.2" = "Secreto del cajón";
 "story.stage.1.2.intro" = "¡Teddy ha vuelto! Juntos exploran el cajón en busca de la primera luz.";
@@ -127,7 +127,7 @@
 "story.stage.1.3.intro" = "Un hilo del botón se ha enganchado en un carrete olvidado.";
 
 "story.stage.1.4" = "Bajo el escritorio";
-"story.stage.1.4.intro" = "El ruido bajo el escritorio viene de la máquina que atrapó los juguetes.";
+"story.stage.1.4.intro" = "Un motor de servicio averiado circula por su propia vía bajo el escritorio. Escapa cuando despierte.";
 
 "story.stage.1.5" = "Taller de pesos";
 "story.stage.1.5.intro" = "Los amigos avanzan entre las piezas pesadas del taller.";
@@ -260,3 +260,16 @@
 "story.combat.refill" = "Si no tienes brasas, espera junto al mecanismo señalado para recargar una.";
 "story.combat.stomp" = "¡Salta encima!";
 "story.combat.enemyCount" = "Juguetes desactivados: %@";
+"story.route.start" = "Inicio";
+"story.route.exit" = "Salida";
+"story.route.checkpoint" = "Punto de control";
+"story.route.rescued" = "¡Rescatados!";
+"story.route.chapterComplete" = "Capítulo completado";
+"story.chase.serviceRail" = "Vía de servicio";
+"story.chase.motor" = "Locomotora averiada";
+"story.chase.warning" = "Onda de presión";
+"story.loss.pit" = "Caíste en un hueco.";
+"story.loss.enemy" = "Chocaste de lado con un juguete mecánico.";
+"story.loss.trap" = "La zona de aviso se volvió peligrosa.";
+"story.loss.service" = "La onda de presión del motor de servicio te alcanzó.";
+"story.route.resumeRoom" = "Punto de control: sala %1$@/%2$@.";

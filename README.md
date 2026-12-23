@@ -19,7 +19,7 @@ Ay Düğmesi kırıldığında gece treni karanlığa gömülür. Rex ilk bölü
 - **Düğmeler ve yıldızlar:** Topladığın düğmeler ve bitirme süren en fazla 3 yıldız kazandırır. Sonraki bölüm için en az 1 yıldız gerekir; en iyi sonucun bölüm seçiminde görünür.
 - **İki kahraman:** Teddy yüksek mekanizmalara ulaşır; Rex sınırlı ateş topları atar, alev işaretlerini yakar ve ağır sandıkları iter. Kurmalı oyuncakları ateşle veya ikisi de üstlerinden zıplayarak etkisiz bırakabilir. Her odada üç farklı parça geçici güç sağlar.
 - **Ustalık ödülleri:** Özel bölüm sınavlarında 2–3 yıldız kazanarak Ay Sıçrayışı, Köz Kalkanı ve Ay Pusulası açılır.
-- **Can ve kontrol noktası:** İlk iki kayıpta oda başına dön, üçüncüde bölümü üç canla yeniden başlat.
+- **Can ve kontrol noktası:** İlk iki kayıpta son kontrol noktasına dön, üçüncüde bölümü üç canla yeniden başlat. Kaybın nedeni ve ilerleme açıkça gösterilir; gerçek varışta kayıt kutlamadan önce saklanır.
 - **Çevrimdışı:** İki mod da internet bağlantısı ve hesap olmadan oynanır. İlerleme, yıldızlar ve rekorlar cihazda saklanır.
 
 ## İlk sürüm

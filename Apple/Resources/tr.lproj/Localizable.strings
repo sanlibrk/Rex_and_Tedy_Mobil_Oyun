@@ -5,14 +5,14 @@
 "control.jump" = "Zıpla";
 "intro.title" = "Rex ve Teddy: Kayıp Düğme";
 
-"intro.body" = "Gece treni karanlığa gömülürken Ay Düğmesi kırıldı. Teddy'yi bul, onunla birlikte ışık parçalarını topla ve eve giden yolu onar.";
+"intro.body" = "Ay Düğmesi kırıldı ve yolcu treni karanlıkta kaldı. Teddy'yi bul! Köprüyü onarınca arızalı servis motoru uyanacak. Işık parçalarını topla ve kaç.";
 
 "intro.start" = "Maceraya başla";
 "hint.button" = "Ay Düğmesi'nin izlerini takip et.";
 
 "hint.plank" = "Köprü parçasını almak için sandıkların üzerine zıpla.";
-"hint.repair" = "Köprünün yanına git ve Onar’a dokun.";
-"hint.escape" = "Koş! Boşlukların üzerinden zıpla.";
+"hint.repair" = "Köprü kumandasına yaklaş, Onar'a bas. Servis motoru uyanacak.";
+"hint.escape" = "Arızalı servis motorunun tehlike çizgisinin önünde kal; boşlukları aş!";
 "lost.title" = "Bir daha deneyelim!";
 "lost.body" = "Rex seni bekliyor. Ücretsiz olarak baştan başlayabilirsin.";
 "lost.retry" = "Tekrar dene";
@@ -95,7 +95,7 @@
 "story.fire.hint" = "Feneri yakmak için Ateş’e dokun.";
 "story.power.hint" = "Her 3 farklı düğme parçası bir geçici yetenek kazandırır. Kutulardan da güç çıkabilir.";
 
-"story.chase.hint" = "Yaklaşan oyuncaktan kaç!";
+"story.chase.hint" = "Servis motorundan kaç! Tehlike çizgisinin önünde kal.";
 
 "story.room.relay.title" = "Ekip geçidi";
 "story.room.relay.hint" = "Teddy yüksek işaretlere sıçrar; Rex alev işaretlerini yakar. Yerdeyken ↔ ile değiştir.";
@@ -118,7 +118,7 @@
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "İlk İz";
-"story.stage.1.1.intro" = "Rex, kararan oyuncak odasında kayıp arkadaşı Teddy'nin izini bulur. İlk ışık parçası onları yeniden buluşturacak.";
+"story.stage.1.1.intro" = "Rex karanlık oyuncak odasında Teddy'nin izini bulur. Köprü arızalı servis motorunu uyandırabilir.";
 
 "story.stage.1.2" = "Çekmecenin Sırrı";
 "story.stage.1.2.intro" = "Teddy geri döndü! İkili ilk ışığın kaynağını bulmak için çekmeceyi keşfeder.";
@@ -127,7 +127,7 @@
 "story.stage.1.3.intro" = "Düğmeden kopan bir ip, unutulmuş bir makaraya dolanmış.";
 
 "story.stage.1.4" = "Masa Altı Geçidi";
-"story.stage.1.4.intro" = "Masa altından gelen tıkırtı, oyuncakları mahsur bırakan makineye ait.";
+"story.stage.1.4.intro" = "Masa altındaki arızalı servis motoru kendi rayında ilerliyor. Tetiklenince ondan kaçmalısın.";
 
 "story.stage.1.5" = "Ağırlık Atölyesi";
 "story.stage.1.5.intro" = "İki arkadaş atölyedeki ağır oyuncak parçalarının arasından ilerler.";
@@ -260,3 +260,16 @@
 "story.combat.refill" = "Ateşin yoksa işaretli düzeneğin yanında bekle, bir köz dolsun.";
 "story.combat.stomp" = "Üstüne sıçra!";
 "story.combat.enemyCount" = "Etkisiz oyuncak: %@";
+"story.route.start" = "Başlangıç";
+"story.route.exit" = "Çıkış";
+"story.route.checkpoint" = "Kontrol noktası";
+"story.route.rescued" = "Kurtarıldı!";
+"story.route.chapterComplete" = "Bölüm tamamlandı";
+"story.chase.serviceRail" = "Servis rayı";
+"story.chase.motor" = "Arızalı servis treni";
+"story.chase.warning" = "İtme dalgası";
+"story.loss.pit" = "Boşluğa düştün.";
+"story.loss.enemy" = "Kurmalı oyuncağa yandan çarptın.";
+"story.loss.trap" = "Uyarı ışığı tehlikeye döndü.";
+"story.loss.service" = "Servis motorunun itme dalgası sana yetişti.";
+"story.route.resumeRoom" = "Kontrol noktası: oda %1$@/%2$@.";

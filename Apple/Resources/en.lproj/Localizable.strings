@@ -5,14 +5,14 @@
 "control.jump" = "Jump";
 "intro.title" = "Rex and Teddy: The Lost Button";
 
-"intro.body" = "The night train went dark when the Moon Button shattered. Find Teddy, gather the pieces of light together and restore the road home.";
+"intro.body" = "The Moon Button shattered and the passenger train went dark. Find Teddy! Repairing the crossing will wake a faulty service engine. Gather the light and escape.";
 
 "intro.start" = "Start the adventure";
 "hint.button" = "Follow the traces of the Moon Button.";
 
 "hint.plank" = "Jump onto the crates to pick up the bridge piece.";
-"hint.repair" = "Go to the bridge and tap Fix.";
-"hint.escape" = "Run! Jump over the gaps.";
+"hint.repair" = "Approach the bridge control and tap Repair. The service engine will wake.";
+"hint.escape" = "Stay ahead of the service engine's danger line and jump the gaps!";
 "lost.title" = "Let’s try again!";
 "lost.body" = "Rex is waiting. You can start over for free.";
 "lost.retry" = "Try again";
@@ -95,7 +95,7 @@
 "story.fire.hint" = "Tap Fire to light the lantern.";
 "story.power.hint" = "Collect 3 distinct button fragments to earn a temporary ability. Crates can also contain powers.";
 
-"story.chase.hint" = "Run from the clockwork toy!";
+"story.chase.hint" = "Outrun the service engine! Stay ahead of its danger line.";
 
 "story.room.relay.title" = "Team relay";
 "story.room.relay.hint" = "Teddy jumps to high switches; Rex lights flame marks. Swap on solid ground with ↔.";
@@ -118,7 +118,7 @@
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "First trace";
-"story.stage.1.1.intro" = "Rex finds Teddy's trail in the dark toy room. The first fragment of light will bring them together.";
+"story.stage.1.1.intro" = "Rex finds Teddy's trail in the dark toy room. The crossing may wake the faulty service engine.";
 
 "story.stage.1.2" = "Drawer secret";
 "story.stage.1.2.intro" = "Teddy is back! Together they explore the drawer for the first light source.";
@@ -127,7 +127,7 @@
 "story.stage.1.3.intro" = "A thread from the button has caught on a forgotten spool.";
 
 "story.stage.1.4" = "Under the desk";
-"story.stage.1.4.intro" = "A rattle beneath the desk comes from the machine that stranded the toys.";
+"story.stage.1.4.intro" = "A faulty service engine runs on its own track beneath the desk. Escape once it wakes.";
 
 "story.stage.1.5" = "Weight workshop";
 "story.stage.1.5.intro" = "The friends make their way through the heavy pieces in the workshop.";
@@ -260,3 +260,16 @@
 "story.combat.refill" = "If out of embers, wait beside the marked mechanism to refill one.";
 "story.combat.stomp" = "Stomp from above!";
 "story.combat.enemyCount" = "Toys disabled: %@";
+"story.route.start" = "Start";
+"story.route.exit" = "Exit";
+"story.route.checkpoint" = "Checkpoint";
+"story.route.rescued" = "Rescued!";
+"story.route.chapterComplete" = "Chapter complete";
+"story.chase.serviceRail" = "Service rail";
+"story.chase.motor" = "Faulty service engine";
+"story.chase.warning" = "Pressure wave";
+"story.loss.pit" = "You fell into a gap.";
+"story.loss.enemy" = "You ran into a clockwork toy.";
+"story.loss.trap" = "The warning lane became dangerous.";
+"story.loss.service" = "The service motor’s pressure wave caught you.";
+"story.route.resumeRoom" = "Checkpoint: room %1$@/%2$@.";

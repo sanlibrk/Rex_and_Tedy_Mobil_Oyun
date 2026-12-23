@@ -5,14 +5,14 @@
 "control.jump" = "Springen";
 "intro.title" = "Rex und Teddy: Der verlorene Knopf";
 
-"intro.body" = "Als der Mondknopf zerbrach, erlosch der Nachtzug. Finde Teddy, sammelt gemeinsam die Lichtstücke und repariert den Heimweg.";
+"intro.body" = "Der Mondknopf zerbrach und der Personenzug wurde dunkel. Finde Teddy! Die Reparatur des Übergangs weckt einen defekten Dienstmotor. Sammle das Licht und entkomme.";
 
 "intro.start" = "Abenteuer starten";
 "hint.button" = "Folge den Spuren des Mondknopfs.";
 
 "hint.plank" = "Spring auf die Kisten, um das Brückenteil zu holen.";
-"hint.repair" = "Geh zur Brücke und tippe auf „Reparieren“.";
-"hint.escape" = "Lauf! Spring über die Lücken.";
+"hint.repair" = "Gehe zur Brückensteuerung und tippe auf Reparieren. Der Dienstmotor erwacht.";
+"hint.escape" = "Bleib vor der Gefahrenlinie des Dienstmotors und spring über die Lücken!";
 "lost.title" = "Versuchen wir es noch mal!";
 "lost.body" = "Rex wartet auf dich. Du kannst kostenlos neu starten.";
 "lost.retry" = "Erneut versuchen";
@@ -95,7 +95,7 @@
 "story.fire.hint" = "Tippe auf Feuer, um die Laterne anzuzünden.";
 "story.power.hint" = "3 verschiedene Knopfstücke geben eine vorübergehende Fähigkeit. Kisten können ebenfalls Kräfte enthalten.";
 
-"story.chase.hint" = "Lauf vor dem Aufziehspielzeug weg!";
+"story.chase.hint" = "Entkomme dem Dienstmotor! Bleib vor der Gefahrenlinie.";
 
 "story.room.relay.title" = "Teamstaffel";
 "story.room.relay.hint" = "Teddy springt zu hohen Schaltern, Rex entzündet Flammenzeichen. Wechsel am Boden mit ↔.";
@@ -118,7 +118,7 @@
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "Erste Spur";
-"story.stage.1.1.intro" = "Rex findet Teddys Spur im dunklen Spielzimmer. Das erste Lichtstück führt beide zusammen.";
+"story.stage.1.1.intro" = "Rex findet Teddys Spur im dunklen Spielzimmer. Der Übergang kann den defekten Dienstmotor wecken.";
 
 "story.stage.1.2" = "Schubladengeheimnis";
 "story.stage.1.2.intro" = "Teddy ist zurück! Gemeinsam suchen sie in der Schublade die erste Lichtquelle.";
@@ -127,7 +127,7 @@
 "story.stage.1.3.intro" = "Ein Faden des Knopfs hängt an einer vergessenen Spule.";
 
 "story.stage.1.4" = "Unter dem Tisch";
-"story.stage.1.4.intro" = "Das Rattern unter dem Tisch stammt von der Maschine, die die Spielzeuge festhält.";
+"story.stage.1.4.intro" = "Unter dem Tisch fährt ein defekter Dienstmotor auf eigenen Schienen. Entkomme, sobald er erwacht.";
 
 "story.stage.1.5" = "Gewichtewerkstatt";
 "story.stage.1.5.intro" = "Die Freunde suchen einen Weg zwischen den schweren Teilen der Werkstatt.";
@@ -260,3 +260,16 @@
 "story.combat.refill" = "Wenn keine Glut übrig ist, warte am markierten Mechanismus auf eine neue.";
 "story.combat.stomp" = "Spring von oben!";
 "story.combat.enemyCount" = "Deaktivierte Spielzeuge: %@";
+"story.route.start" = "Start";
+"story.route.exit" = "Ausgang";
+"story.route.checkpoint" = "Kontrollpunkt";
+"story.route.rescued" = "Gerettet!";
+"story.route.chapterComplete" = "Kapitel geschafft";
+"story.chase.serviceRail" = "Dienstgleis";
+"story.chase.motor" = "Defekte Dienstlok";
+"story.chase.warning" = "Druckwelle";
+"story.loss.pit" = "Du bist in einen Abgrund gefallen.";
+"story.loss.enemy" = "Du bist seitlich gegen ein Uhrwerkspielzeug gestoßen.";
+"story.loss.trap" = "Der Warnbereich wurde gefährlich.";
+"story.loss.service" = "Die Druckwelle der Dienstlok hat dich eingeholt.";
+"story.route.resumeRoom" = "Kontrollpunkt: Raum %1$@/%2$@.";

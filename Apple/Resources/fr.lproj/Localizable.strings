@@ -5,14 +5,14 @@
 "control.jump" = "Sauter";
 "intro.title" = "Rex et Teddy : Le bouton perdu";
 
-"intro.body" = "Quand le bouton de lune s’est brisé, le train de nuit s’est éteint. Retrouve Teddy, rassemblez les fragments de lumière et réparez le chemin du retour.";
+"intro.body" = "Le bouton de lune s’est brisé et le train des voyageurs s’est éteint. Retrouve Teddy ! Réparer le passage réveillera un moteur de service défectueux. Rassemble la lumière et échappe-toi.";
 
 "intro.start" = "Commencer l’aventure";
 "hint.button" = "Suis les traces du bouton de lune.";
 
 "hint.plank" = "Saute sur les caisses pour récupérer la pièce du pont.";
-"hint.repair" = "Approche-toi du pont et touche « Réparer ».";
-"hint.escape" = "Cours ! Saute par-dessus les trous.";
+"hint.repair" = "Approche de la commande du pont et appuie sur Réparer. Le moteur de service va se réveiller.";
+"hint.escape" = "Reste devant la ligne de danger du moteur et saute par-dessus les trous !";
 "lost.title" = "On réessaie !";
 "lost.body" = "Rex t’attend. Tu peux recommencer gratuitement.";
 "lost.retry" = "Réessayer";
@@ -95,7 +95,7 @@
 "story.fire.hint" = "Touche Feu pour allumer la lanterne.";
 "story.power.hint" = "3 fragments distincts donnent une capacité temporaire. Les caisses peuvent aussi contenir des pouvoirs.";
 
-"story.chase.hint" = "Échappe au jouet mécanique !";
+"story.chase.hint" = "Échappe au moteur de service ! Reste devant sa ligne de danger.";
 
 "story.room.relay.title" = "Relais en équipe";
 "story.room.relay.hint" = "Teddy saute vers les interrupteurs en hauteur ; Rex allume les marques de flamme. Change au sol avec ↔.";
@@ -118,7 +118,7 @@
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "Première trace";
-"story.stage.1.1.intro" = "Rex retrouve la trace de Teddy dans la salle de jeux sombre. Le premier fragment les réunira.";
+"story.stage.1.1.intro" = "Rex trouve la trace de Teddy dans la salle de jeux sombre. Le passage peut réveiller le moteur de service défectueux.";
 
 "story.stage.1.2" = "Secret du tiroir";
 "story.stage.1.2.intro" = "Teddy est de retour ! Ensemble, ils explorent le tiroir à la recherche de la première lumière.";
@@ -127,7 +127,7 @@
 "story.stage.1.3.intro" = "Un fil du bouton s’est pris dans une bobine oubliée.";
 
 "story.stage.1.4" = "Sous le bureau";
-"story.stage.1.4.intro" = "Le bruit sous le bureau vient de la machine qui a bloqué les jouets.";
+"story.stage.1.4.intro" = "Un moteur de service défectueux circule sur sa propre voie sous le bureau. Échappe-toi quand il se réveille.";
 
 "story.stage.1.5" = "Atelier des poids";
 "story.stage.1.5.intro" = "Les amis avancent entre les pièces lourdes de l’atelier.";
@@ -260,3 +260,16 @@
 "story.combat.refill" = "Sans braise, attends près du mécanisme marqué pour en récupérer une.";
 "story.combat.stomp" = "Saute dessus !";
 "story.combat.enemyCount" = "Jouets désactivés : %@";
+"story.route.start" = "Départ";
+"story.route.exit" = "Sortie";
+"story.route.checkpoint" = "Point de contrôle";
+"story.route.rescued" = "Sauvé !";
+"story.route.chapterComplete" = "Chapitre terminé";
+"story.chase.serviceRail" = "Voie de service";
+"story.chase.motor" = "Locomotive défectueuse";
+"story.chase.warning" = "Onde de pression";
+"story.loss.pit" = "Tu es tombé dans un trou.";
+"story.loss.enemy" = "Tu as heurté un jouet mécanique sur le côté.";
+"story.loss.trap" = "La zone d’alerte est devenue dangereuse.";
+"story.loss.service" = "L’onde de pression du moteur t’a rattrapé.";
+"story.route.resumeRoom" = "Point de contrôle : salle %1$@/%2$@.";

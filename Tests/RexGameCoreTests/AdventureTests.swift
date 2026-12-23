@@ -354,3 +354,130 @@ final class EarnedAbilityPhysicsTests: XCTestCase {
         }
     }
 }
+
+final class ChaseRailLogicTests: XCTestCase {
+    private let dt = 1.0/60
+    private func level(chaseSpeed:Double=320,withGap:Bool=false) -> Level {
+        Level(terrain: withGap ? [Platform(0,260,30), Platform(365,475,30), Platform(535,800,30)] : [Platform(0,1000,30)],
+              bridge: Platform(260,365,30), button:Position(75,30), plank:Position(96,30),
+              repair:Position(132,30), destination:Position(730,30),
+              runSpeed:260,chaseSpeed:chaseSpeed,bonusButtons:[],firePickups:[])
+    }
+
+    func testMotorUsesContinuousLowerRailAcrossPlayerGapsAndStartsOnlyOnRepair() throws {
+        var game = Adventure(level:level(withGap:true))
+        let rail=try XCTUnwrap(game.chaseRail)
+        XCTAssertLessThan(rail.y,30)
+        XCTAssertGreaterThanOrEqual(rail.pressureTop,30+180)
+        for x in [260.0,310,365,475,500,535,730] {
+            XCTAssertTrue(rail.supportsFront(at:x))
+            XCTAssertEqual(rail.motorFront(at:x),Position(x,rail.y))
+        }
+        let parked=try XCTUnwrap(game.chaseMotorFront)
+        XCTAssertFalse(game.isChaseMotorActive)
+        game.start()
+        for _ in 0..<30 { game.step(dt,input:Controls()) }
+        XCTAssertEqual(game.chaseMotorFront,parked)
+        XCTAssertFalse(game.isChaseMotorActive)
+        for _ in 0..<45 where game.phase != .escape {
+            game.step(dt,input:Controls(direction:1,interact:true))
+        }
+        XCTAssertEqual(game.phase,.escape)
+        XCTAssertTrue(game.isChaseMotorActive)
+        let x=game.collapseX
+        game.step(dt,input:Controls())
+        XCTAssertGreaterThan(game.collapseX,x)
+        XCTAssertEqual(game.chaseMotorFront,Position(game.collapseX,rail.y))
+    }
+
+    func testShieldStallsMotorInsteadOfTeleportingItBackward() {
+        var game=Adventure(level:level(chaseSpeed:370))
+        game.start()
+        for _ in 0..<50 where game.phase != .escape {
+            game.step(dt,input:Controls(direction:1,interact:true,allowExit:false))
+        }
+        XCTAssertEqual(game.phase,.escape)
+        var consumed=false
+        for _ in 0..<150 where !consumed && game.phase != .lost {
+            let x=game.collapseX
+            game.step(dt,input:Controls(allowExit:false,shield:true))
+            XCTAssertGreaterThanOrEqual(game.collapseX,x)
+            consumed=game.didConsumeShield
+        }
+        XCTAssertTrue(consumed)
+        XCTAssertGreaterThan(game.motorStallRemaining,0)
+        let stoppedX=game.collapseX
+        for _ in 0..<12 { game.step(dt,input:Controls(allowExit:false)) }
+        XCTAssertEqual(game.collapseX,stoppedX,accuracy:0.0001)
+        XCTAssertEqual(game.phase,.escape)
+        XCTAssertFalse(game.didConsumeShield)
+        XCTAssertGreaterThan(game.position.x,stoppedX)
+    }
+
+    func testActualExitTriggerRespectsRequiredObjectiveAndSharedVisibleRadius() {
+        let world=Level(terrain:[Platform(0,450,30)],bridge:Platform(0,0,30),
+                        button:Position(-100,-100),plank:Position(-100,-100),repair:Position(-100,-100),
+                        destination:Position(350,30),bonusButtons:[],firePickups:[])
+        var game=Adventure(level:world,challenge:.clues([Position(140,30)]))
+        XCTAssertFalse(game.exitReady())
+        game.start()
+        while game.position.x < 320 { game.step(dt,input:Controls(direction:1,allowExit:false)) }
+        XCTAssertTrue(game.isAtExit())
+        XCTAssertEqual(game.exitHalfWidth,42)
+        XCTAssertTrue(game.exitReady())
+        XCTAssertFalse(game.exitReady(allowExit:false))
+        XCTAssertNotEqual(game.phase,.finished)
+        game.step(dt,input:Controls())
+        XCTAssertEqual(game.phase,.finished)
+        XCTAssertNil(game.chaseRail)
+    }
+}
+
+final class AdventureLossReasonTests: XCTestCase {
+    private let dt=1.0/60
+    func testPitReasonAndRetryClearOnlyCurrentRoomFailure() {
+        let level=Level(terrain:[Platform(0,190,30),Platform(500,800,30)],bridge:Platform(0,0,30),
+                        button:Position(-100,-100),plank:Position(-100,-100),repair:Position(-100,-100),
+                        destination:Position(730,30),bonusButtons:[],firePickups:[])
+        var game=Adventure(level:level,challenge:.clues([]))
+        game.start()
+        for _ in 0..<180 where game.phase != .lost { game.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(game.phase,.lost); XCTAssertEqual(game.lossReason,.pit)
+        let time=game.activePlayTime
+        game.retry()
+        XCTAssertEqual(game.position,level.spawn)
+        XCTAssertNil(game.lossReason)
+        XCTAssertEqual(game.activePlayTime,time)
+    }
+
+    func testEnemyAndTimedTrapReportDifferentActualReasons() {
+        let level=Level(terrain:[Platform(0,500,30)],bridge:Platform(0,0,30),
+                        button:Position(-100,-100),plank:Position(-100,-100),repair:Position(-100,-100),
+                        destination:Position(450,30),bonusButtons:[],
+                        enemies:[ClockworkEnemy(kind:.roller,minX:150,maxX:150,groundY:30)],firePickups:[])
+        var foe=Adventure(level:level,challenge:.clues([]))
+        foe.start()
+        for _ in 0..<90 where foe.phase != .lost { foe.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(foe.lossReason,.enemy)
+        let trap=SentryLane(start:110,end:130,safeDuration:0.2,warningDuration:0.1,dangerDuration:2,offset:0.5)
+        let flat=Level(terrain:[Platform(0,500,30)],bridge:Platform(0,0,30),button:Position(-100,-100),
+                       plank:Position(-100,-100),repair:Position(-100,-100),destination:Position(450,30),
+                       bonusButtons:[],firePickups:[])
+        var warning=Adventure(level:flat,challenge:.sentries([trap]))
+        warning.start()
+        for _ in 0..<90 where warning.phase != .lost { warning.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(warning.lossReason,.trap)
+    }
+
+    func testCaughtByPoweredServiceMotorReportsPressureReason() {
+        let level=Level(terrain:[Platform(0,1000,30)],bridge:Platform(0,0,30),
+                        button:Position(75,30),plank:Position(96,30),repair:Position(130,30),
+                        destination:Position(960,30),runSpeed:250,chaseSpeed:600,
+                        bonusButtons:[],firePickups:[])
+        var game=Adventure(level:level)
+        game.start()
+        for _ in 0..<240 where game.phase != .lost { game.step(dt,input:Controls(direction:1,interact:true,allowExit:false)) }
+        XCTAssertEqual(game.phase,.lost)
+        XCTAssertEqual(game.lossReason,.service)
+    }
+}

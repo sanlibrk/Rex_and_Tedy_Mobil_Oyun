@@ -10,7 +10,7 @@ Ay Düğmesi kırılır ve karanlıkta oyuncak treni durur. İlk bölümde Rex T
 2. **Yastık Ormanı:** Hareketli platformlar, farklı yükseklikler ve rota seçimi. Basit ana yolun yanında daha çevik oyunculara isteğe bağlı kestirmeler sunar.
 3. **Gece İstasyonu:** Ray düzenekleri, zamanlama ve trenin peşinden koşu. Bölüm finalinde Rex ve Teddy’nin hikâyesi sonuca ulaşır.
 
-96 odada, bölüm başına 3–4 farklı mekanik kullanılır. Bölüm içi kontrol noktaları ilk iki can kaybını karşılar; üçüncü kayıp bölümü baştan başlatır. Teddy'nin yüksek sıçraması, Rex'in ağırlık itişi ve alev sinyalleri, zamanlı koridorlar, hareketli geçişler, zıplama rotaları, kovalamacalar ve üç muhafız farklı kararlar gerektirir. Ölçülen otomatik rota süresi, gerçek oyuncu süresi olarak sunulmaz.
+96 odada, bölüm başına 3–4 farklı mekanik kullanılır. Oyuncunun köprüyü onarması arızalı servis trenini uyandırır; tren, oyuncunun köprüsünden ayrı, kesintisiz alt servis rayında ilerler ve gerçek tehlike sınırı görünür bir itme dalgasıyla işaretlenir. Başlangıç ve çıkış işaretleri gerçek motor konumuyla eşleşir. İlk iki can kaybında son oda kontrol noktasından devam edilir; üçüncü kayıpta ancak yeniden başlamayı seçince bölüm baştan üç canla başlar. Kayıp nedeni, kalan can ve dönülecek nokta açıklanır. Bölüm içi tamamlanan oda sonuçları geçiş animasyonundan önce, son başarı ise kutlamadan önce saklanır. Teddy'nin yüksek sıçraması, Rex'in ağırlık itişi ve alev sinyalleri, zamanlı koridorlar, hareketli geçişler, zıplama rotaları, kovalamacalar ve üç muhafız farklı kararlar gerektirir. Ölçülen otomatik rota süresi, gerçek oyuncu süresi olarak sunulmaz.
 
 ### Düğmeler, yıldızlar ve karakter yetenekleri
 

@@ -298,6 +298,7 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
     private var airJump = false
     private var shield = false
     private var lastCounters = (buttons: 0, seconds: 0)
+    private var securedCompletion: (stageID: StoryStageID, result: StoryStageResult, newAbilities: [StoryMilestone])?
     private var primaryAction: (() -> Void)?
     private let input = GameControllerInput()
     private let progress = StoryProgressStore()
@@ -440,7 +441,19 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
         let clue = view.roomObjective.hintKey.map(L) ?? L("hint.button")
         switch phase {
         case .intro:
-            if view.isFinalRescueRoom {
+            if view.resumeLossReasonKey != nil || view.resumedExhaustedChapter {
+                let exhausted = view.resumedExhaustedChapter
+                let reason = view.resumeLossReasonKey.map(L) ?? ""
+                let retry = exhausted ? L("story.hearts.exhausted") :
+                    String.localizedStringWithFormat(L("story.hearts.retry"), view.remainingHearts.formatted())
+                let checkpoint = String.localizedStringWithFormat(L("story.route.resumeRoom"),
+                    (exhausted ? 1 : view.roomNumber).formatted(), view.roomCount.formatted())
+                display(L("lost.title"), [reason, retry, checkpoint].filter { !$0.isEmpty }.joined(separator: "\n"),
+                        L(exhausted ? "pause.restart" : "lost.retry")) { [weak self, weak view] in
+                    self?.started = true
+                    view?.begin()
+                }
+            } else if view.isFinalRescueRoom {
                 display(L("story.final.rescue.title"), L("story.final.rescue.body"), L("story.room.continue")) { [weak self, weak view] in
                     self?.started = true
                     view?.begin()
@@ -470,18 +483,21 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
             let exhausted = view.remainingHearts == 0
             let detail = exhausted ? L("story.hearts.exhausted") :
                 String.localizedStringWithFormat(L("story.hearts.retry"), view.remainingHearts.formatted())
-            display(L("lost.title"), detail, L(exhausted ? "pause.restart" : "lost.retry")) { [weak self, weak view] in
+            let checkpoint = String.localizedStringWithFormat(L("story.route.resumeRoom"),
+                (exhausted ? 1 : view.roomNumber).formatted(), view.roomCount.formatted())
+            display(L("lost.title"), L(view.lossReasonKey) + "\n" + detail + "\n" + checkpoint,
+                    L(exhausted ? "pause.restart" : "lost.retry")) { [weak self, weak view] in
                 if exhausted { self?.started = false }
                 view?.restart()
             }
         case .finished:
-            checkpoints.clear(for: stage.id)
             let result = stage.ratingRules.rate(activeTime: view.stageActiveTime, buttonsCollected: view.stageButtonsCollected)
-            var completed = progress.load()
-            let previousAbilities = completed.earnedAbilities
-            if completed.record(result, for: stage.id) { progress.save(completed) }
-            view.setCampaignProgress(completed)
-            let newAbilities = StoryMilestone.allCases.filter { completed.earnedAbilities.contains($0) && !previousAbilities.contains($0) }
+            if securedCompletion?.stageID != stage.id || securedCompletion?.result != result {
+                secureStageCompletion(stage: stage, result: result)
+            }
+            let completed = progress.load()
+            let newAbilities = securedCompletion?.newAbilities ?? []
+            securedCompletion = nil
             let unlockedNotice = newAbilities.map { ability in
                 L("story.milestone.unlocked") + " · " + L(ability.titleKey) + "\n" + L(ability.detailKey)
             }.joined(separator: "\n")
@@ -541,6 +557,19 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
         }
     }
     func checkpointChanged(_ checkpoint: ChapterCheckpoint) { checkpoints.save(checkpoint) }
+
+    func secureStageCompletion(stage: StoryStage, result: StoryStageResult) {
+        if securedCompletion?.stageID == stage.id && securedCompletion?.result == result { return }
+        var completed = progress.load()
+        let previous = completed.earnedAbilities
+        if completed.record(result, for: stage.id) { progress.save(completed) }
+        checkpoints.clear(for: stage.id)
+        adventure?.setCampaignProgress(completed)
+        let earned = StoryMilestone.allCases.filter {
+            completed.earnedAbilities.contains($0) && !previous.contains($0)
+        }
+        securedCompletion = (stage.id, result, earned)
+    }
 
     private func showEndless(phase: EndlessPhase, score: Int) {
         counters = String.localizedStringWithFormat(L("endless.points"), score.formatted())

@@ -5,14 +5,14 @@
 "control.jump" = "Salta";
 "intro.title" = "Rex e Teddy: Il bottone perduto";
 
-"intro.body" = "Quando il bottone della luna si è spezzato, il treno notturno si è spento. Trova Teddy, raccogliete i frammenti di luce e riparate la strada verso casa.";
+"intro.body" = "Il bottone della luna si è spezzato e il treno passeggeri si è spento. Trova Teddy! Riparare il passaggio risveglierà un motore di servizio guasto. Raccogli la luce e fuggi.";
 
 "intro.start" = "Inizia l’avventura";
 "hint.button" = "Segui le tracce del bottone della luna.";
 
 "hint.plank" = "Salta sulle casse per raccogliere il pezzo del ponte.";
-"hint.repair" = "Vai al ponte e tocca «Ripara».";
-"hint.escape" = "Corri! Salta oltre i vuoti.";
+"hint.repair" = "Avvicinati al comando del ponte e premi Ripara. Il motore di servizio si sveglierà.";
+"hint.escape" = "Resta davanti alla linea di pericolo del motore e salta i vuoti!";
 "lost.title" = "Riproviamo!";
 "lost.body" = "Rex ti aspetta. Puoi ricominciare gratis.";
 "lost.retry" = "Riprova";
@@ -95,7 +95,7 @@
 "story.fire.hint" = "Tocca Fuoco per accendere la lanterna.";
 "story.power.hint" = "3 frammenti distinti danno un’abilità temporanea. Anche le casse possono contenere poteri.";
 
-"story.chase.hint" = "Scappa dal giocattolo a molla!";
+"story.chase.hint" = "Fuggi dal motore di servizio! Resta davanti alla linea di pericolo.";
 
 "story.room.relay.title" = "Staffetta di squadra";
 "story.room.relay.hint" = "Teddy salta verso gli interruttori alti, Rex accende i simboli di fiamma. Cambia eroe a terra con ↔.";
@@ -118,7 +118,7 @@
 
 /* Chapter titles and narrative beats. */
 "story.stage.1.1" = "Prima traccia";
-"story.stage.1.1.intro" = "Rex trova la traccia di Teddy nella stanza dei giochi buia. Il primo frammento li riunirà.";
+"story.stage.1.1.intro" = "Rex trova la traccia di Teddy nella stanza buia. Il passaggio può risvegliare il motore di servizio guasto.";
 
 "story.stage.1.2" = "Segreto del cassetto";
 "story.stage.1.2.intro" = "Teddy è tornato! Insieme esplorano il cassetto per trovare la prima luce.";
@@ -127,7 +127,7 @@
 "story.stage.1.3.intro" = "Un filo del bottone è rimasto impigliato in un rocchetto dimenticato.";
 
 "story.stage.1.4" = "Sotto la scrivania";
-"story.stage.1.4.intro" = "Il rumore sotto il tavolo viene dalla macchina che ha bloccato i giocattoli.";
+"story.stage.1.4.intro" = "Sotto il tavolo un motore di servizio guasto corre sui propri binari. Fuggi quando si sveglia.";
 
 "story.stage.1.5" = "Officina dei pesi";
 "story.stage.1.5.intro" = "Gli amici avanzano tra i pezzi pesanti dell’officina.";
@@ -260,3 +260,16 @@
 "story.combat.refill" = "Se non hai braci, aspetta accanto al meccanismo indicato per recuperarne una.";
 "story.combat.stomp" = "Salta dall’alto!";
 "story.combat.enemyCount" = "Giocattoli disattivati: %@";
+"story.route.start" = "Partenza";
+"story.route.exit" = "Uscita";
+"story.route.checkpoint" = "Punto di controllo";
+"story.route.rescued" = "Salvati!";
+"story.route.chapterComplete" = "Capitolo completato";
+"story.chase.serviceRail" = "Binario di servizio";
+"story.chase.motor" = "Locomotiva guasta";
+"story.chase.warning" = "Onda di pressione";
+"story.loss.pit" = "Sei caduto in un vuoto.";
+"story.loss.enemy" = "Hai urtato di lato un giocattolo a molla.";
+"story.loss.trap" = "La corsia di avviso è diventata pericolosa.";
+"story.loss.service" = "L’onda di pressione del motore di servizio ti ha raggiunto.";
+"story.route.resumeRoom" = "Punto di controllo: stanza %1$@/%2$@.";

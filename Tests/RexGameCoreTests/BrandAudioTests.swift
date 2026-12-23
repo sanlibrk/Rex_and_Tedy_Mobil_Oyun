@@ -47,4 +47,34 @@ final class BrandAudioTests: XCTestCase {
         XCTAssertEqual(data, BrandAudio.menuWave())
         XCTAssertNotEqual(data, BrandAudio.startupWave())
     }
+
+    func testFlameBreathHasDistinctTurbulentAttackAndFadedEmbers() {
+        let data = BrandAudio.fireWave()
+        verifyWave(data, duration: 0.46)
+        XCTAssertEqual(data, BrandAudio.fireWave())
+        XCTAssertNotEqual(data, BrandAudio.startupWave())
+        XCTAssertNotEqual(data, BrandAudio.menuWave())
+
+        let samples = stride(from: 44, to: data.count - 1, by: 2)
+            .map { Int(Int16(bitPattern: uint16(data, $0))) }
+        let peak = samples.map(abs).max() ?? 0
+        XCTAssertGreaterThan(peak, 5_000)
+        XCTAssertLessThanOrEqual(peak, 14_000)
+        // Real noise contains markedly more sign changes than the former
+        // two low sine notes; the attack is broad-band rather than a beep.
+        let crossings = zip(samples, samples.dropFirst()).filter { a, b in
+            (a > 0 && b <= 0) || (a < 0 && b >= 0)
+        }.count
+        XCTAssertGreaterThan(crossings, 1_000)
+        func rms(_ region: ArraySlice<Int>) -> Double {
+            sqrt(region.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(region.count))
+        }
+        // Ensure a forceful short attack and an independently audible,
+        // smooth decay rather than constant-volume hiss.
+        let early = rms(samples.prefix(1_984))
+        let tail = rms(samples.suffix(1_984))
+        XCTAssertGreaterThan(early, 1_500)
+        XCTAssertGreaterThan(tail, 20)
+        XCTAssertGreaterThan(early, tail * 8)
+    }
 }

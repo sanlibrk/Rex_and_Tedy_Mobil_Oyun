@@ -32,6 +32,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private var relaySwapButton: UIButton?
     private var fireButton: UIButton?
     private var primaryAction: (() -> Void)?
+    private var securedResult: (id: StoryStageID, result: StoryStageResult, abilities: [StoryMilestone])?
 
     init(stage: StoryStage, progressStore: StoryProgressStore) {
         self.stage = stage
@@ -272,6 +273,19 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         }
         switch phase {
         case .intro:
+            if scene.resumeLossReasonKey != nil || scene.resumedExhaustedChapter {
+                let reason = scene.resumeLossReasonKey.map(L)
+                let reset = scene.resumedExhaustedChapter
+                let next = reset ? L("story.hearts.exhausted") :
+                    String.localizedStringWithFormat(L("story.hearts.retry"),scene.remainingHearts.formatted())
+                let whereText = String.localizedStringWithFormat(L("story.route.resumeRoom"),
+                    scene.roomNumber.formatted(),scene.roomCount.formatted())
+                let detail = ([reason,next,whereText].compactMap { $0 }).joined(separator:"\n\n")
+                showPanel(L("story.route.checkpoint"),detail,L("story.room.continue")) { [weak self] in
+                    self?.scene.begin()
+                }
+                return
+            }
             if scene.isTeddyRescueBeat && scene.roomNumber > 1 {
                 let key = scene.isFinalRescueRoom ? "story.final.rescue" : "story.forest.rescue"
                 showPanel(L(key + ".title"), L(key + ".body"), L("story.room.continue")) { [weak self] in
@@ -300,7 +314,10 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             let exhausted = scene.remainingHearts == 0
             let details = exhausted ? L("story.hearts.exhausted")
                 : String.localizedStringWithFormat(L("story.hearts.retry"), scene.remainingHearts.formatted())
-            showPanel(L("lost.title"), details, exhausted ? L("pause.restart") : L("lost.retry")) { [weak self] in
+            let location = exhausted ? "" : "\n" + String.localizedStringWithFormat(L("story.route.resumeRoom"),
+                scene.roomNumber.formatted(),scene.roomCount.formatted())
+            showPanel(L("lost.title"), L(scene.lossReasonKey) + "\n\n" + details + location,
+                      exhausted ? L("pause.restart") : L("lost.retry")) { [weak self] in
                 self?.scene.restart()
             }
         case .finished:
@@ -314,13 +331,11 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
                 return
             }
 
-            var progress = progressStore.load()
-            let previousAbilities = progress.earnedAbilities
-            if progress.record(result, for: stage.id) { progressStore.save(progress) }
-            scene.setCampaignProgress(progress)
-            let newAbilities = StoryMilestone.allCases.filter {
-                progress.earnedAbilities.contains($0) && !previousAbilities.contains($0)
+            if securedResult?.id != stage.id || securedResult?.result != result {
+                secureStageCompletion(stage:stage,result:result)
             }
+            let progress = progressStore.load()
+            let newAbilities = securedResult?.abilities ?? []
             let earnedText = newAbilities.map { ability in
                 ability.glyph + " " + L("story.milestone.unlocked") + ": " + L(ability.titleKey) + "\n" + L(ability.detailKey)
             }
@@ -350,6 +365,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     }
 
     private func play(_ next: StoryStage) {
+        securedResult = nil
         stage = next
         scene.configure(stage: next, checkpoint: checkpointStore.load(for: next.id), progress: progressStore.load())
         if let save = scene.safeCheckpoint() { checkpointChanged(save) }
@@ -403,6 +419,18 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         if ammo == 0 && scene.hasMandatoryFireRefill && currentPhase != .intro && currentPhase != .lost && currentPhase != .finished {
             roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
         }
+    }
+
+    func secureStageCompletion(stage: StoryStage, result: StoryStageResult) {
+        guard securedResult?.id != stage.id || securedResult?.result != result else { return }
+        var progress = progressStore.load()
+        let previous = progress.earnedAbilities
+        if result.stars > 0, progress.record(result,for:stage.id) { progressStore.save(progress) }
+        checkpointStore.clear(for:stage.id)
+        scene.setCampaignProgress(progress)
+        securedResult=(stage.id,result,StoryMilestone.allCases.filter {
+            progress.earnedAbilities.contains($0) && !previous.contains($0)
+        })
     }
 
     func checkpointChanged(_ checkpoint: ChapterCheckpoint) {
@@ -512,6 +540,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     }
 
     func restartCurrentGame() {
+        securedResult = nil
         scene.reset()
     }
 

@@ -183,7 +183,7 @@ final class EndlessScene: SKScene {
                     if !wasSkill && run.skillActive {
                         let motion: GameplayFeedback.Motion = run.character == .rex ? .rexCharge : .teddyRoll
                         feedback.ability(at: feet, hero: feedbackHero, motion: motion, facing: 1)
-                        playCue(run.character == .rex ? .fire : .roll)
+                        playCue(run.character == .rex ? .charge : .roll)
                     }
                     if !wasGliding && run.glideTime > 0 {
                         feedback.ability(at: feet, hero: feedbackHero, motion: .teddyGlide, facing: 1)
