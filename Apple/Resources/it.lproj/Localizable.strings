@@ -18,7 +18,7 @@
 "lost.retry" = "Riprova";
 "finished.title" = "La luce è tornata!";
 
-"finished.body" = "Rex e Teddy hanno riunito la luce lunare, salvato i giocattoli bloccati e avviato il treno verso casa.";
+"finished.body" = "Rex e Teddy sono di nuovo insieme, i passeggeri sono salvi e il bottone della luna illumina il treno verso casa.";
 
 "finished.replay" = "Gioca di nuovo";
 
@@ -79,11 +79,11 @@
 "story.room.switches.title" = "Il passaggio segreto";
 "story.room.switches.hint" = "Aziona le leve illuminate nell’ordine giusto per aprire il passaggio.";
 "story.room.switches.control" = "Tira";
-"story.world.1.ending" = "Gli amici hanno ripristinato la prima luce. Il sentiero verso il bosco è visibile.";
+"story.world.1.ending" = "Il guardiano è calmo e la prima luce torna. Un fischio del treno risuona dal bosco.";
 
-"story.world.2.ending" = "Le luci del bosco sono tornate. Insieme trovano i binari verso la stazione.";
+"story.world.2.ending" = "Il guardiano del bosco ha aperto il percorso. Una lanterna rotta sui binari indica che la stazione è ancora buia.";
 
-"story.world.3.ending" = "L’ultima luce è stata ripristinata. I giocattoli tornano a casa al sicuro.";
+"story.world.3.ending" = "Rex apre l’ultimo cancello e salva Teddy e i passeggeri. Insieme riparano il bottone della luna e il treno torna a casa.";
 
 "story.score.metrics" = "Frammenti: %1$@/%2$@ · Tempo: %3$@";
 
@@ -231,3 +231,32 @@
 "endless.feedback.shield" = "Scudo pronto!";
 "endless.feedback.shieldSpent" = "Lo scudo ti ha protetto!";
 "endless.feedback.damage" = "Cuore perso";
+"story.milestone.next" = "Prossima abilità: %1$@ · %2$@";
+"story.milestone.allEarned" = "Tutte le abilità speciali ottenute!";
+"story.milestone.earned" = "Ottenuta";
+"story.milestone.locked" = "Non ancora ottenuta";
+"story.milestone.stars" = "%@ stelle necessarie";
+"story.milestone.unlocked" = "Nuova abilità ottenuta!";
+"story.milestone.moonLeap.title" = "Salto lunare";
+"story.milestone.moonLeap.detail" = "Premio della prova a tempo del rocchetto: Teddy può fare un salto aereo extra per capitolo.";
+"story.milestone.emberGuard.title" = "Scudo di brace";
+"story.milestone.emberGuard.detail" = "Premio del guardiano dei giocattoli: Rex resiste a un colpo per capitolo. Non protegge dai precipizi.";
+"story.milestone.moonCompass.title" = "Bussola lunare";
+"story.milestone.moonCompass.detail" = "Premio di maestria del guardiano del bosco: raccogli i frammenti facoltativi da più lontano.";
+"story.final.rescue.title" = "Il salvataggio finale";
+"story.final.rescue.body" = "All’ultimo momento il guardiano ha rinchiuso Teddy accanto al treno. Rex deve aprire i segnali da solo e salvare Teddy e i giocattoli bloccati.";
+"story.stage.1.3.ending" = "Gli amici hanno liberato il rocchetto. Un segno luminoso sul filo è il primo indizio verso il treno notturno.";
+"story.stage.1.6.ending" = "Quando la clessidra si è svuotata, un grido d’aiuto lontano ha echeggiato. Il guardiano dei giocattoli blocca il passaggio.";
+"story.stage.2.5.ending" = "Il vento ha portato la luce perduta di un passeggero. Altri passeggeri aspettano nel cuore del bosco.";
+"story.stage.3.4.ending" = "Sono fuggiti! Ma le lanterne del treno si stanno spegnendo. Senza l’ultimo segnale i giocattoli non torneranno a casa.";
+"story.stage.3.9.ending" = "I frammenti sono quasi completi. Il guardiano ha raggiunto l’ultimo cancello e tenta di separare Rex e Teddy.";
+"story.milestone.notYet" = "Ottieni %1$@ completando questo capitolo con almeno %2$@ stelle. Puoi proseguire e tornare più tardi.";
+"story.forest.rescue.title" = "Teddy è in pericolo!";
+"story.forest.rescue.body" = "Il guardiano a molla ha bloccato il sentiero di cuscini. Rex deve aprire il passaggio, fuggire e raggiungere Teddy.";
+"story.stage.2.7.ending" = "Teddy è di nuovo con Rex! La campana della notte indica i binari; devono raggiungere insieme la stazione.";
+"story.combat.fire" = "Palla di fuoco";
+"story.combat.ammo" = "Braci: %1$@/%2$@";
+"story.combat.hint" = "Raccogli le braci sul percorso. Rex spara; salta sui giocattoli a molla o disattivali con il fuoco. Rompi le casse per le ricompense.";
+"story.combat.refill" = "Se non hai braci, aspetta accanto al meccanismo indicato per recuperarne una.";
+"story.combat.stomp" = "Salta dall’alto!";
+"story.combat.enemyCount" = "Giocattoli disattivati: %@";

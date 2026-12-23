@@ -263,3 +263,94 @@ final class CargoRoomTests: XCTestCase {
         XCTAssertEqual(game.cargoPositions[0], station.plate)
     }
 }
+
+final class EarnedAbilityPhysicsTests: XCTestCase {
+    private let dt = 1.0 / 60.0
+    private func flat(bonuses: [Position] = []) -> Level {
+        Level(terrain: [Platform(0,500,30)], bridge: Platform(0,0,30),
+              button: Position(-100,-100), plank: Position(-100,-100), repair: Position(-100,-100),
+              destination: Position(450,30), bonusButtons: bonuses)
+    }
+
+    func testEarnedMoonLeapIsActualTeddyAirJumpNotRexJump() {
+        var rex = Adventure(level:flat(), challenge:.clues([]))
+        rex.start()
+        rex.step(dt,input:Controls(jump:true))
+        rex.step(dt,input:Controls())
+        rex.step(dt,input:Controls(jump:true,reserveAirJump:true))
+        XCTAssertFalse(rex.didAirJump)
+        var teddy = Adventure(level:flat(), challenge:.clues([]))
+        teddy.start()
+        teddy.step(dt,input:Controls(swapHero:true))
+        teddy.step(dt,input:Controls(jump:true))
+        teddy.step(dt,input:Controls())
+        teddy.step(dt,input:Controls(jump:true,reserveAirJump:true))
+        XCTAssertTrue(teddy.didAirJump)
+        teddy.step(dt,input:Controls())
+        teddy.step(dt,input:Controls(jump:true,reserveAirJump:false))
+        XCTAssertFalse(teddy.didAirJump)
+    }
+
+    func testEarnedGuardActuallyBlocksOneHitForRexOnly() {
+        let hazard = SentryLane(start:100,end:180,safeDuration:0.2,
+                               warningDuration:0.1,dangerDuration:2,offset:0.5)
+        let nextHazard = SentryLane(start:230,end:270,safeDuration:0.2,
+                                   warningDuration:0.1,dangerDuration:2,offset:0.5)
+        var rex = Adventure(level:flat(),challenge:.sentries([hazard,nextHazard]))
+        rex.start()
+        var consumed = false
+        for _ in 0..<180 where rex.phase != .lost && rex.phase != .finished {
+            rex.step(dt,input:Controls(direction:1,reserveShield:!consumed))
+            if rex.didConsumeShield { consumed = true }
+        }
+        XCTAssertTrue(consumed)
+        XCTAssertEqual(rex.phase,.lost)
+        XCTAssertGreaterThanOrEqual(rex.position.x,nextHazard.start)
+        var teddy = Adventure(level:flat(),challenge:.sentries([hazard]))
+        teddy.start()
+        teddy.step(dt,input:Controls(swapHero:true))
+        for _ in 0..<60 where teddy.phase != .lost {
+            teddy.step(dt,input:Controls(direction:1,reserveShield:true))
+        }
+        XCTAssertEqual(teddy.phase,.lost)
+        XCTAssertFalse(teddy.didConsumeShield)
+    }
+
+    func testMoonCompassWidensOnlyOptionalButtonPickup() {
+        let level = flat(bonuses:[Position(190,30)])
+        let challenge = StoryRoomChallenge.clues([Position(310,30)])
+        var ordinary = Adventure(level:level,challenge:challenge)
+        var compass = Adventure(level:level,challenge:challenge,buttonAttraction:true)
+        ordinary.start(); compass.start()
+        while ordinary.position.x < 155 {
+            ordinary.step(dt,input:Controls(direction:1))
+            compass.step(dt,input:Controls(direction:1))
+        }
+        XCTAssertTrue(ordinary.collectedButtonIndices.isEmpty)
+        XCTAssertEqual(compass.collectedButtonIndices,[0])
+        while compass.position.x < 279 { compass.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(compass.completedTargets,0)
+        while compass.position.x < 288 { compass.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(compass.completedTargets,1)
+    }
+
+    func testActualAuthoredRescueRoomsRejectSwappingButTeamReturnsAfterRescue() throws {
+        let ids: [(StoryStageID,Int)] = [
+            (.init(world:.toyRoom,number:1),0),
+            (.init(world:.pillowForest,number:7),1),
+            (.init(world:.nightStation,number:10),3)
+        ]
+        for (id,index) in ids {
+            let stage = try XCTUnwrap(StoryCampaign.stage(id))
+            XCTAssertTrue(stage.isTeddyRescueRoom(index))
+            var game = try XCTUnwrap(stage.adventure(roomIndex:index))
+            game.start()
+            game.step(dt,input:Controls(swapHero:true))
+            XCTAssertEqual(game.activeHero,.rex)
+            XCTAssertFalse(game.canSwapHero)
+            if index + 1 < stage.rooms.count {
+                XCTAssertTrue(try XCTUnwrap(stage.adventure(roomIndex:index+1)).canSwapHero)
+            }
+        }
+    }
+}

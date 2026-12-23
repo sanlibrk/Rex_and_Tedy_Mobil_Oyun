@@ -18,7 +18,7 @@
 "lost.retry" = "Try again";
 "finished.title" = "The light is back!";
 
-"finished.body" = "Rex and Teddy reunited the moonlight, rescued the stranded toys and started the train home.";
+"finished.body" = "Rex and Teddy reunited, the stranded passengers were rescued, and the Moon Button lit the train home.";
 
 "finished.replay" = "Play again";
 
@@ -79,11 +79,11 @@
 "story.room.switches.title" = "The hidden crossing";
 "story.room.switches.hint" = "Activate the glowing levers in order to open the crossing.";
 "story.room.switches.control" = "Pull";
-"story.world.1.ending" = "The friends restored the first light. The broken trail into the forest is visible.";
+"story.world.1.ending" = "The Toy Guardian is calm and the first light returns. A toy train whistle echoes from deep inside the forest.";
 
-"story.world.2.ending" = "The forest lights are back. Together they discover the tracks to the station.";
+"story.world.2.ending" = "The Forest Guardian opened the way. They find a broken lantern on the tracks: the Night Station is still dark.";
 
-"story.world.3.ending" = "The final light is restored. The toys are going home safely.";
+"story.world.3.ending" = "Rex opened the final gate and rescued Teddy and the stranded passengers. Together they restored the Moon Button and the train set off home.";
 
 "story.score.metrics" = "Fragments: %1$@/%2$@ · Time: %3$@";
 
@@ -231,3 +231,32 @@
 "endless.feedback.shield" = "Shield ready!";
 "endless.feedback.shieldSpent" = "Shield saved you!";
 "endless.feedback.damage" = "Heart lost";
+"story.milestone.next" = "Next ability: %1$@ · %2$@";
+"story.milestone.allEarned" = "All special abilities earned!";
+"story.milestone.earned" = "Earned";
+"story.milestone.locked" = "Not yet earned";
+"story.milestone.stars" = "%@ stars required";
+"story.milestone.unlocked" = "New ability earned!";
+"story.milestone.moonLeap.title" = "Moon Leap";
+"story.milestone.moonLeap.detail" = "Reward for the spool's timing trial: Teddy can use one extra aerial jump per chapter.";
+"story.milestone.emberGuard.title" = "Ember Guard";
+"story.milestone.emberGuard.detail" = "Reward from the Toy Guardian: Rex can withstand one hit per chapter. It does not protect against pits.";
+"story.milestone.moonCompass.title" = "Moon Compass";
+"story.milestone.moonCompass.detail" = "Mastery reward from the Forest Guardian: collect optional button fragments from farther away.";
+"story.final.rescue.title" = "The final rescue";
+"story.final.rescue.body" = "At the last moment, the guardian locked Teddy beside the toy train. Rex must open the signals alone and rescue Teddy and the stranded toys.";
+"story.stage.1.3.ending" = "The friends freed the spool. A strange glowing mark on its thread is the first clue to the night train's location.";
+"story.stage.1.6.ending" = "As the hourglass emptied, a distant cry for help echoed. The Toy Guardian is blocking the passage.";
+"story.stage.2.5.ending" = "The wind carried a toy passenger's lost light. More passengers are waiting deep in the forest.";
+"story.stage.3.4.ending" = "They escaped! But the night train's lanterns are fading. The toys cannot get home unless the final signal is restored.";
+"story.stage.3.9.ending" = "The fragments are nearly complete. The guardian has reached the last gate and is trying to separate Rex and Teddy.";
+"story.milestone.notYet" = "Earn %1$@ by finishing this chapter with at least %2$@ stars. You can move on and return later.";
+"story.forest.rescue.title" = "Teddy is in danger!";
+"story.forest.rescue.body" = "The clockwork guardian blocked the pillow path. Rex must open the crossing, outrun it and reach Teddy.";
+"story.stage.2.7.ending" = "Teddy is back beside Rex! The Night Bell points toward the rails; they must reach the station together.";
+"story.combat.fire" = "Fireball";
+"story.combat.ammo" = "Embers: %1$@/%2$@";
+"story.combat.hint" = "Collect embers on the path. Rex shoots; jump onto clockwork toys or disable them with fire. Break crates for rewards.";
+"story.combat.refill" = "If out of embers, wait beside the marked mechanism to refill one.";
+"story.combat.stomp" = "Stomp from above!";
+"story.combat.enemyCount" = "Toys disabled: %@";

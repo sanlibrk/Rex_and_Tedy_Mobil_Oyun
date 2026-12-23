@@ -62,7 +62,10 @@ final class RexFlowTests: XCTestCase {
         capture("02-audio-settings")
         tap("audio.close")
         tap("menu.story")
+        XCTAssertTrue(app.staticTexts["story.journey.progress"].waitForExistence(timeout: 8))
         capture("03-chapter-selection")
+        let first = app.buttons["stage-1-1"]
+        for _ in 0..<8 where !first.isHittable { app.scrollViews.firstMatch.swipeUp() }
         tap("stage-1-1")
         let primary = app.buttons["game.primary"]
         if primary.waitForExistence(timeout: 2), primary.isHittable { primary.tap() }
@@ -159,5 +162,31 @@ final class RexFlowTests: XCTestCase {
             capture(title)
             pauseAndExit()
         }
+        // Fictional checkpoint enters a real combat room through the regular
+        // menu. Fire must spend a finite charge even when it misses.
+        openStage(1, 4)
+        let fire = app.buttons["game.control.fire"]
+        XCTAssertTrue(fire.waitForExistence(timeout: 8))
+        XCTAssertTrue(fire.isHittable && fire.isEnabled)
+        XCTAssertEqual((fire.value as? String)?.replacingOccurrences(of: " ", with: ""), "1/4")
+        fire.tap()
+        let depleted = NSPredicate { _, _ in
+            (fire.value as? String)?.replacingOccurrences(of: " ", with: "") == "0/4"
+        }
+        expectation(for: depleted, evaluatedWith: fire)
+        waitForExpectations(timeout: 5)
+        XCTAssertFalse(fire.isEnabled)
+        capture("15-combat-ammo")
+        let move = app.buttons["game.control.right"]
+        XCTAssertTrue(move.isHittable)
+        move.press(forDuration: 0.46)
+        let collected = NSPredicate { _, _ in
+            (fire.value as? String)?.replacingOccurrences(of: " ", with: "") == "1/4"
+        }
+        expectation(for: collected, evaluatedWith: fire)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(fire.isEnabled)
+        capture("16-combat-collected-ember")
+        pauseAndExit()
     }
 }

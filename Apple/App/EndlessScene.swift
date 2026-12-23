@@ -5,6 +5,8 @@ final class EndlessScene: SKScene {
     var onChange: ((EndlessPhase, Int) -> Void)?
     private var run: EndlessRun
     private let terrain = SKNode()
+    private let feedback = GameplayFeedback()
+    private var lastVerticalDelta = 0.0
     private let backgroundFront = SKSpriteNode()
     private let backgroundNext = SKSpriteNode()
     private let hud = SKNode()
@@ -60,6 +62,7 @@ final class EndlessScene: SKScene {
         addChild(backgroundFront)
         addChild(backgroundNext)
         addChild(terrain)
+        feedback.attach(to: terrain)
         hud.zPosition = 20
         addChild(hud)
         for card in [healthCard, comboCard] {
@@ -114,6 +117,9 @@ final class EndlessScene: SKScene {
         segments.removeAll()
         bonuses.removeAll()
         hazards.removeAll()
+        feedback.clear()
+        lastVerticalDelta = 0
+        lastSkillAvailability = nil
         lastSegment = -1
         backdropZone = nil
         feedbackSerial = -1
@@ -147,20 +153,81 @@ final class EndlessScene: SKScene {
         accumulator += min(max(elapsed, 0), 1.0 / 15.0)
         let step = 1.0 / 60.0
         while accumulator >= step {
-            let formerY = run.position.y
+            // Sample the core before and after each real fixed tick. Feedback
+            // follows successful actions, never just a button press.
+            let before = run.position
+            let wasRunning = run.phase == .running
             let wasGrounded = run.grounded
-            let wasSkill = run.skillActive || run.glideTime > 0
+            let wasSkill = run.skillActive
+            let wasGliding = run.glideTime > 0
             let oldPickups = run.pickups
+            let oldHearts = run.hearts
+            let oldShield = run.shield
+            let oldGate = run.clearedGateIndex
+            let oldClears = run.clearedHazards
+            let oldCooldown = run.skillCooldown
+            let oldFeedbackSerial = run.feedbackSerial
             run.tick(step, jump: jumpQueued, skill: skillQueued)
             skillQueued = false
-            if !wasSkill && (run.skillActive || run.glideTime > 0) {
-                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.fire) } }
-            }
-            if run.pickups > oldPickups {
-                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.pickup) } }
-            }
-            if wasGrounded && run.position.y > formerY && !run.grounded {
-                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
+            if wasRunning {
+                let feet = worldPoint(run.position)
+                let deltaY = run.position.y - before.y
+                let tookHit = run.hearts < oldHearts || (oldShield && !run.shield)
+                if tookHit {
+                    // Respawns may move the camera immediately. Place the
+                    // visible reaction at the actual recovery point.
+                    feedback.damage(at: feet, shieldAbsorbed: oldShield)
+                    playCue(oldShield ? .shieldHit : .damage)
+                    lastVerticalDelta = 0
+                } else {
+                    if !wasSkill && run.skillActive {
+                        let motion: GameplayFeedback.Motion = run.character == .rex ? .rexCharge : .teddyRoll
+                        feedback.ability(at: feet, hero: feedbackHero, motion: motion, facing: 1)
+                        playCue(run.character == .rex ? .fire : .roll)
+                    }
+                    if !wasGliding && run.glideTime > 0 {
+                        feedback.ability(at: feet, hero: feedbackHero, motion: .teddyGlide, facing: 1)
+                        playCue(.glide)
+                    }
+                    if !run.grounded && deltaY > 1 && (wasGrounded || lastVerticalDelta <= 0) {
+                        feedback.jump(at: feet, hero: feedbackHero, facing: 1)
+                        playCue(.jump)
+                    }
+                    if !wasGrounded && run.grounded {
+                        feedback.land(at: feet, hero: feedbackHero, facing: 1)
+                        playCue(.land)
+                    }
+                    if oldGate != run.clearedGateIndex, let index = run.clearedGateIndex,
+                       let obstacle = run.course.segment(at: index).obstacle {
+                        feedback.stomp(at: CGPoint(x: CGFloat(obstacle.x), y: CGFloat(EndlessRun.floor + obstacle.kind.height / 2)))
+                        playCue(.stomp)
+                    }
+                    if run.pickups > oldPickups, let index = run.lastPickupIndex {
+                        let segment = run.course.segment(at: index)
+                        feedback.pickup(at: CGPoint(x: CGFloat(segment.bonusX), y: CGFloat(segment.bonusY)), reward: .crystal)
+                        if run.hearts > oldHearts {
+                            feedback.pickup(at: CGPoint(x: feet.x, y: feet.y + 32), reward: .heart)
+                            playCue(.upgrade)
+                        } else if !oldShield && run.shield {
+                            feedback.pickup(at: CGPoint(x: feet.x, y: feet.y + 32), reward: .shield)
+                            playCue(.upgrade)
+                        } else {
+                            playCue(.pickup)
+                        }
+                    }
+                    if run.clearedHazards > oldClears {
+                        feedback.combo(at: feet, combo: run.combo)
+                        playCue(.combo)
+                    } else if oldFeedbackSerial != run.feedbackSerial && run.feedback == .chain {
+                        feedback.pickup(at: CGPoint(x: feet.x, y: feet.y + 32), reward: .ability)
+                        playCue(.recharge)
+                    }
+                    if oldCooldown > 0, run.skillCooldown == 0, run.canUseSkill {
+                        feedback.pickup(at: CGPoint(x: feet.x, y: feet.y + 10), reward: .ability)
+                        playCue(.recharge)
+                    }
+                    lastVerticalDelta = deltaY
+                }
             }
             jumpQueued = false
             accumulator -= step
@@ -171,6 +238,25 @@ final class EndlessScene: SKScene {
 
     override func didChangeSize(_ oldSize: CGSize) { display(time: lastTime ?? 0) }
 
+    private var feedbackHero: GameplayFeedback.Hero { run.character == .rex ? .rex : .teddy }
+
+    private var feedbackMotion: GameplayFeedback.Motion {
+        guard run.phase == .running else { return .idle }
+        if run.skillActive { return run.character == .rex ? .rexCharge : .teddyRoll }
+        if run.glideTime > 0 { return .teddyGlide }
+        return run.grounded ? .run : .airborne
+    }
+
+    private func worldPoint(_ point: Position) -> CGPoint {
+        CGPoint(x: CGFloat(point.x), y: CGFloat(point.y))
+    }
+
+    private func playCue(_ cue: GameAudio.Cue) {
+        DispatchQueue.main.async { [weak self] in
+            if self?.isPaused == false { GameAudio.shared.play(cue) }
+        }
+    }
+
     private func display(time: TimeInterval) {
         guard terrain.parent != nil, size.width > 0, size.height > 0 else { return }
         let scale = min(size.height / 425, size.width / 560)
@@ -179,10 +265,10 @@ final class EndlessScene: SKScene {
         let offset = max(0, x - size.width / scale * 0.30)
         terrain.position = CGPoint(x: -offset * scale, y: floor)
         terrain.setScale(scale)
-        runner.xScale = scale
-        runner.yScale = scale * (run.skillActive ? 0.51 : 1)
-        runner.color = shade(0xE9AA6D)
-        runner.colorBlendFactor = run.skillActive ? 0.22 : (run.glideTime > 0 ? 0.32 : 0)
+        let motion = feedbackMotion
+        feedback.pose(runner, hero: feedbackHero, motion: motion, facing: 1, scale: scale, time: time)
+        runner.color = shade(run.glideTime > 0 ? 0xBDEBFA : (run.character == .rex ? 0xF6C87E : 0xF1D6B0))
+        runner.colorBlendFactor = run.skillActive ? 0.22 : (run.glideTime > 0 ? 0.28 : 0)
         runner.alpha = run.recoveryTime > 0 ? 0.64 : 1
         if lastSkillAvailability != run.canUseSkill {
             lastSkillAvailability = run.canUseSkill
@@ -191,6 +277,8 @@ final class EndlessScene: SKScene {
         runner.position = CGPoint(x: (x - offset) * scale, y: floor + CGFloat(run.position.y) * scale)
         let frame = run.phase != .running ? 0 : (run.grounded ? 1 + Int(abs(time) * 10) % 2 : 3)
         runner.texture = textures[frame]
+        feedback.shield(active: run.shield && run.phase == .running, at: worldPoint(run.position))
+        feedback.trail(at: worldPoint(run.position), hero: feedbackHero, motion: motion, facing: 1, time: time)
         drawBackground(scale: scale)
         drawHUD(time: time, scale: scale)
 

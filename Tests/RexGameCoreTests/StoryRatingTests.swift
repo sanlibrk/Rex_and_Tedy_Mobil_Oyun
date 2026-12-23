@@ -252,3 +252,94 @@ final class ChapterCheckpointTests: XCTestCase {
         XCTAssertNil(store.latest())
     }
 }
+
+final class StoryMilestoneTests: XCTestCase {
+    private func bronzeAll() -> StoryProgress {
+        var progress = StoryProgress()
+        for stage in StoryCampaign.levels {
+            let rules = stage.ratingRules
+            let result = rules.rate(activeTime: rules.twoStarTimeLimit + 1,
+                                    buttonsCollected: rules.minimumButtonsForOneStar)
+            XCTAssertEqual(result.stars, 1)
+            XCTAssertTrue(progress.record(result, for: stage.id))
+        }
+        return progress
+    }
+
+    private func earn(_ ability: StoryMilestone, in progress: inout StoryProgress, stars: Int) {
+        guard let stage = StoryCampaign.stage(ability.earnedAfter) else { return XCTFail("Missing earned chapter") }
+        let rules = stage.ratingRules
+        let result = stars == 3
+            ? rules.rate(activeTime: rules.threeStarTimeLimit, buttonsCollected: rules.totalButtons)
+            : rules.rate(activeTime: rules.threeStarTimeLimit + 0.5, buttonsCollected: rules.minimumButtonsForTwoStars)
+        XCTAssertEqual(result.stars, stars)
+        XCTAssertTrue(progress.record(result, for: stage.id))
+    }
+
+    func testMasteryNotBronzeUnlocksAbilitiesAndReplayKeepsMainStoryAccessible() throws {
+        var progress = bronzeAll()
+        XCTAssertEqual(progress.cleared.count, 30)
+        XCTAssertTrue(progress.earnedAbilities.isEmpty)
+        XCTAssertEqual(StoryMilestone.allCases.map(\.requiredStars), [2,2,3])
+        earn(.moonLeap, in: &progress, stars: 2)
+        XCTAssertEqual(progress.earnedAbilities, [.moonLeap])
+        earn(.emberGuard, in: &progress, stars: 2)
+        XCTAssertEqual(progress.earnedAbilities, [.moonLeap, .emberGuard])
+        earn(.moonCompass, in: &progress, stars: 2)
+        XCTAssertFalse(StoryMilestone.moonCompass.unlocked(in: progress))
+        earn(.moonCompass, in: &progress, stars: 3)
+        XCTAssertEqual(progress.earnedAbilities, Set(StoryMilestone.allCases))
+        let name = "Rex.StoryMilestones." + UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { db.removePersistentDomain(forName: name) }
+        StoryProgressStore(storage: db).save(progress)
+        XCTAssertEqual(StoryProgressStore(storage: db).load().earnedAbilities, progress.earnedAbilities)
+    }
+
+    func testChapterChargesAreEarnedUsedOnceAndPersistAcrossCheckpointRetry() throws {
+        var progress = bronzeAll()
+        earn(.moonLeap, in: &progress, stars: 2)
+        earn(.emberGuard, in: &progress, stars: 2)
+        var empty = StoryAbilityReserve(progress: StoryProgress())
+        XCTAssertFalse(empty.consume(.moonLeap))
+        XCTAssertTrue(empty.available.isEmpty)
+        var reserves = StoryAbilityReserve(progress: progress)
+        XCTAssertEqual(reserves.available, [.moonLeap,.emberGuard])
+        XCTAssertTrue(reserves.consume(.moonLeap))
+        XCTAssertFalse(reserves.consume(.moonLeap))
+        XCTAssertFalse(reserves.consume(.moonCompass))
+        let name = "Rex.StoryReserve." + UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { db.removePersistentDomain(forName:name) }
+        let stage = try XCTUnwrap(StoryCampaign.stage(.init(world:.pillowForest, number: 3)))
+        let checkpoint = ChapterCheckpoint(stageID:stage.id, roomIndex:1, bankedButtons:0,
+                                           activeTime:14, remainingHearts:2,
+                                           spentCampaignAbilities:reserves.spent)
+        let store = ChapterCheckpointStore(storage:db)
+        store.save(checkpoint)
+        let save = try XCTUnwrap(store.load(for:stage.id))
+        var resumed = StoryAbilityReserve(progress:progress, spent:save.spentCampaignAbilities)
+        XCTAssertFalse(resumed.canUse(.moonLeap))
+        XCTAssertTrue(resumed.canUse(.emberGuard))
+        XCTAssertTrue(resumed.consume(.emberGuard))
+        XCTAssertTrue(resumed.available.isEmpty)
+        resumed.restartChapter()
+        XCTAssertEqual(resumed.available,[.moonLeap,.emberGuard])
+        XCTAssertEqual(ChapterHearts(remaining:save.remainingHearts).remaining,2)
+        let invalid = ChapterCheckpoint(stageID:stage.id, roomIndex:1, bankedButtons:0,
+                                       activeTime:14, remainingHearts:2, spentCampaignAbilities:[.moonCompass])
+        XCTAssertFalse(invalid.isValid)
+        let noEarned = StoryAbilityReserve(progress:StoryProgress(), spent:[.moonLeap,.emberGuard])
+        XCTAssertTrue(noEarned.available.isEmpty)
+    }
+
+    func testExistingSchemaTwoCheckpointWithoutReserveDataRemainsValid() throws {
+        let legacy = Data("""
+        {"schema":2,"stageID":{"world":1,"number":1},"roomIndex":1,"bankedButtons":1,"activeTime":12,"remainingHearts":2}
+        """.utf8)
+        let save = try JSONDecoder().decode(ChapterCheckpoint.self, from:legacy)
+        XCTAssertTrue(save.isValid)
+        XCTAssertTrue(save.spentCampaignAbilities.isEmpty)
+        XCTAssertEqual(save.remainingHearts,2)
+    }
+}

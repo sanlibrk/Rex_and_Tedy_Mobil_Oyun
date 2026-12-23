@@ -8,6 +8,10 @@ protocol AdventureSceneHUD: AnyObject {
     func didLightRoomLamp()
     func updateRelayHUD(hero: RelayHero, expected: RelayHero?)
     func checkpointChanged(_ checkpoint: ChapterCheckpoint)
+    func updateCombatHUD(ammo: Int, enemies: Int)
+}
+extension AdventureSceneHUD {
+    func updateCombatHUD(ammo: Int, enemies: Int) {}
 }
 
 final class AdventureScene: SKScene {
@@ -17,6 +21,12 @@ final class AdventureScene: SKScene {
     private(set) var stage: StoryStage?
     private var activeRooms: [StoryRoom] = []
     private var hearts = ChapterHearts()
+    private var campaignProgress = StoryProgress()
+    private var reserves = StoryAbilityReserve(progress: StoryProgress())
+    var availableMilestoneReserves: [StoryMilestone] { reserves.available }
+    var canSwapHero: Bool { game.canSwapHero }
+    var isFinalRescueRoom: Bool { stage?.isFinale == true && roomNumber == roomCount }
+    var isTeddyRescueBeat: Bool { stage?.isTeddyRescueRoom(roomIndex) == true }
     var remainingHearts: Int { hearts.remaining }
     private var bankedButtons = 0
     private var bankedActiveTime: Double = 0
@@ -27,6 +37,19 @@ final class AdventureScene: SKScene {
     var roomNumber: Int { roomIndex + 1 }
     var roomCount: Int { max(1, activeRooms.count) }
     var roomObjective: StoryRoomChallenge { game.challenge }
+    var fireAmmo: Int { game.fireAmmo }
+    var fireAmmoCapacity: Int { Adventure.fireAmmoCapacity }
+    var stageEnemiesDefeated: Int { bankedEnemies + game.disabledEnemies.count }
+    var currentFireRefillProgress: Double { game.currentFireRefillProgress }
+    var hasMandatoryFireRefill: Bool { game.requiredFireRefillPoint != nil }
+    var hasToyEnemies: Bool { !game.level.enemies.isEmpty }
+    private var bankedEnemies = 0
+    private var lastCombatHUD: (ammo: Int, enemies: Int)?
+    private var enemyNodes: [SKNode] = []
+    private var enemySignals: [SKLabelNode] = []
+    private var fireCellNodes: [SKNode] = []
+    private let refillPedestal = SKNode()
+    private let refillGauge = SKShapeNode(circleOfRadius: 17)
     private var held = Set<Action>()
     private var controllerHeld = Set<Action>()
     private var allHeld: Set<Action> { held.union(controllerHeld) }
@@ -34,6 +57,7 @@ final class AdventureScene: SKScene {
     private var assistUntil: TimeInterval = 0
     private var assistDirection = 0.0
     private let world = SKNode()
+    private let feedback = GameplayFeedback()
     private var backdropName: String?
     private var backdrop: SKSpriteNode?
     private let midground = SKNode()
@@ -64,7 +88,7 @@ final class AdventureScene: SKScene {
     var hasRequiredLamp: Bool { !requiredFireTargets.isEmpty }
     var isRequiredLampLit: Bool { fire.requiredTargetsResolved(requiredFireTargets) }
     var hasCrates: Bool { !power.crates.isEmpty }
-    private var isRescueRoom: Bool { stage?.isFinale == true && roomNumber == roomCount }
+    private var isRescueRoom: Bool { isFinalRescueRoom }
     private let teddy = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private let rex = SKSpriteNode(texture: nil, color: .clear, size: .zero)
     private lazy var teddyFrames = ["Teddy", "TeddyRunA", "TeddyRunB", "TeddyJump"].map(SKTexture.init(imageNamed:))
@@ -78,19 +102,26 @@ final class AdventureScene: SKScene {
         if world.parent == nil { addChild(world); buildStage() }
     }
 
-    func configure(stage: StoryStage, checkpoint: ChapterCheckpoint? = nil) {
+    func configure(stage: StoryStage, checkpoint: ChapterCheckpoint? = nil, progress: StoryProgress = StoryProgress()) {
         self.stage = stage
+        campaignProgress = progress
         activeRooms = stage.rooms
         resetRunTotals()
         if let save = checkpoint, save.stageID == stage.id, save.isValid, save.remainingHearts > 0 {
             bankedButtons = save.bankedButtons
+            bankedEnemies = save.bankedEnemies
             bankedActiveTime = save.activeTime
             hearts = ChapterHearts(remaining: save.remainingHearts)
+            reserves = StoryAbilityReserve(progress: campaignProgress, spent: save.spentCampaignAbilities)
             configureRoom(index: save.roomIndex)
         } else {
             configureRoom(index: 0)
         }
     }
+
+    /// Refresh earned upgrades after the result is saved. The currently
+    /// finished run is not retroactively refilled; the next restart is.
+    func setCampaignProgress(_ progress: StoryProgress) { campaignProgress = progress }
 
     func safeCheckpoint() -> ChapterCheckpoint? {
         guard let stage, game.phase != .finished else { return nil }
@@ -99,7 +130,8 @@ final class AdventureScene: SKScene {
                                      activeTime: 0, remainingHearts: 0)
         }
         return ChapterCheckpoint(stageID: stage.id, roomIndex: roomIndex, bankedButtons: bankedButtons,
-                                 activeTime: stageActiveTime, remainingHearts: hearts.remaining)
+                                 activeTime: stageActiveTime, remainingHearts: hearts.remaining,
+                                 spentCampaignAbilities: reserves.spent, bankedEnemies: bankedEnemies)
     }
 
     private func reportCheckpoint() {
@@ -109,7 +141,8 @@ final class AdventureScene: SKScene {
     private func configureRoom(index: Int) {
         roomIndex = index
         let room = activeRooms[index]
-        game = Adventure(level: room.level, challenge: room.challenge)
+        game = stage?.adventure(roomIndex: index, progress: campaignProgress)
+            ?? Adventure(level: room.level, challenge: room.challenge)
         configureProps()
         lastPhase = nil
         lastRelayHUD = nil
@@ -130,6 +163,11 @@ final class AdventureScene: SKScene {
         guardianIris = nil
         guardianProgress.removeAll()
         bonusNodes.removeAll()
+        enemyNodes.removeAll()
+        enemySignals.removeAll()
+        fireCellNodes.removeAll()
+        refillPedestal.removeAllChildren()
+        lastCombatHUD = nil
         fireNodes.removeAll()
         dropNodes.removeAll()
         litLampNodes.removeAll()
@@ -139,6 +177,7 @@ final class AdventureScene: SKScene {
 
     private func buildStage() {
         backgroundColor = color(palette.sky)
+        feedback.attach(to: world)
         loadThemeBackdrop()
         addBackdrop()
         addTerrain()
@@ -147,6 +186,7 @@ final class AdventureScene: SKScene {
         addStoryProps()
         addGuidance()
         addBonusButtons()
+        addCombatProps()
         addFireAndPowerProps()
         if isRescueRoom { addRescueBooth() }
         for texture in rexFrames + teddyFrames { texture.filteringMode = .linear }
@@ -160,7 +200,14 @@ final class AdventureScene: SKScene {
         teddy.anchorPoint = CGPoint(x: 0.5, y: 0.22)
         teddy.position = worldPoint(game.level.destination)
         teddy.zPosition = 4
-        if stage == nil || (stage?.id == StoryCampaign.first.id && roomNumber == 1) {
+        if stage == nil || isTeddyRescueBeat {
+            // Teddy waits beyond the chase route, and in the final depot he is
+            // physically behind the shutter. He is never a selectable hero here.
+            if isRescueRoom {
+                teddy.size = CGSize(width: 64, height: 64)
+                teddy.position.x += 5
+                teddy.position.y += 48
+            }
             world.addChild(teddy)
         }
         render(time: 0)
@@ -225,7 +272,10 @@ final class AdventureScene: SKScene {
 
     private func resetRunTotals() {
         hearts.restartChapter()
+        reserves = StoryAbilityReserve(progress: campaignProgress)
         bankedButtons = 0
+        bankedEnemies = 0
+        lastCombatHUD = nil
         bankedActiveTime = 0
         lastRunHUD = nil
     }
@@ -247,48 +297,99 @@ final class AdventureScene: SKScene {
         while accumulator >= step {
             let direction = Double((allHeld.contains(.right) ? 1 : 0) - (allHeld.contains(.left) ? 1 : 0))
             let before = game.position
+            let beforeHero = game.activeHero
             let wasGrounded = game.grounded
             let move = direction != 0 ? direction : (currentTime < assistUntil ? assistDirection : 0)
             let active = game.phase != .intro && game.phase != .lost && game.phase != .finished
-            var didBreathe = false
             if active {
                 fire.advance(step)
                 power.advance(step)
-                if tapped.contains(.fire), game.activeHero == .rex { didBreathe = breathe(direction: move != 0 ? move : game.facing) }
             }
-            let beforeCount = game.collectedButtonIndices.count
+            let beforeAmmo = game.fireAmmo
+            let beforeButtons = game.collectedButtonIndices
+            let beforeCount = beforeButtons.count
             game.step(step, input: Controls(direction: move, jump: tapped.contains(.jump),
                                             interact: tapped.contains(.interact), allowExit: isRequiredLampLit,
                                             airJump: power.airJumpRemaining > 0, shield: power.shieldRemaining > 0,
-                                            swapHero: tapped.contains(.swapHero), flame: didBreathe))
+                                            swapHero: tapped.contains(.swapHero), flame: tapped.contains(.fire),
+                                            reserveAirJump: reserves.canUse(.moonLeap),
+                                            reserveShield: reserves.canUse(.emberGuard),
+                                            fireTargets: tapped.contains(.fire) ? fire.targets.filter {
+                                                !fire.isResolved($0.id) && !power.isBroken($0.id)
+                                            } : []))
+            let currentHero: GameplayFeedback.Hero = game.activeHero == .teddy ? .teddy : .rex
+            let facing = CGFloat(game.facing)
+            let feet = worldPoint(game.position)
+            if let shot = game.lastFireShot { renderShot(shot) }
+            for disabled in game.lastEnemyDisables { showDisabledToy(disabled) }
+            if active, beforeHero != game.activeHero {
+                feedback.swap(at: feet, hero: currentHero)
+                playCue(.swap)
+            }
+            if game.fireAmmo > beforeAmmo {
+                feedback.pickup(at: CGPoint(x: feet.x, y: feet.y + 24), reward: .crystal)
+                if game.lastEnemyDisables.isEmpty { playCue(.recharge) }
+            }
             if active, game.phase == .lost {
                 _ = hearts.lose()
+                feedback.damage(at: feet, shieldAbsorbed: false)
+                playCue(.damage)
                 reportCheckpoint()
             }
-            if game.didAirJump { power.consumeAirJump() }
-            if game.didConsumeShield { power.consumeShield() }
+            if active, game.didConsumeShield {
+                feedback.damage(at: feet, shieldAbsorbed: true)
+                playCue(.shieldHit)
+            }
+            // A temporary pickup takes precedence; the earned emergency
+            // reserve is preserved whenever a normal pickup can pay the cost.
+            if game.didAirJump, !power.consumeAirJump(), reserves.consume(.moonLeap) {
+                showMilestoneUse(.moonLeap)
+                reportCheckpoint()
+            }
+            if game.didConsumeShield, !power.consumeShield(), reserves.consume(.emberGuard) {
+                showMilestoneUse(.emberGuard)
+                reportCheckpoint()
+            }
             if active && game.phase != .lost {
                 if let drop = power.stomp(from: before, to: game.position) { reveal(drop) }
-                if let item = power.collect(near: Position(game.position.x, game.position.y + 24)) {
+                if let item = power.collect(near: Position(game.position.x, game.position.y + 24),
+                                            allowEmber: game.fireAmmo < Adventure.fireAmmoCapacity) {
                     dropNodes.removeValue(forKey: item.crateID)?.removeFromParent()
-                    playCue(.pickup)
+                    if item.reward == .ember { _ = game.replenishFire(2); showCharge(.ember) }
+                    else { feedback.pickup(at: worldPoint(item.position), reward: item.reward == .shield ? .shield : .ability) }
+                    playCue(item.reward == .ember ? .recharge : .upgrade)
                 }
             }
             if game.collectedButtonIndices.count > beforeCount {
                 playCue(.pickup)
+                for index in game.collectedButtonIndices.subtracting(beforeButtons) where bonusNodes.indices.contains(index) {
+                    feedback.pickup(at: bonusNodes[index].position, reward: .crystal)
+                }
+                if game.buttonAttraction {
+                    for index in game.collectedButtonIndices.subtracting(beforeButtons) where bonusNodes.indices.contains(index) {
+                        showMoonTrail(from: bonusNodes[index].position)
+                    }
+                }
                 let reward: StoryPowerReward = roomObjective.isBridgeRepair || !roomObjective.sentryLanes.isEmpty ? .shield : .airJump
                 if power.chargeAfterButtons(previous: beforeCount, current: game.collectedButtonIndices.count, reward: reward) {
                     showCharge(reward)
                 }
             }
-            if (wasGrounded || game.didAirJump) && game.position.y > before.y && !game.grounded {
-                DispatchQueue.main.async { [weak self] in if self?.isPaused == false { GameAudio.shared.play(.jump) } }
+            if active && game.phase != .lost {
+                if (wasGrounded || game.didAirJump) && game.position.y > before.y && !game.grounded {
+                    feedback.jump(at: feet, hero: currentHero, facing: facing, airJump: game.didAirJump)
+                    playCue(.jump)
+                } else if !wasGrounded && game.grounded {
+                    feedback.land(at: feet, hero: currentHero, facing: facing)
+                    playCue(.land)
+                }
             }
             tapped.removeAll()
             accumulator -= step
             // A room is a free checkpoint, and only the last room unlocks the next stage.
             if game.phase == .finished && roomNumber < roomCount {
                 bankedButtons += game.collectedButtonIndices.count
+                bankedEnemies += game.disabledEnemies.count
                 bankedActiveTime += game.activePlayTime
                 let carriedMovement = held.intersection([.left, .right])
                 let carriedController = controllerHeld.intersection([.left, .right])
@@ -314,6 +415,7 @@ final class AdventureScene: SKScene {
         world.position = CGPoint(x: -leftEdge * scale, y: size.height * 0.26 - cameraRise * scale)
         midground.position.x = leftEdge * 0.38
         updateGuidance(left: leftEdge, visibleWidth: viewWidth, time: time)
+        renderCombat(time: time)
         for (ferry, node) in zip(game.level.movingTerrain, ferryNodes) {
             let bounds = ferry.platform(at: game.elapsed)
             node.position = CGPoint(x: CGFloat((bounds.x0 + bounds.x1) / 2), y: CGFloat(bounds.y))
@@ -354,11 +456,19 @@ final class AdventureScene: SKScene {
             }
         }
         rex.position = worldPoint(game.position)
-        rex.xScale = CGFloat(game.facing)
         let running = game.phase == .escape || allHeld.contains(.left) != allHeld.contains(.right) || time < assistUntil
         let visibleAnimation = game.phase != .lost && game.phase != .finished
         let frame = !game.grounded && visibleAnimation ? 3 : ((running && visibleAnimation) ? 1 + Int(abs(time) * 10) % 2 : 0)
         rex.texture = (game.activeHero == .teddy ? teddyFrames : rexFrames)[frame]
+        let hero: GameplayFeedback.Hero = game.activeHero == .teddy ? .teddy : .rex
+        let motion: GameplayFeedback.Motion = visibleAnimation
+            ? (!game.grounded ? .airborne : (running ? .run : .idle)) : .idle
+        feedback.pose(rex, hero: hero, motion: motion, facing: CGFloat(game.facing), scale: 1, time: time)
+        if visibleAnimation && game.phase != .intro {
+            feedback.trail(at: rex.position, hero: hero, motion: motion, facing: CGFloat(game.facing), time: time)
+        }
+        feedback.shield(active: visibleAnimation && (power.shieldRemaining > 0 ||
+            (game.activeHero == .rex && reserves.canUse(.emberGuard))), at: rex.position)
         button.isHidden = !roomObjective.isBridgeRepair || (game.phase != .findButton && game.phase != .intro)
         plank.isHidden = !roomObjective.isBridgeRepair || game.phase != .findPlank
         bridge.isHidden = !game.crossingOpen
@@ -666,7 +776,8 @@ final class AdventureScene: SKScene {
                 requiredFireTargets.insert("signal-lamp")
             } else {
                 let x = min(start.x + 96, support.x1 - 23)
-                let reward: StoryPowerReward = roomObjective.isBridgeRepair ? .shield : .airJump
+                let reward: StoryPowerReward = roomObjective.isBridgeRepair ? .shield :
+                    (!game.level.enemies.isEmpty || (roomIndex + (stage?.id.number ?? 0)).isMultiple(of: 3) ? .ember : .airJump)
                 let supply = StorySupplyCrate(id: "supply", center: Position(x, support.y + 18), reward: reward)
                 crates.append(supply)
                 targets.append(.init(id: supply.id, kind: .supplyCrate, center: supply.center, radius: 23))
@@ -682,6 +793,9 @@ final class AdventureScene: SKScene {
                 targets.append(.init(id: supply.id, kind: .supplyCrate, center: supply.center, radius: 23))
             }
         }
+        game.configureMandatoryFirePoint(targets.first(where: { requiredFireTargets.contains($0.id) }).map {
+            Position($0.center.x, $0.center.y - 25)
+        })
         fire = StoryFireState(targets: targets)
         power = StoryPowerState(crates: crates)
         lastPowerHUD = nil
@@ -707,32 +821,125 @@ final class AdventureScene: SKScene {
         }
     }
 
-    @discardableResult
-    private func breathe(direction: Double) -> Bool {
-        let facing: StoryFireFacing = direction < 0 ? .left : .right
-        let origin = Position(game.position.x + 19 * facing.rawValue, game.position.y + 24)
-        guard let burst = fire.breathe(from: origin, facing: facing, occludedAt: fireOcclusion(from: origin, facing: facing),
-                                      excluding: power.brokenCrateIDs) else { return false }
-        let flame = SKNode()
-        flame.position = worldPoint(burst.origin)
-        flame.zPosition = 7
-        let rawDistance = abs(burst.end.x - burst.origin.x)
-        let length = CGFloat(max(5, rawDistance))
-        let colorSign = CGFloat(facing.rawValue)
-        box(flame, x: length / 2 * colorSign, y: 0, w: length, h: 12, radius: 6, fill: 0xFF6F46)
-        box(flame, x: length / 2 * colorSign, y: 0, w: max(3, length * 0.9), h: 5, radius: 2, fill: 0xFFE398)
-        world.addChild(flame)
-        flame.run(.sequence([.fadeOut(withDuration: 0.18), .removeFromParent()]))
+    private func renderShot(_ shot: StoryCombatShot) {
+        // The actual core first-hit endpoint controls both the animation and resolution.
+        let end = shot.end
+        let ember = SKNode()
+        ember.position = worldPoint(shot.origin)
+        ember.zPosition = 9
+        disk(ember, x: 0, y: 0, radius: 11, fill: 0xF2753D)
+        disk(ember, x: 2, y: 1, radius: 7, fill: 0xFFF0A1)
+        let sign = CGFloat(shot.facing.rawValue)
+        box(ember, x: -15 * sign, y: 0, w: 22, h: 8, radius: 4, fill: 0xF9B75D)
+        world.addChild(ember)
+        let duration = max(0.05, min(0.24, abs(end.x - shot.origin.x) / 650))
+        let fromPoint = worldPoint(shot.origin), toPoint = worldPoint(end)
+        ember.run(.sequence([.move(to: toPoint, duration: duration),
+                             .run { [weak self] in self?.feedback.fireTrail(from: fromPoint, to: toPoint) },
+                             .group([.scale(to: 1.5, duration: 0.06), .fadeOut(withDuration: 0.07)]),
+                             .removeFromParent()]))
         playCue(.fire)
-        if let hit = burst.resolvedTargetID {
+        if let hit = shot.hitPropID, !power.isBroken(hit), fire.acceptResolvedProp(hit) {
             if hit == "signal-lamp", let lamp = fireNodes[hit] {
                 litLampNodes.append(disk(lamp, x: 0, y: 2, radius: 13, fill: 0xFFBB53, z: 2))
+                game.resolveMandatoryFirePoint()
                 hud?.didLightRoomLamp()
             } else if let drop = power.breakCrate(hit, using: .flame) {
                 reveal(drop)
             }
         }
-        return true
+    }
+
+    private func addCombatProps() {
+        for enemy in game.level.enemies {
+            let toy = SKNode()
+            toy.zPosition = 4
+            // Original mechanical silhouettes, not enemy art from another game.
+            let colorValue: UInt32 = enemy.kind == .roller ? 0x6495B2 : 0xA68CBB
+            box(toy, x: 0, y: 18, w: 32, h: 27, radius: 8, fill: colorValue)
+            box(toy, x: 0, y: 22, w: 22, h: 12, radius: 5, fill: 0x24344B)
+            disk(toy, x: 7, y: 22, radius: 3, fill: 0xFFDC80)
+            if enemy.kind == .roller {
+                for x in [-10.0,10.0] {
+                    disk(toy, x: CGFloat(x), y: 5, radius: 7, fill: 0x263145)
+                    disk(toy, x: CGFloat(x), y: 5, radius: 3, fill: 0xC5D9E4)
+                }
+            } else {
+                for i in 0..<4 { box(toy, x: 0, y: CGFloat(3+i*3), w: 20, h: 2, radius: 1, fill: 0xEDD8A6) }
+            }
+            let signal = SKLabelNode(fontNamed: "HelveticaNeue-Bold")
+            signal.position.y = 43; signal.fontSize = 16
+            signal.fontColor = color(0xFDD080)
+            signal.zPosition = 3
+            signal.text = "!"
+            toy.addChild(signal)
+            enemySignals.append(signal)
+            enemyNodes.append(toy); world.addChild(toy)
+        }
+        for cell in game.level.firePickups {
+            let node = SKNode()
+            node.position = CGPoint(x: CGFloat(cell.x), y: CGFloat(cell.y + 20))
+            node.zPosition = 5
+            let ring = disk(node, x: 0, y: 0, radius: 14, fill: 0x693A45)
+            ring.strokeColor = color(0xFFB96C); ring.lineWidth = 2
+            let glyph = SKLabelNode(text: "♨")
+            glyph.fontSize = 20; glyph.fontColor = color(0xFFF1BA); glyph.verticalAlignmentMode = .center
+            node.addChild(glyph); world.addChild(node)
+            fireCellNodes.append(node)
+        }
+        refillPedestal.zPosition = 6
+        box(refillPedestal, x: 0, y: 4, w: 50, h: 8, radius: 4, fill: 0xF3B76B)
+        refillGauge.removeFromParent()
+        refillGauge.position.y = 36
+        refillGauge.fillColor = color(0x442B39)
+        refillGauge.strokeColor = color(0xFFDA98)
+        refillGauge.lineWidth = 3
+        refillPedestal.addChild(refillGauge)
+        let glyph = SKLabelNode(text: "♨")
+        glyph.fontSize = 22; glyph.fontColor = color(0xFFF0AB)
+        glyph.verticalAlignmentMode = .center
+        glyph.position.y = 36
+        glyph.zPosition = 1
+        refillPedestal.addChild(glyph)
+        world.addChild(refillPedestal)
+    }
+
+    private func renderCombat(time: TimeInterval) {
+        for (index, enemy) in game.level.enemies.enumerated() where enemyNodes.indices.contains(index) {
+            let toy = enemyNodes[index]
+            toy.isHidden = game.disabledEnemies.contains(index)
+            toy.position = worldPoint(enemy.position(at: game.elapsed))
+            if enemySignals.indices.contains(index) {
+                enemySignals[index].text = enemy.kind == .spring && enemy.winding(at: game.elapsed) ? "↑" : "!"
+                enemySignals[index].alpha = enemy.winding(at: game.elapsed) ? 1 : 0.55
+            }
+        }
+        for (index,cell) in fireCellNodes.enumerated() {
+            cell.isHidden = game.collectedFirePickupIndices.contains(index)
+            cell.setScale(1 + CGFloat(sin(time * 4))*0.08)
+        }
+        if let point = game.requiredFireRefillPoint {
+            refillPedestal.position = worldPoint(point)
+            refillPedestal.isHidden = game.fireAmmo > 0
+            refillGauge.fillColor = color(0xF18D49).withAlphaComponent(
+                CGFloat(0.25 + 0.75 * min(1,game.currentFireRefillProgress / Adventure.fireRefillDuration)))
+        } else { refillPedestal.isHidden = true }
+        let state = (ammo: game.fireAmmo, enemies: stageEnemiesDefeated)
+        if lastCombatHUD?.ammo != state.ammo || lastCombatHUD?.enemies != state.enemies {
+            lastCombatHUD = state
+            hud?.updateCombatHUD(ammo: state.ammo,enemies: state.enemies)
+        }
+    }
+
+    private func showDisabledToy(_ event: EnemyDisableEvent) {
+        let point = worldPoint(event.position)
+        if event.cause == .stomp {
+            feedback.stomp(at: point)
+            playCue(.stomp)
+        } else {
+            feedback.pickup(at: CGPoint(x: point.x, y: point.y + 18), reward: .crystal)
+            playCue(.combo)
+        }
     }
 
     private func playCue(_ cue: GameAudio.Cue) {
@@ -754,11 +961,15 @@ final class AdventureScene: SKScene {
 
     private func reveal(_ drop: StoryPowerDrop) {
         guard dropNodes[drop.crateID] == nil else { return }
+        if drop.brokenUsing == .stomp {
+            feedback.stomp(at: worldPoint(drop.position))
+            playCue(.stomp)
+        } else { feedback.pickup(at: worldPoint(drop.position), reward: .crystal) }
         let marker = SKNode()
         marker.position = worldPoint(drop.position)
         marker.zPosition = 6
-        disk(marker, x: 0, y: 0, radius: 13, fill: drop.reward == .shield ? 0x85C9FD : 0xB6E487)
-        let glyph = SKLabelNode(text: drop.reward == .shield ? "◈" : "↑")
+        disk(marker, x: 0, y: 0, radius: 13, fill: drop.reward == .shield ? 0x85C9FD : drop.reward == .ember ? 0xF4B36A : 0xB6E487)
+        let glyph = SKLabelNode(text: drop.reward == .shield ? "◈" : drop.reward == .ember ? "♨" : "↑")
         glyph.fontSize = 14
         glyph.fontColor = color(0x182C48)
         glyph.verticalAlignmentMode = .center
@@ -845,6 +1056,9 @@ final class AdventureScene: SKScene {
            let lamp = fire.targets.first(where: { requiredFireTargets.contains($0.id) && !fire.isResolved($0.id) }) {
             target = lamp.center; glyph = "♨"; ready = false
         }
+        if game.fireAmmo == 0, let refill = game.requiredFireRefillPoint {
+            target = refill; glyph = "♨"; ready = false
+        }
         let targetX = CGFloat(target.x)
         let inset: CGFloat = 35
         let nearX = min(max(targetX, left + inset), left + visibleWidth - inset)
@@ -858,12 +1072,43 @@ final class AdventureScene: SKScene {
         guidance.setScale(1 + CGFloat(sin(time * 3.1)) * 0.045)
     }
 
+    private func showMilestoneUse(_ milestone: StoryMilestone) {
+        feedback.pickup(at: CGPoint(x: CGFloat(game.position.x), y: CGFloat(game.position.y + 30)),
+                        reward: milestone == .emberGuard ? .shield : .ability)
+        let badge = SKNode()
+        badge.position = CGPoint(x: CGFloat(game.position.x), y: CGFloat(game.position.y + 86))
+        badge.zPosition = 12
+        let halo = disk(badge, x: 0, y: 0, radius: 24, fill: 0x241E50)
+        halo.strokeColor = color(0xDAC5FF)
+        halo.lineWidth = 2.5
+        let glyph = SKLabelNode(text: milestone.glyph)
+        glyph.fontName = "HelveticaNeue-Bold"
+        glyph.fontSize = 29
+        glyph.verticalAlignmentMode = .center
+        glyph.fontColor = color(0xFFE9A8)
+        glyph.zPosition = 2
+        badge.addChild(glyph)
+        world.addChild(badge)
+        badge.run(.sequence([.group([.moveBy(x: 0, y: 44, duration: 0.65), .fadeOut(withDuration: 0.65)]),
+                              .removeFromParent()]))
+    }
+
+    private func showMoonTrail(from source: CGPoint) {
+        let spark = disk(world, x: source.x, y: source.y, radius: 6, fill: 0xFFF0BC, z: 8)
+        let hero = CGPoint(x: CGFloat(game.position.x), y: CGFloat(game.position.y + 26))
+        spark.run(.sequence([.group([.move(to: hero, duration: 0.20), .fadeOut(withDuration: 0.20)]),
+                              .removeFromParent()]))
+    }
+
     private func showCharge(_ reward: StoryPowerReward) {
+        feedback.pickup(at: CGPoint(x: CGFloat(game.position.x), y: CGFloat(game.position.y + 30)),
+                        reward: reward == .shield ? .shield : reward == .ember ? .crystal : .ability)
+        playCue(reward == .ember ? .recharge : .upgrade)
         let indicator = SKNode()
         indicator.position = CGPoint(x: CGFloat(game.position.x), y: CGFloat(game.position.y + 95))
         indicator.zPosition = 12
-        disk(indicator, x: 0, y: 0, radius: 22, fill: reward == .shield ? 0x85C9FD : 0xB6E487)
-        let mark = SKLabelNode(text: reward == .shield ? "◈" : "↑")
+        disk(indicator, x: 0, y: 0, radius: 22, fill: reward == .shield ? 0x85C9FD : reward == .ember ? 0xF4B36A : 0xB6E487)
+        let mark = SKLabelNode(text: reward == .shield ? "◈" : reward == .ember ? "♨" : "↑")
         mark.fontSize = 28
         mark.verticalAlignmentMode = .center
         mark.fontColor = color(0x172D46)

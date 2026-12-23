@@ -18,7 +18,7 @@
 "lost.retry" = "Réessayer";
 "finished.title" = "La lumière est de retour !";
 
-"finished.body" = "Rex et Teddy ont réuni la lumière, sauvé les jouets bloqués et remis le train en marche.";
+"finished.body" = "Rex et Teddy se retrouvent, les passagers sont sauvés et le bouton de lune éclaire le train du retour.";
 
 "finished.replay" = "Rejouer";
 
@@ -79,11 +79,11 @@
 "story.room.switches.title" = "Le passage caché";
 "story.room.switches.hint" = "Actionne les leviers lumineux dans l’ordre pour ouvrir le passage.";
 "story.room.switches.control" = "Tirer";
-"story.world.1.ending" = "Les amis ont réparé la première lumière. Le chemin vers la forêt apparaît.";
+"story.world.1.ending" = "Le gardien est apaisé et la première lumière revient. Un sifflet de train retentit au cœur de la forêt.";
 
-"story.world.2.ending" = "Les lumières de la forêt brillent à nouveau. Ensemble, ils trouvent les rails de la gare.";
+"story.world.2.ending" = "Le gardien de la forêt a ouvert le chemin. Une lanterne brisée sur les rails révèle que la gare est toujours sombre.";
 
-"story.world.3.ending" = "La dernière lumière brille. Les jouets rentrent chez eux en sécurité.";
+"story.world.3.ending" = "Rex ouvre la dernière porte et sauve Teddy et les passagers bloqués. Ensemble, ils réparent le bouton de lune et le train repart.";
 
 "story.score.metrics" = "Fragments : %1$@/%2$@ · Temps : %3$@";
 
@@ -231,3 +231,32 @@
 "endless.feedback.shield" = "Bouclier prêt !";
 "endless.feedback.shieldSpent" = "Bouclier utilisé !";
 "endless.feedback.damage" = "Cœur perdu";
+"story.milestone.next" = "Prochaine capacité : %1$@ · %2$@";
+"story.milestone.allEarned" = "Toutes les capacités spéciales gagnées !";
+"story.milestone.earned" = "Gagnée";
+"story.milestone.locked" = "Pas encore gagnée";
+"story.milestone.stars" = "%@ étoiles nécessaires";
+"story.milestone.unlocked" = "Nouvelle capacité gagnée !";
+"story.milestone.moonLeap.title" = "Saut lunaire";
+"story.milestone.moonLeap.detail" = "Récompense de l’épreuve de timing de la bobine : Teddy peut faire un saut aérien supplémentaire par chapitre.";
+"story.milestone.emberGuard.title" = "Bouclier de braise";
+"story.milestone.emberGuard.detail" = "Récompense du gardien des jouets : Rex résiste à un coup par chapitre. Ne protège pas des chutes.";
+"story.milestone.moonCompass.title" = "Boussole lunaire";
+"story.milestone.moonCompass.detail" = "Récompense de maîtrise du gardien de la forêt : collecte les fragments de bouton facultatifs de plus loin.";
+"story.final.rescue.title" = "Le sauvetage final";
+"story.final.rescue.body" = "Au dernier moment, le gardien enferme Teddy près du train. Rex doit activer seul les signaux et sauver Teddy et les jouets bloqués.";
+"story.stage.1.3.ending" = "Les amis ont libéré la bobine. Une marque lumineuse sur le fil est le premier indice vers le train de nuit.";
+"story.stage.1.6.ending" = "Quand le sablier s’est vidé, un appel à l’aide a retenti au loin. Le gardien des jouets bloque le passage.";
+"story.stage.2.5.ending" = "Le vent a porté la lumière perdue d’un passager. D’autres jouets attendent au cœur de la forêt.";
+"story.stage.3.4.ending" = "Ils se sont échappés ! Mais les lanternes du train s’éteignent. Sans le dernier signal, les jouets ne rentreront pas chez eux.";
+"story.stage.3.9.ending" = "Les fragments sont presque réunis. Le gardien a atteint la dernière porte et tente de séparer Rex et Teddy.";
+"story.milestone.notYet" = "Gagne %1$@ en terminant ce chapitre avec au moins %2$@ étoiles. Tu peux continuer et revenir plus tard.";
+"story.forest.rescue.title" = "Teddy est en danger !";
+"story.forest.rescue.body" = "Le gardien mécanique bloque le chemin des coussins. Rex doit ouvrir le passage, lui échapper et rejoindre Teddy.";
+"story.stage.2.7.ending" = "Teddy est de nouveau avec Rex ! La cloche de nuit indique les rails ; ils doivent atteindre la gare ensemble.";
+"story.combat.fire" = "Boule de feu";
+"story.combat.ammo" = "Braises : %1$@/%2$@";
+"story.combat.hint" = "Ramasse les braises. Rex tire ; saute sur les jouets mécaniques ou désactive-les avec le feu. Brise les caisses pour obtenir des récompenses.";
+"story.combat.refill" = "Sans braise, attends près du mécanisme marqué pour en récupérer une.";
+"story.combat.stomp" = "Saute dessus !";
+"story.combat.enemyCount" = "Jouets désactivés : %@";

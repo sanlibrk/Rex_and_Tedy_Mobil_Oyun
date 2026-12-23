@@ -4,7 +4,7 @@ Bu belge ücretsiz ve reklamsız 0.1.0 (4) geliştirme adayının tasarımını 
 
 ## Hikâye Modu
 
-Ay Düğmesi kırılır ve karanlıkta oyuncak treni durur. İlk bölümde Rex Teddy ile kavuşur; birlikte ışık parçalarını bulup rayları ve geçitleri onarır, mahsur kalan oyuncakları eve ulaştırırlar. Oyun, her biri on bölümden oluşan üç dünyaya ayrılır.
+Ay Düğmesi kırılır ve karanlıkta oyuncak treni durur. İlk bölümde Rex Teddy ile kavuşur; birlikte ışık parçalarını bulur, ray ve geçitleri onarırlar. Ormanda ve son istasyon kapısında Teddy yeniden ayrılır; Rex onu ve mahsur yolcuları kurtarır. Oyun, her biri on bölümden oluşan üç dünyaya ayrılır.
 
 1. **Oyuncak Odası:** Hareket, zıplama ve eşya kullanma. Raylar, sandıklar ve eksik köprü parçalarıyla oyuncuya temel kuralları öğretir.
 2. **Yastık Ormanı:** Hareketli platformlar, farklı yükseklikler ve rota seçimi. Basit ana yolun yanında daha çevik oyunculara isteğe bağlı kestirmeler sunar.
@@ -16,7 +16,17 @@ Ay Düğmesi kırılır ve karanlıkta oyuncak treni durur. İlk bölümde Rex T
 
 - Her bölümde toplanan düğmeler ve aktif oyun süresi ölçülür. Bitirişte yaklaşık üçte bir düğme bir yıldız verir. İki yıldız için yaklaşık üçte iki ve süre hedefi; üç yıldız için tüm düğmeler ve daha sıkı süre hedefi gerekir. Bir yıldız almadan sonraki bölüm açılmaz.
 - Düğmeler bir oda içinde yalnız bir kez sayılır; üç farklı parça geçici yetenek kazandırır; kaçırılan odanın yeniden denemesi ücretsizdir. Duraklatma süreye eklenmez. En iyi yıldızlar cihazda kalır ve bölüm ekranında görülür.
-- Rex ateşiyle fener yakabilir, kasaları kırabilir ve ağır sandıkları eşleşen plakalara itebilir. Teddy yüksek mekanizmalara ulaşır. Üstten düşmek de kasayı kırar. Çıkan güç yakından alınır: ek hava sıçraması 8 saniye, kurmalı oyuncaktan gelen bir darbeyi engelleyen kalkan 11 saniye kullanılabilir. İkisi de tek kullanımlıdır. Kalkan uçurum düşüşünü engellemez.
+- Rex en fazla dört köz taşır, odaya bir közle başlar; ateş, ıskalasa bile bir köz harcar. Yer hücreleri ve kimi kasalar köz kazandırır; zorunlu alev düzeneği boş mühimmatla ulaşılırsa işaretli levhada bekleyerek tek atış geri alınabilir. İki farklı kurmalı oyuncak türü ateşle veya üstlerine inerek etkisiz hâle getirilir; yandan çarpışma can kaybettirir, sıçrayarak etkisiz hâle getirme bir köz kazandırır. Rex ağır sandıkları eşleşen plakalara iter; Teddy yüksek mekanizmalara ulaşır. Üstten düşmek de kasayı kırar. Çıkan güç yakından alınır: ek hava sıçraması 8 saniye, kurmalı oyuncaktan gelen bir darbeyi engelleyen kalkan 11 saniye kullanılabilir. İkisi de tek kullanımlıdır. Kalkan uçurum düşüşünü engellemez.
+
+### Ustalık ödülleri
+
+| Özel yetenek | Kazanma koşulu | Etki |
+| --- | --- | --- |
+| Ay Sıçrayışı | Oyuncak Odası 3, en az 2 yıldız | Teddy'nin bölüm başına bir yedek hava sıçraması |
+| Köz Kalkanı | Oyuncak Muhafızı, en az 2 yıldız | Rex'in bölüm başına bir darbeye karşı yedek koruması; uçurum düşüşünü engellemez |
+| Ay Pusulası | Orman Muhafızı, 3 yıldız | İsteğe bağlı parçaların daha uzaktan alınması |
+
+Bir yıldızla hikâyeye devam edilebilir; ustalık ödülü istenirse aynı bölüm tekrar oynanarak kazanılır. Kullanılmış yedek haklar kontrol noktası ve yeniden açılışlarda geri dolmaz. Yeni bölüm veya tam bölüm yeniden başlatıldığında yenilenir.
 
 ## Sonsuz Koşu
 

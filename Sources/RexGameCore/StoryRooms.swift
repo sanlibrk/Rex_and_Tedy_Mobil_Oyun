@@ -269,7 +269,8 @@ enum StoryRoomCatalog {
         let unavailable = Position(-100, -100)
         let level = Level(terrain: terrain, bridge: bridge, button: unavailable,
                           plank: unavailable, repair: unavailable, destination: Position(bridge.x1 + 220, 30),
-                          bonusButtons: bonuses + [Position(bridge.x1 + 95, 30)])
+                          bonusButtons: bonuses + [Position(bridge.x1 + 95, 30)],
+                          firePickups: gates.filter(\.requiresFlame).map { Position($0.position.x - 115, 30) })
         return StoryRoom(level: level, challenge: .relay(gates))
     }
 
@@ -331,8 +332,9 @@ enum StoryRoomCatalog {
             return Position((p.x0 + p.x1) / 2 + bias, p.y)
         }
         let last = banks[banks.count - 1]
+        let combat = toyCombat(on: banks, recipe: r, ferry: false)
         return room(terrain: banks + detourShelves(banks: banks, recipe: r), destination: Position(last.x1 - 90, last.y),
-                    challenge: .clues(markers))
+                    challenge: .clues(markers), enemies: combat.enemies, firePickups: combat.cells)
     }
 
     private static func ferryRoute(_ r: RoomRecipe) -> StoryRoom {
@@ -361,8 +363,39 @@ enum StoryRoomCatalog {
             }
         }
         let last = banks[banks.count - 1]
+        let combat = toyCombat(on: banks, recipe: r, ferry: true)
         return room(terrain: banks + detourShelves(banks: banks, recipe: r),
-                    destination: Position(last.x1 - 95, last.y), supports: supports, challenge: .ferry)
+                    destination: Position(last.x1 - 95, last.y), supports: supports, challenge: .ferry,
+                    enemies: combat.enemies, firePickups: combat.cells)
+    }
+
+    /// Combat is concentrated in selected platform/travel encounters, not
+    /// every room. A wider bank provides a safe landing and a readable fight.
+    private static func toyCombat(on banks: [Platform], recipe r: RoomRecipe, ferry: Bool)
+        -> (enemies: [ClockworkEnemy], cells: [Position]?) {
+        guard banks.count >= 5, r.chapter >= 2,
+              !ferry || (r.chapter + r.world).isMultiple(of: 2) else { return ([], nil) }
+        // An intermediate bank in clue routes; a safe post-ferry landing in
+        // travel rooms. Shorter late patrols leave space on both sides.
+        let primary = ferry ? banks.count - 1 : 2 + r.variation % 2
+        var indices = [primary]
+        if r.pressure >= 6 && primary != banks.count - 1 { indices.append(banks.count - 1) }
+        var enemies: [ClockworkEnemy] = []
+        var cells: [Position] = [Position(155,30)]
+        for (i,index) in indices.enumerated() {
+            let bank = banks[index]
+            guard bank.x1 - bank.x0 >= 124 else { continue }
+            let kind: ClockworkEnemy.Kind = (r.chapter + r.world + i).isMultiple(of:2) ? .spring : .roller
+            // Start far enough from the ledge for safe touchdown before combat.
+            let minX = bank.x0 + 77
+            let maxX = min(bank.x1 - 34, minX + 36)
+            guard maxX >= minX else { continue }
+            enemies.append(.init(kind:kind,minX:minX,maxX:maxX,groundY:bank.y,
+                                 period:Double(25 + (r.variation + i) % 5)/10,
+                                 offset:kind == .spring ? 0.15 : 0))
+            cells.append(Position(bank.x0+29, bank.y))
+        }
+        return (enemies, cells)
     }
 
     /// A physical pushing puzzle, not another collectible/lever sequence.
@@ -614,11 +647,13 @@ enum StoryRoomCatalog {
 
     private static func room(
         terrain: [Platform], bridge: Platform = .init(0, 0, 30), destination: Position,
-        supports: [MovingPlatform] = [], challenge: StoryRoomChallenge
+        supports: [MovingPlatform] = [], challenge: StoryRoomChallenge,
+        enemies: [ClockworkEnemy] = [], firePickups: [Position]? = nil
     ) -> StoryRoom {
         let unused = Position(-100, -100)
         let level = Level(terrain: terrain, bridge: bridge, button: unused, plank: unused,
-                          repair: unused, destination: destination, movingTerrain: supports)
+                          repair: unused, destination: destination, movingTerrain: supports,
+                          enemies: enemies, firePickups: firePickups)
         return StoryRoom(level: level, challenge: challenge)
     }
 }

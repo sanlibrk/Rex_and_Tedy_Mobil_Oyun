@@ -106,7 +106,13 @@ final class StorySelectionViewController: UIViewController {
         journey.textAlignment = .center
         journey.numberOfLines = 0
         let earnedStars = chapters.reduce(0) { $0 + progress.bestStars(for: $1.id) }
-        journey.text = String.localizedStringWithFormat(L("story.journey.total"), progress.cleared.count.formatted(), chapters.count.formatted(), earnedStars.formatted())
+        let totals = String.localizedStringWithFormat(L("story.journey.total"), progress.cleared.count.formatted(), chapters.count.formatted(), earnedStars.formatted())
+        if let next = StoryMilestone.allCases.first(where: { !$0.unlocked(in: progress) }) {
+            let chapter = String.localizedStringWithFormat(L("story.level"), next.earnedAfter.number.formatted()) + " · " + String.localizedStringWithFormat(L("story.milestone.stars"), next.requiredStars.formatted())
+            journey.text = totals + "\n" + String.localizedStringWithFormat(L("story.milestone.next"), L(next.titleKey), L(next.earnedAfter.world.titleKey) + " · " + chapter)
+        } else {
+            journey.text = totals + "\n" + L("story.milestone.allEarned")
+        }
         journey.accessibilityIdentifier = "story.journey.progress"
         rows.addArrangedSubview(journey)
         for world in StoryWorld.allCases {
@@ -173,6 +179,19 @@ final class StorySelectionViewController: UIViewController {
                 line.spacing = 6
                 stageRows.addArrangedSubview(line)
             }
+            for milestone in StoryMilestone.allCases where milestone.earnedAfter.world == world {
+                let earned = milestone.unlocked(in: progress)
+                let reward = UILabel()
+                reward.font = .preferredFont(forTextStyle: .footnote)
+                reward.adjustsFontForContentSizeCategory = true
+                reward.textColor = earned ? UIColor(red: 0.72, green: 1, blue: 0.77, alpha: 1) : UIColor(white: 0.88, alpha: 1)
+                reward.numberOfLines = 0
+                let label = String.localizedStringWithFormat(L("story.level"), milestone.earnedAfter.number.formatted()) + " · " + String.localizedStringWithFormat(L("story.milestone.stars"), milestone.requiredStars.formatted())
+                let status = L(earned ? "story.milestone.earned" : "story.milestone.locked")
+                reward.text = (earned ? "✓ " : "◇ ") + L(milestone.titleKey) + " · " + label + " · " + status + "\n" + L(milestone.detailKey)
+                reward.accessibilityIdentifier = "story.milestone." + milestone.rawValue
+                stageRows.addArrangedSubview(reward)
+            }
             rows.addArrangedSubview(stageRows)
         }
     }
@@ -202,7 +221,8 @@ final class StorySelectionViewController: UIViewController {
         let score = AdventureViewController.starsText(stars)
         let countLabel = String.localizedStringWithFormat(L("story.level"), label)
         let heartBadge = saved.map { " · ♥ " + $0.remainingHearts.formatted() } ?? ""
-        config.subtitle = unlocked ? (countLabel + " · " + score + heartBadge) : countLabel
+        let milestoneBadge = StoryMilestone.allCases.contains(where: { $0.earnedAfter == stage.id }) ? " · ◇" : ""
+        config.subtitle = unlocked ? (countLabel + " · " + score + heartBadge + milestoneBadge) : countLabel + milestoneBadge
         config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
         config.titleAlignment = .center
         config.titlePadding = 3

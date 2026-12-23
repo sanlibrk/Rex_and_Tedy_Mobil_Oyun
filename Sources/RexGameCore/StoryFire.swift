@@ -68,6 +68,23 @@ public struct StoryFireState {
         remainingCooldown = max(0, remainingCooldown - elapsed)
     }
 
+    public static func rayEntry(for target: StoryFireTarget, origin: Position, facing: StoryFireFacing) -> Double? {
+        let forward = (target.center.x - origin.x) * facing.rawValue
+        let dy = abs(target.center.y - origin.y)
+        guard target.radius.isFinite, target.radius > 0, forward.isFinite,
+              forward >= 0, dy <= target.radius else { return nil }
+        let relative = dy / target.radius
+        return max(0, forward - target.radius * sqrt(max(0, 1 - relative * relative)))
+    }
+
+    /// The Adventure engine made the single-hit decision using our exact ray
+    /// geometry. Record only its chosen scenery target, never fire a second ray.
+    @discardableResult
+    public mutating func acceptResolvedProp(_ id: String) -> Bool {
+        guard targets.contains(where: { $0.id == id }) else { return false }
+        return resolvedTargets.insert(id).inserted
+    }
+
     /// Origin is the mouth position, in room coordinates. If one exists,
     /// occludedAt is the nonnegative distance along the ray to the nearest solid
     /// wall; the wall wins an exact tie. Platforms should occlude only when they
@@ -84,12 +101,7 @@ public struct StoryFireState {
 
         var nearest: (target: StoryFireTarget, distance: Double)?
         for target in targets where !resolvedTargets.contains(target.id) && !targetIDs.contains(target.id) {
-            let forward = (target.center.x - origin.x) * direction
-            let dy = abs(target.center.y - origin.y)
-            guard forward.isFinite, forward >= 0, dy <= target.radius else { continue }
-            let relative = dy / target.radius
-            let halfChord = target.radius * sqrt(max(0, 1 - relative * relative))
-            let distance = max(0, forward - halfChord)
+            guard let distance = Self.rayEntry(for:target,origin:origin,facing:facing) else { continue }
             guard distance <= limit, occludedAt.map({ distance < $0 }) ?? true else { continue }
             if nearest.map({ distance < $0.distance }) ?? true { nearest = (target, distance) }
         }
@@ -100,4 +112,59 @@ public struct StoryFireState {
         return StoryFireBurst(origin: origin, end: Position(origin.x + direction * travel, origin.y),
                               facing: facing, resolvedTargetID: nearest?.target.id)
     }
+}
+
+/// Original toy obstacles. A roller moves steadily within a safe platform;
+/// a spring toy telegraphs a brief hop, then returns to the same support.
+public struct ClockworkEnemy: Equatable {
+    public enum Kind: String, Equatable { case roller, spring }
+    public let kind: Kind
+    public let minX: Double
+    public let maxX: Double
+    public let groundY: Double
+    public let period: Double
+    public let offset: Double
+    public init(kind: Kind, minX: Double, maxX: Double, groundY: Double,
+                period: Double = 2.6, offset: Double = 0) {
+        precondition(minX.isFinite && maxX.isFinite && minX <= maxX &&
+                     groundY.isFinite && period > 0 && period.isFinite && offset.isFinite)
+        self.kind = kind; self.minX = minX; self.maxX = maxX
+        self.groundY = groundY; self.period = period; self.offset = offset
+    }
+    public static let halfWidth: Double = 15
+    public static let height: Double = 34
+
+    public func position(at elapsed: Double) -> Position {
+        let t = (max(0, elapsed) + offset) / period
+        let center = (minX + maxX) / 2
+        let wave = sin(t * 2 * .pi)
+        let x = center + (maxX - minX) / 2 * wave
+        let phase = t - floor(t)
+        // A long planted warning/recovery phase and a small readable hop.
+        let hop = kind == .spring && phase > 0.65
+            ? 30 * sin((phase - 0.65) / 0.35 * .pi) : 0
+        return Position(x, groundY + hop)
+    }
+
+    public func winding(at elapsed: Double) -> Bool {
+        guard kind == .spring else { return false }
+        let t = (max(0, elapsed) + offset) / period
+        let phase = t - floor(t)
+        return phase >= 0.48 && phase <= 0.65
+    }
+}
+
+public struct StoryCombatShot: Equatable {
+    public let origin: Position
+    public let end: Position
+    public let facing: StoryFireFacing
+    public let hitEnemy: Int?
+    public let hitPropID: String?
+}
+
+public enum EnemyDisableCause: Equatable { case stomp, flame }
+public struct EnemyDisableEvent: Equatable {
+    public let index: Int
+    public let cause: EnemyDisableCause
+    public let position: Position
 }

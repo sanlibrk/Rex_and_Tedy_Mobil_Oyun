@@ -54,10 +54,32 @@ public struct StoryStage {
             ? [StoryRoom(level: level, challenge: .bridgeRepair)] + route : route
     }
 
+    /// The first reunion, the forest pursuit and final depot are actual Rex-only
+    /// rescue beats. Teddy cannot inexplicably help while he is separated.
+    public func isTeddyRescueRoom(_ index: Int) -> Bool {
+        if id.world == .toyRoom && id.number == 1 { return index == 0 }
+        if id.world == .pillowForest && id.number == 7 { return index == 1 }
+        return isFinale && index == rooms.count - 1
+    }
+
+    public func adventure(roomIndex: Int, progress: StoryProgress = StoryProgress()) -> Adventure? {
+        let chapter = rooms
+        guard chapter.indices.contains(roomIndex) else { return nil }
+        let room = chapter[roomIndex]
+        return Adventure(level: room.level, challenge: room.challenge,
+                         allowsTeamSwap: !isTeddyRescueRoom(roomIndex),
+                         buttonAttraction: StoryMilestone.moonCompass.unlocked(in: progress))
+    }
+
     public var isWorldFinale: Bool { id.number == 10 }
     public var isFinale: Bool { id.world == .nightStation && isWorldFinale }
     public var completionStoryKey: String? {
-        if id.world == .toyRoom && id.number == 1 { return "story.stage.1.1.ending" }
+        let storyBeats: [StoryWorld: Set<Int>] = [
+            .toyRoom: [1, 3, 6],
+            .pillowForest: [5, 7],
+            .nightStation: [4, 9]
+        ]
+        if storyBeats[id.world]?.contains(id.number) == true { return titleKey + ".ending" }
         return isWorldFinale ? "story.world.\(id.world.rawValue).ending" : nil
     }
     public var titleKey: String { "story.stage.\(id.world.rawValue).\(id.number)" }

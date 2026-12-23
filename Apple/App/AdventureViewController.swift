@@ -21,6 +21,8 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     private var hasAirJump = false
     private var hasShield = false
     private var lastCounters = (buttons: 0, seconds: 0)
+    private var lastCombat = (ammo: Adventure.initialFireAmmo, enemies: 0)
+    private var activeHero: RelayHero = .rex
     private let panel = UIStackView()
     private let titleLabel = UILabel()
     private let prompt = UILabel()
@@ -53,7 +55,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             canvas.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         scene.scaleMode = .resizeFill
-        scene.configure(stage: stage, checkpoint: checkpointStore.load(for: stage.id))
+        scene.configure(stage: stage, checkpoint: checkpointStore.load(for: stage.id), progress: progressStore.load())
         scene.hud = self
         makeHUD()
         canvas.presentScene(scene)
@@ -129,6 +131,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         runCounters.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
         runCounters.textAlignment = .center
         runCounters.textColor = UIColor(red: 1, green: 0.86, blue: 0.54, alpha: 1)
+        runCounters.numberOfLines = 2
         runCounters.adjustsFontSizeToFitWidth = true
         runCounters.minimumScaleFactor = 0.72
         runCounters.backgroundColor = UIColor(white: 0.04, alpha: 0.82)
@@ -149,7 +152,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         actionGroup.spacing = 8
         actionGroup.addArrangedSubview(control(L("control.repair"), label: L("control.repair.label"), action: .interact))
         actionGroup.addArrangedSubview(control("↑", label: L("control.jump"), action: .jump))
-        let fire = control("♨", label: L("story.fire"), action: .fire)
+        let fire = control("♨", label: L("story.combat.fire"), action: .fire)
         fireButton = fire
         actionGroup.addArrangedSubview(fire)
         let swap = control("⇄", label: L("story.room.relay.swap"), action: .swapHero)
@@ -208,7 +211,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             runCounters.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -10),
             runCounters.topAnchor.constraint(equalTo: guide.topAnchor, constant: 9),
             runCounters.widthAnchor.constraint(equalToConstant: 184),
-            runCounters.heightAnchor.constraint(equalToConstant: 36),
+            runCounters.heightAnchor.constraint(equalToConstant: 47),
             narration.topAnchor.constraint(equalTo: guide.topAnchor, constant: 9),
             narration.widthAnchor.constraint(lessThanOrEqualTo: guide.widthAnchor, constant: -32),
             narration.heightAnchor.constraint(greaterThanOrEqualToConstant: 36),
@@ -251,13 +254,14 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
 
     func show(phase: Phase) {
         currentPhase = phase
+        if scene.roomObjective.isBridgeRepair { activeHero = .rex }
         narration.isHidden = false
         runCounters.isHidden = false
         controls.isHidden = false
-        relaySwapButton?.isHidden = scene.roomObjective.isBridgeRepair
+        relaySwapButton?.isHidden = !scene.canSwapHero
         fireButton?.isHidden = scene.roomObjective.isCargo
-        fireButton?.isEnabled = true
-        fireButton?.alpha = 1
+        fireButton?.isEnabled = activeHero == .rex && scene.fireAmmo > 0
+        fireButton?.alpha = fireButton?.isEnabled == true ? 1 : 0.38
         panel.isHidden = true
         if phase == .intro || phase == .lost || phase == .finished { gamepad.discardHeldInput() }
         if let interact = actionGroup.arrangedSubviews.first as? UIButton {
@@ -268,6 +272,13 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         }
         switch phase {
         case .intro:
+            if scene.isTeddyRescueBeat && scene.roomNumber > 1 {
+                let key = scene.isFinalRescueRoom ? "story.final.rescue" : "story.forest.rescue"
+                showPanel(L(key + ".title"), L(key + ".body"), L("story.room.continue")) { [weak self] in
+                    self?.scene.begin()
+                }
+                return
+            }
             if scene.roomNumber > 1 {
                 // Rooms are checkpoints inside a chapter, not separate menus.
                 roomHint(scene.roomObjective.hintKey ?? "hint.button")
@@ -304,9 +315,22 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
             }
 
             var progress = progressStore.load()
+            let previousAbilities = progress.earnedAbilities
             if progress.record(result, for: stage.id) { progressStore.save(progress) }
+            scene.setCampaignProgress(progress)
+            let newAbilities = StoryMilestone.allCases.filter {
+                progress.earnedAbilities.contains($0) && !previousAbilities.contains($0)
+            }
+            let earnedText = newAbilities.map { ability in
+                ability.glyph + " " + L("story.milestone.unlocked") + ": " + L(ability.titleKey) + "\n" + L(ability.detailKey)
+            }
+            let missingText = StoryMilestone.allCases.filter { $0.earnedAfter == stage.id && !$0.unlocked(in: progress) }.map { ability in
+                String.localizedStringWithFormat(L("story.milestone.notYet"), L(ability.titleKey), ability.requiredStars.formatted())
+            }
+            let story = stage.completionStoryKey.map(L) ?? L("story.unlocked")
+            let detail = ([story] + earnedText + missingText).joined(separator: "\n\n")
             if let next = StoryCampaign.next(after: stage.id), progress.isUnlocked(next.id) {
-                showPanel(L("story.cleared"), stage.completionStoryKey.map(L) ?? L("story.unlocked"), L("story.next")) { [weak self] in
+                showPanel(L("story.cleared"), detail, L("story.next")) { [weak self] in
                     self?.play(next)
                 }
                 resultActionHandler = { [weak self] in self?.restartCurrentGame() }
@@ -321,13 +345,13 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
                 }
             }
             showResult(result)
-            if !gamePaused { GameAudio.shared.play(.completed) }
+            if !gamePaused { GameAudio.shared.play(newAbilities.isEmpty ? .completed : .upgrade) }
         }
     }
 
     private func play(_ next: StoryStage) {
         stage = next
-        scene.configure(stage: next, checkpoint: checkpointStore.load(for: next.id))
+        scene.configure(stage: next, checkpoint: checkpointStore.load(for: next.id), progress: progressStore.load())
         if let save = scene.safeCheckpoint() { checkpointChanged(save) }
         show(phase: .intro)
     }
@@ -339,8 +363,9 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
     func updateRelayHUD(hero: RelayHero, expected: RelayHero?) {
         relaySwapButton?.setTitle(hero == .rex ? "R ⇄ T" : "T ⇄ R", for: .normal)
         relaySwapButton?.accessibilityValue = hero == .rex ? "Rex" : "Teddy"
-        fireButton?.isEnabled = hero == .rex
-        fireButton?.alpha = hero == .rex ? 1 : 0.38
+        activeHero = hero
+        fireButton?.isEnabled = hero == .rex && scene.fireAmmo > 0
+        fireButton?.alpha = fireButton?.isEnabled == true ? 1 : 0.38
         guard scene.roomObjective.isRelay else { return }
         if let expected {
             hint(roomLabel() + " • " + L(scene.roomObjective.hintKey ?? "story.room.relay.hint") + " • " + (expected == .rex ? "Rex" : "Teddy"))
@@ -355,9 +380,27 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         let power = (hasAirJump ? " ↑" : "") + (hasShield ? " ◈" : "")
         let hearts = String(repeating: "♥", count: scene.remainingHearts)
             + String(repeating: "♡", count: ChapterHearts.maximum - scene.remainingHearts)
+        let reserves = scene.availableMilestoneReserves
+        let reserveIcons = reserves.map(\.glyph).joined()
+        let ammo = String.localizedStringWithFormat(L("story.combat.ammo"), scene.fireAmmo.formatted(), scene.fireAmmoCapacity.formatted())
+        let foes = String.localizedStringWithFormat(L("story.combat.enemyCount"), scene.stageEnemiesDefeated.formatted())
         runCounters.text = hearts + "  ◉ \(buttons.formatted())/\(count.formatted())   \(timeString(seconds))" + power
+            + (reserveIcons.isEmpty ? "" : " " + reserveIcons) + "\n♨ " + ammo + "  ⚙ " + foes
         runCounters.accessibilityLabel = String.localizedStringWithFormat(L("story.hearts.count"), scene.remainingHearts.formatted())
             + " • " + runSummary(buttons: buttons, seconds: seconds)
+            + (reserves.isEmpty ? "" : " • " + reserves.map { L($0.titleKey) }.joined(separator: ", "))
+            + " • " + ammo + " • " + foes
+    }
+
+    func updateCombatHUD(ammo: Int, enemies: Int) {
+        lastCombat = (ammo,enemies)
+        fireButton?.accessibilityValue = "\(ammo)/\(scene.fireAmmoCapacity)"
+        fireButton?.isEnabled = activeHero == .rex && ammo > 0
+        fireButton?.alpha = fireButton?.isEnabled == true ? 1 : 0.38
+        updateRunHUD(buttons:lastCounters.buttons,seconds:lastCounters.seconds)
+        if ammo == 0 && scene.hasMandatoryFireRefill && currentPhase != .intro && currentPhase != .lost && currentPhase != .finished {
+            roomHint(scene.roomObjective.hintKey ?? stage.objective.interactionHintKey)
+        }
     }
 
     func checkpointChanged(_ checkpoint: ChapterCheckpoint) {
@@ -386,6 +429,7 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         let goalSeconds = Int(stage.ratingRules.threeStarTimeLimit.rounded(.down))
         resultMetrics.text = runSummary(buttons: result.buttonsCollected, seconds: Int(result.activeTime))
             + "\n★★★ ≤ " + timeString(goalSeconds) + " · ◉ " + stage.ratingRules.totalButtons.formatted()
+            + (scene.stageEnemiesDefeated > 0 ? " · ⚙ " + scene.stageEnemiesDefeated.formatted() : "")
         starResult.isHidden = false
         resultMetrics.isHidden = false
     }
@@ -408,10 +452,14 @@ final class AdventureViewController: UIViewController, AdventureSceneHUD, Pausea
         let message = L(key)
         let isFirstPowerRoom = stage.id == StoryCampaign.first.id && scene.roomNumber == 1 && key == "hint.button"
         let shortHint: String
-        if scene.hasRequiredLamp && !scene.isRequiredLampLit {
+        if scene.fireAmmo == 0 && scene.hasMandatoryFireRefill {
+            shortHint = L("story.combat.refill")
+        } else if scene.hasRequiredLamp && !scene.isRequiredLampLit {
             shortHint = L("story.fire.hint")
         } else if isFirstPowerRoom && scene.hasCrates {
-            shortHint = message + " • " + L("story.power.hint")
+            shortHint = message + " • " + L("story.power.hint") + " • " + L("story.combat.hint")
+        } else if scene.hasToyEnemies {
+            shortHint = message + " • " + L("story.combat.stomp")
         } else {
             shortHint = message
         }

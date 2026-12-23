@@ -78,3 +78,136 @@ final class StoryFireTests: XCTestCase {
         XCTAssertEqual(state.breathe(from: Position(10, 42), facing: .right)?.resolvedTargetID, "a")
     }
 }
+
+final class StoryCombatTests: XCTestCase {
+    private let dt = 1.0/60
+    private func level(enemies: [ClockworkEnemy] = [], ammo: [Position] = []) -> Level {
+        Level(terrain: [Platform(0,600,30)], bridge: Platform(0,0,30),
+              button: Position(-100,-100), plank: Position(-100,-100), repair: Position(-100,-100),
+              destination: Position(560,30), bonusButtons: [], enemies: enemies,firePickups:ammo)
+    }
+
+    func testLimitedFireMissConsumesAmmoAndRoadPickupRefillsWithCap() {
+        var game = Adventure(level:level(ammo:[Position(155,30)]),challenge:.clues([]))
+        game.start()
+        XCTAssertEqual(game.fireAmmo,1)
+        game.step(dt,input:Controls(flame:true))
+        XCTAssertNotNil(game.lastFireShot)
+        XCTAssertEqual(game.fireAmmo,0)
+        for _ in 0..<90 { game.step(dt,input:Controls(flame:true)) }
+        XCTAssertNil(game.lastFireShot)
+        XCTAssertEqual(game.fireAmmo,0)
+        while game.position.x < 150 { game.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(game.fireAmmo,1)
+        XCTAssertEqual(game.collectedFirePickupIndices,[0])
+        XCTAssertTrue(game.replenishFire(99))
+        XCTAssertEqual(game.fireAmmo,Adventure.fireAmmoCapacity)
+        XCTAssertFalse(game.replenishFire(1))
+        game.step(dt,input:Controls(swapHero:true))
+        game.step(dt,input:Controls(flame:true))
+        XCTAssertNil(game.lastFireShot)
+        XCTAssertEqual(game.fireAmmo,Adventure.fireAmmoCapacity)
+    }
+
+    func testFireShotActuallyDisablesFirstSupportedToyNotAllToysAndNoRefund() {
+        let enemies=[
+            ClockworkEnemy(kind:.roller,minX:145,maxX:145,groundY:30),
+            ClockworkEnemy(kind:.roller,minX:200,maxX:200,groundY:30)
+        ]
+        var game=Adventure(level:level(enemies:enemies),challenge:.clues([]))
+        game.start(); game.step(dt,input:Controls(flame:true))
+        XCTAssertEqual(game.disabledEnemies,[0])
+        XCTAssertEqual(game.lastEnemyDisables.first?.cause,.flame)
+        XCTAssertEqual(game.lastFireShot?.hitEnemy,0)
+        XCTAssertEqual(game.fireAmmo,0)
+        XCTAssertFalse(game.disabledEnemies.contains(1))
+    }
+
+    func testFirstSceneryHitOccludesEnemyAndNeverDisablesBothInOneShot() {
+        let enemy=ClockworkEnemy(kind:.roller,minX:180,maxX:180,groundY:30)
+        let prop=StoryFireTarget(id:"crate",kind:.supplyCrate,center:Position(125,54),radius:18)
+        var game=Adventure(level:level(enemies:[enemy]),challenge:.clues([]))
+        game.start()
+        game.step(dt,input:Controls(flame:true,fireTargets:[prop]))
+        XCTAssertEqual(game.lastFireShot?.hitPropID,"crate")
+        XCTAssertNil(game.lastFireShot?.hitEnemy)
+        XCTAssertTrue(game.disabledEnemies.isEmpty)
+        XCTAssertLessThan(game.lastFireShot!.end.x,180)
+        var scenery=StoryFireState(targets:[prop])
+        XCTAssertTrue(scenery.acceptResolvedProp("crate"))
+        XCTAssertFalse(scenery.acceptResolvedProp("crate"))
+        XCTAssertTrue(game.replenishFire(1))
+        for _ in 0..<50 { game.step(dt,input:Controls()) }
+        game.step(dt,input:Controls(flame:true,fireTargets:[]))
+        XCTAssertEqual(game.lastFireShot?.hitEnemy,0)
+        XCTAssertNil(game.lastFireShot?.hitPropID)
+        XCTAssertEqual(game.disabledEnemies,[0])
+    }
+
+    func testDescendingStompDisablesToyAndAwardsOneEmberSideContactLoses() {
+        let enemy=ClockworkEnemy(kind:.roller,minX:170,maxX:170,groundY:30)
+        var stomp=Adventure(level:level(enemies:[enemy]),challenge:.clues([]))
+        stomp.start()
+        stomp.step(dt,input:Controls(direction:1,jump:true))
+        while stomp.position.x < 168 { stomp.step(dt,input:Controls(direction:1)) }
+        for _ in 0..<80 where stomp.disabledEnemies.isEmpty && stomp.phase != .lost {
+            stomp.step(dt,input:Controls())
+        }
+        XCTAssertEqual(stomp.disabledEnemies,[0])
+        XCTAssertEqual(stomp.lastEnemyDisables.first?.cause,.stomp)
+        XCTAssertEqual(stomp.fireAmmo,2)
+        XCTAssertNotEqual(stomp.phase,.lost)
+        var side=Adventure(level:level(enemies:[enemy]),challenge:.clues([]))
+        side.start()
+        for _ in 0..<90 where side.phase != .lost { side.step(dt,input:Controls(direction:1)) }
+        XCTAssertEqual(side.phase,.lost)
+        XCTAssertTrue(side.disabledEnemies.isEmpty)
+    }
+
+    func testSpringToyHasGroundedWarningAndVisibleHop() {
+        let spring=ClockworkEnemy(kind:.spring,minX:150,maxX:170,groundY:30,period:2)
+        XCTAssertEqual(spring.position(at:0).y,30)
+        XCTAssertTrue(spring.winding(at:1.1))
+        XCTAssertGreaterThan(spring.position(at:1.65).y,48)
+        XCTAssertEqual(spring.position(at:2).y,30,accuracy:0.001)
+    }
+
+    func testMandatoryFlamePuzzleCannotSoftlockOnMissAndDoesNotRefillWhileFull() {
+        let gate=RelayGate(Position(240,30),.rex,requiresFlame:true)
+        var game=Adventure(level:level(),challenge:.relay([gate]))
+        game.start(); game.step(dt,input:Controls(flame:true))
+        XCTAssertEqual(game.fireAmmo,0)
+        XCTAssertEqual(game.completedTargets,0)
+        // Waiting away from the pedestal must not generate combat ammo.
+        for _ in 0..<120 { game.step(dt,input:Controls()) }
+        XCTAssertEqual(game.fireAmmo,0)
+        while game.position.x < 165 { game.step(dt,input:Controls(direction:1)) }
+        for _ in 0..<100 { game.step(dt,input:Controls()) }
+        XCTAssertEqual(game.fireAmmo,1)
+        for _ in 0..<120 { game.step(dt,input:Controls()) }
+        XCTAssertEqual(game.fireAmmo,1)
+        game.step(dt,input:Controls(flame:true))
+        XCTAssertEqual(game.completedTargets,1)
+        XCTAssertTrue(game.crossingOpen)
+        XCTAssertNil(game.requiredFireRefillPoint)
+        for _ in 0..<120 { game.step(dt,input:Controls()) }
+        XCTAssertEqual(game.fireAmmo,0)
+    }
+
+    func testAuthoredCombatUsesBothTypesOnSupportedTerrainWithoutEveryRoomFight() {
+        let rooms=StoryCampaign.levels.flatMap(\.rooms)
+        let fights=rooms.filter { !$0.level.enemies.isEmpty }
+        XCTAssertGreaterThan(fights.count,8)
+        XCTAssertLessThan(fights.count,rooms.count/2)
+        XCTAssertTrue(fights.flatMap { $0.level.enemies }.contains { $0.kind == .spring })
+        XCTAssertTrue(fights.flatMap { $0.level.enemies }.contains { $0.kind == .roller })
+        for room in fights {
+            for enemy in room.level.enemies {
+                XCTAssertTrue(room.level.terrain.contains { $0.y == enemy.groundY &&
+                    $0.x0 + ClockworkEnemy.halfWidth <= enemy.minX &&
+                    $0.x1 - ClockworkEnemy.halfWidth >= enemy.maxX })
+            }
+            XCTAssertFalse(room.level.firePickups.isEmpty)
+        }
+    }
+}

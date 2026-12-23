@@ -72,6 +72,68 @@ public extension StoryStage {
     }
 }
 
+/// Permanent abilities are earned from actual contiguous chapter records.
+/// Nothing can be bought and no ability adds a life or bypasses a required gate.
+public enum StoryMilestone: String, Codable, CaseIterable, Hashable, Sendable {
+    case moonLeap, emberGuard, moonCompass
+
+    public var earnedAfter: StoryStageID {
+        switch self {
+        case .moonLeap: return .init(world: .toyRoom, number: 3)
+        case .emberGuard: return .init(world: .toyRoom, number: 10)
+        case .moonCompass: return .init(world: .pillowForest, number: 10)
+        }
+    }
+
+    /// Mastery, not mere completion: story progression stays independent.
+    public var requiredStars: Int { self == .moonCompass ? 3 : 2 }
+
+    public var titleKey: String { "story.milestone.\(rawValue).title" }
+    public var detailKey: String { "story.milestone.\(rawValue).detail" }
+    public var glyph: String {
+        switch self {
+        case .moonLeap: return "↟"
+        case .emberGuard: return "⬡"
+        case .moonCompass: return "◉"
+        }
+    }
+
+    public var isReserve: Bool { self != .moonCompass }
+    public func unlocked(in progress: StoryProgress) -> Bool {
+        progress.bestStars(for: earnedAfter) >= requiredStars
+    }
+}
+
+public typealias CampaignAbility = StoryMilestone
+
+/// A pair of chapter-limited charges, separately tracked from room pickups.
+/// Only chapter restart replenishes them; a retry or new room cannot.
+public struct StoryAbilityReserve: Equatable {
+    public let earned: Set<StoryMilestone>
+    public private(set) var spent: Set<StoryMilestone>
+
+    public init(progress: StoryProgress, spent: Set<StoryMilestone> = []) {
+        let unlocked = progress.earnedAbilities
+        self.earned = unlocked
+        self.spent = Set(spent.intersection(unlocked).filter(\.isReserve))
+    }
+
+    public func canUse(_ ability: StoryMilestone) -> Bool {
+        ability.isReserve && earned.contains(ability) && !spent.contains(ability)
+    }
+
+    public var available: [StoryMilestone] { StoryMilestone.allCases.filter { canUse($0) } }
+
+    @discardableResult
+    public mutating func consume(_ ability: StoryMilestone) -> Bool {
+        guard canUse(ability) else { return false }
+        spent.insert(ability)
+        return true
+    }
+
+    public mutating func restartChapter() { spent.removeAll() }
+}
+
 public struct StoryProgress: Equatable {
     fileprivate struct Record: Equatable, Codable {
         var stars: Int
@@ -82,6 +144,9 @@ public struct StoryProgress: Equatable {
 
     fileprivate var records: [StoryStageID: Record] = [:]
     public var cleared: Set<StoryStageID> { Set(records.keys) }
+    public var earnedAbilities: Set<StoryMilestone> {
+        Set(StoryMilestone.allCases.filter { $0.unlocked(in: self) })
+    }
 
     public init() {}
 
@@ -207,26 +272,37 @@ public struct ChapterCheckpoint: Codable, Equatable {
     public let bankedButtons: Int
     public let activeTime: Double
     public let remainingHearts: Int
+    // Optional encoding preserves compatibility with the same map's schema-2
+    // checkpoints created before earned reserves were introduced.
+    private let spentReserves: Set<StoryMilestone>?
+    public var spentCampaignAbilities: Set<StoryMilestone> { spentReserves ?? [] }
+    private let previousEnemyCount: Int?
+    public var bankedEnemies: Int { previousEnemyCount ?? 0 }
 
     public init(stageID: StoryStageID, roomIndex: Int, bankedButtons: Int,
-                activeTime: Double, remainingHearts: Int) {
+                activeTime: Double, remainingHearts: Int,
+                spentCampaignAbilities: Set<StoryMilestone> = [], bankedEnemies: Int = 0) {
         schema = 2
         self.stageID = stageID
         self.roomIndex = roomIndex
         self.bankedButtons = bankedButtons
         self.activeTime = activeTime
         self.remainingHearts = remainingHearts
+        self.spentReserves = spentCampaignAbilities.isEmpty ? nil : spentCampaignAbilities
+        self.previousEnemyCount = bankedEnemies == 0 ? nil : bankedEnemies
     }
 
     public var isValid: Bool {
         guard schema == 2, let stage = StoryCampaign.stage(stageID),
               stage.rooms.indices.contains(roomIndex), (0...ChapterHearts.maximum).contains(remainingHearts),
-              bankedButtons >= 0, activeTime.isFinite, activeTime >= 0 else { return false }
-        if remainingHearts == 0 { return roomIndex == 0 && bankedButtons == 0 && activeTime == 0 }
+              bankedButtons >= 0, activeTime.isFinite, activeTime >= 0,
+              spentCampaignAbilities.allSatisfy(\.isReserve), bankedEnemies >= 0 else { return false }
+        if remainingHearts == 0 { return roomIndex == 0 && bankedButtons == 0 && bankedEnemies == 0 && activeTime == 0 && spentCampaignAbilities.isEmpty }
         let possible = stage.rooms.prefix(roomIndex).reduce(0) {
             $0 + $1.level.collectibleButtons(for: $1.challenge).count
         }
-        return bankedButtons <= possible
+        let possibleEnemies = stage.rooms.prefix(roomIndex).reduce(0) { $0 + $1.level.enemies.count }
+        return bankedButtons <= possible && bankedEnemies <= possibleEnemies
     }
 }
 

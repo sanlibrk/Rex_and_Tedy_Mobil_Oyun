@@ -3,6 +3,7 @@ import Foundation
 public enum StoryPowerReward: Equatable, Sendable {
     case airJump
     case shield
+    case ember
 }
 
 public enum StoryCrateBreak: Equatable, Sendable {
@@ -95,10 +96,11 @@ public struct StoryPowerState {
     /// use feet + half the normal standing sprite height in the host. A repeat
     /// pickup of one reward refreshes its deadline rather than stacking charges.
     @discardableResult
-    public mutating func collect(near point: Position) -> StoryPowerDrop? {
+    public mutating func collect(near point: Position, allowEmber: Bool = true) -> StoryPowerDrop? {
         guard point.x.isFinite, point.y.isFinite else { return nil }
         var nearest: (index: Int, distance: Double)?
         for (i, drop) in drops.enumerated() {
+            guard allowEmber || drop.reward != .ember else { continue }
             let dx = drop.position.x - point.x
             let dy = drop.position.y - point.y
             let d = dx * dx + dy * dy
@@ -128,6 +130,7 @@ public struct StoryPowerState {
         switch reward {
         case .airJump: airJumpRemaining = Self.airJumpLifetime
         case .shield: shieldRemaining = Self.shieldLifetime
+        case .ember: break // Transferred into the Adventure ammo inventory by the host.
         }
     }
 

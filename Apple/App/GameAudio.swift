@@ -6,13 +6,17 @@ import RexGameCore
 /// or audio asset is required. Ambient playback respects system silent mode.
 @MainActor
 final class GameAudio {
-    enum Cue: Hashable { case jump, completed, finished, pickup, fire, startup }
+    enum Cue: Hashable {
+        case jump, completed, finished, pickup, fire, startup
+        case land, stomp, damage, shieldHit, upgrade, recharge, swap, combo, glide, roll
+    }
     private enum Mode: Equatable { case idle, startup, menu, gameplay, pausedGameplay }
     private enum Track: Hashable, Sendable { case menu, gameplay }
     static let shared = GameAudio()
     private let effectsKey = "game.settings.soundOn.v1"
     private let musicKey = "game.settings.musicOn.v1"
     private var clips: [Cue: AVAudioPlayer] = [:]
+    private var lastCueTime: [Cue: TimeInterval] = [:]
     private var tracks: [Track: AVAudioPlayer] = [:]
     private var loading: Set<Track> = []
     private var mode: Mode = .idle
@@ -149,6 +153,7 @@ final class GameAudio {
     }
 
     private func stopEffects() {
+        lastCueTime.removeAll()
         for clip in clips.values {
             clip.stop()
             clip.currentTime = 0
@@ -207,6 +212,26 @@ final class GameAudio {
     func play(_ cue: Cue) {
         guard canPlay, enabled,
               (cue == .startup ? mode == .startup : mode == .gameplay) else { return }
+        // Fixed-step simulation can report several interactions inside one
+        // display frame. Bound repeated cues so rapid inputs never create an
+        // obnoxious stutter or a stack of identical players.
+        let now = ProcessInfo.processInfo.systemUptime
+        let spacing: TimeInterval
+        switch cue {
+        case .land, .jump, .pickup, .fire: spacing = 0.12
+        case .combo, .glide, .roll, .recharge: spacing = 0.24
+        case .stomp, .damage, .shieldHit, .swap: spacing = 0.20
+        case .upgrade, .finished, .completed, .startup: spacing = 0.42
+        }
+        if let previous = lastCueTime[cue], now - previous < spacing { return }
+        // A major success/damage cue should remain clear if a small landing or
+        // crystal cue is delivered during the same update.
+        let major: [Cue] = [.damage, .shieldHit, .upgrade, .finished, .completed]
+        if !major.contains(cue), major.contains(where: { clips[$0]?.isPlaying == true }) { return }
+        if major.contains(cue) {
+            for item in clips.keys where item != cue { clips[item]?.stop() }
+        }
+        lastCueTime[cue] = now
         configureSession()
         if clips[cue] == nil {
             let tones: [(Double, Double)] = {
@@ -216,10 +241,26 @@ final class GameAudio {
                 case .fire: return [(175, 0.075), (118, 0.055)]
                 case .completed: return [(440, 0.075), (554, 0.070), (660, 0.105), (880, 0.200)]
                 case .finished: return [(520, 0.090), (395, 0.130)]
+                case .land: return [(148, 0.038), (112, 0.055)]
+                case .stomp: return [(184, 0.052), (123, 0.078), (246, 0.040)]
+                case .damage: return [(342, 0.075), (256, 0.080), (181, 0.120)]
+                case .shieldHit: return [(932, 0.045), (622, 0.065), (415, 0.064)]
+                case .upgrade: return [(523.25, 0.075), (659.25, 0.080), (783.99, 0.085), (1046.50, 0.170)]
+                case .recharge: return [(587.33, 0.045), (880, 0.080)]
+                case .swap: return [(440, 0.060), (659.25, 0.070), (554.37, 0.075)]
+                case .combo: return [(660, 0.055), (825, 0.065)]
+                case .glide: return [(493.88, 0.075), (739.99, 0.125)]
+                case .roll: return [(165, 0.052), (220, 0.072), (330, 0.045)]
                 case .startup: return []
                 }
             }()
             clips[cue] = try? AVAudioPlayer(data: cue == .startup ? BrandAudio.startupWave() : Self.cueWave(tones))
+            switch cue {
+            case .land: clips[cue]?.volume = 0.34
+            case .combo, .glide, .roll, .recharge: clips[cue]?.volume = 0.65
+            case .damage, .shieldHit, .stomp: clips[cue]?.volume = 0.80
+            default: break
+            }
             clips[cue]?.prepareToPlay()
         }
         clips[cue]?.currentTime = 0

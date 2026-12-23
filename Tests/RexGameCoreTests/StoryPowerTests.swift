@@ -80,3 +80,16 @@ final class StoryPowerTests: XCTestCase {
         XCTAssertFalse(state.consumeAirJump())
     }
 }
+
+extension StoryPowerTests {
+    func testEmberCrateDropWaitsUntilAmmoCanBeAcceptedWithoutGrantingShield() {
+        let crate=StorySupplyCrate(id:"embers",center:Position(90,50),reward:.ember)
+        var state=StoryPowerState(crates:[crate])
+        XCTAssertEqual(state.breakCrate("embers",using:.stomp)?.reward,.ember)
+        XCTAssertNil(state.collect(near:Position(90,68),allowEmber:false))
+        XCTAssertEqual(state.drops.count,1)
+        XCTAssertEqual(state.collect(near:Position(90,68),allowEmber:true)?.reward,.ember)
+        XCTAssertFalse(state.consumeShield())
+        XCTAssertFalse(state.consumeAirJump())
+    }
+}

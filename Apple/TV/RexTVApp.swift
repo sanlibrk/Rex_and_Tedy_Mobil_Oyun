@@ -158,6 +158,13 @@ private struct TVRootView: View {
         VStack(alignment: .leading, spacing: 20) {
             Button(L("mode.home")) { selectingStory = false }
             Text(L("mode.story")).font(.largeTitle.bold())
+            if let next = StoryMilestone.allCases.first(where: { !$0.unlocked(in: progress.load()) }) {
+                Text(String.localizedStringWithFormat(L("story.milestone.next"), L(next.titleKey),
+                    L(next.earnedAfter.world.titleKey) + " · " + String.localizedStringWithFormat(L("story.level"), next.earnedAfter.number.formatted()) + " · " + String.localizedStringWithFormat(L("story.milestone.stars"), next.requiredStars.formatted())))
+                    .font(.caption).foregroundColor(.yellow)
+            } else {
+                Text(L("story.milestone.allEarned")).font(.caption).foregroundColor(.yellow)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 34) {
                     ForEach(StoryWorld.allCases, id: \.rawValue) { world in
@@ -178,6 +185,12 @@ private struct TVRootView: View {
                                     }.frame(maxWidth: .infinity)
                                 }.disabled(!progress.load().isUnlocked(stage.id))
                             }
+                        }
+                        ForEach(StoryMilestone.allCases.filter { $0.earnedAfter.world == world }, id: \.rawValue) { milestone in
+                            let earned = milestone.unlocked(in: progress.load())
+                            Text((earned ? "✓ " : "◇ ") + L(milestone.titleKey) + " · " +
+                                L(earned ? "story.milestone.earned" : "story.milestone.locked") + " · " + String.localizedStringWithFormat(L("story.milestone.stars"), milestone.requiredStars.formatted()) + " · " + L(milestone.detailKey))
+                                .font(.caption).foregroundColor(earned ? .green : .white)
                         }
                     }
                 }.padding(12)
@@ -303,7 +316,7 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
         }
         scene.scaleMode = .resizeFill
         if let view = adventure, let stage {
-            view.configure(stage: stage, checkpoint: checkpoints.load(for: stage.id))
+            view.configure(stage: stage, checkpoint: checkpoints.load(for: stage.id), progress: progress.load())
             view.hud = self
             show(phase: .intro)
         }
@@ -427,7 +440,17 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
         let clue = view.roomObjective.hintKey.map(L) ?? L("hint.button")
         switch phase {
         case .intro:
-            if started && view.roomNumber > 1 && connected && panel == nil {
+            if view.isFinalRescueRoom {
+                display(L("story.final.rescue.title"), L("story.final.rescue.body"), L("story.room.continue")) { [weak self, weak view] in
+                    self?.started = true
+                    view?.begin()
+                }
+            } else if view.isTeddyRescueBeat && view.roomNumber > 1 {
+                display(L("story.forest.rescue.title"), L("story.forest.rescue.body"), L("story.room.continue")) { [weak self, weak view] in
+                    self?.started = true
+                    view?.begin()
+                }
+            } else if started && view.roomNumber > 1 && connected && panel == nil {
                 view.begin()
             } else {
                 let chapterIntro = stage.id == StoryCampaign.first.id ? L("intro.body") : L(stage.titleKey + ".intro")
@@ -455,13 +478,24 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
             checkpoints.clear(for: stage.id)
             let result = stage.ratingRules.rate(activeTime: view.stageActiveTime, buttonsCollected: view.stageButtonsCollected)
             var completed = progress.load()
+            let previousAbilities = completed.earnedAbilities
             if completed.record(result, for: stage.id) { progress.save(completed) }
+            view.setCampaignProgress(completed)
+            let newAbilities = StoryMilestone.allCases.filter { completed.earnedAbilities.contains($0) && !previousAbilities.contains($0) }
+            let unlockedNotice = newAbilities.map { ability in
+                L("story.milestone.unlocked") + " · " + L(ability.titleKey) + "\n" + L(ability.detailKey)
+            }.joined(separator: "\n")
+            let missed = StoryMilestone.allCases.first { $0.earnedAfter == stage.id && !$0.unlocked(in: completed) }
+            let masteryNote = result.stars > 0 ? missed.map {
+                String.localizedStringWithFormat(L("story.milestone.notYet"), L($0.titleKey), $0.requiredStars.formatted())
+            } : nil
+            let rewardNote = [unlockedNotice, masteryNote ?? ""].filter { !$0.isEmpty }.map { "\n" + $0 }.joined()
             let stars = result.stars.formatted() + " / 3 ★"
             if result.stars > 0, let next = StoryCampaign.next(after: stage.id), completed.isUnlocked(next.id) {
-                display(L("story.cleared"), stars + " · " + (stage.completionStoryKey.map(L) ?? L("story.unlocked")), L("story.next")) { [weak self, weak view] in
+                display(L("story.cleared"), stars + " · " + (stage.completionStoryKey.map(L) ?? L("story.unlocked")) + rewardNote, L("story.next")) { [weak self, weak view] in
                     self?.stage = next
                     self?.started = false
-                    view?.configure(stage: next, checkpoint: self?.checkpoints.load(for: next.id))
+                    view?.configure(stage: next, checkpoint: self?.checkpoints.load(for: next.id), progress: self?.progress.load() ?? StoryProgress())
                     self?.save()
                 }
             } else {
@@ -470,7 +504,7 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
                 let detail = result.stars == 0
                     ? String.localizedStringWithFormat(L("story.score.minimum"), stage.ratingRules.minimumButtonsForOneStar.formatted())
                     : (stage.completionStoryKey.map(L) ?? "")
-                display(title, stars + " · " + detail, L("finished.replay")) { [weak self] in self?.restartChapter() }
+                display(title, stars + " · " + detail + rewardNote, L("finished.replay")) { [weak self] in self?.restartChapter() }
             }
         }
     }
@@ -483,6 +517,12 @@ private final class TVPlaySession: ObservableObject, AdventureSceneHUD {
         counters = lives + " · " + String.localizedStringWithFormat(L("story.score.metrics"),
             buttons.formatted(), stage.ratingRules.totalButtons.formatted(), clock)
             + (airJump ? " ↑" : "") + (shield ? " ◈" : "")
+            + view.availableMilestoneReserves.map { " " + $0.glyph }.joined()
+            + " · " + String.localizedStringWithFormat(L("story.combat.ammo"), view.fireAmmo.formatted(), view.fireAmmoCapacity.formatted())
+            + (view.stageEnemiesDefeated > 0 ? " · " + String.localizedStringWithFormat(L("story.combat.enemyCount"), view.stageEnemiesDefeated.formatted()) : "")
+    }
+    func updateCombatHUD(ammo: Int, enemies: Int) {
+        updateRunHUD(buttons: lastCounters.buttons, seconds: lastCounters.seconds)
     }
     func updatePowerHUD(airJump: Bool, shield: Bool) {
         self.airJump = airJump; self.shield = shield

@@ -18,7 +18,7 @@
 "lost.retry" = "Tekrar dene";
 "finished.title" = "Işık geri döndü!";
 
-"finished.body" = "Rex ve Teddy ay ışığını birleştirdi, mahsur kalan oyuncakları kurtardı ve eve giden treni çalıştırdı.";
+"finished.body" = "Rex ve Teddy yeniden kavuştu, mahsur yolcular kurtuldu ve Ay Düğmesi'nin ışığıyla tren eve döndü.";
 
 "finished.replay" = "Tekrar oyna";
 
@@ -79,11 +79,11 @@
 "story.room.switches.title" = "Gizli geçit";
 "story.room.switches.hint" = "Geçidi açmak için parlayan kolları sırayla çek.";
 "story.room.switches.control" = "Çek";
-"story.world.1.ending" = "İkili ilk ışığı onardı. Ormandaki kırık yol artık görünüyor.";
+"story.world.1.ending" = "Oyuncak Muhafızı sakinleşti, ilk ışık geri geldi. Ormanın derinliğinden bir oyuncak tren düdüğü yükseliyor.";
 
-"story.world.2.ending" = "Ormanın ışıkları geri geldi. İkili istasyona giden rayları buldu.";
+"story.world.2.ending" = "Orman Muhafızı yolu açtı. İkili rayların üzerinde kırık feneri gördü: gece istasyonu hâlâ karanlıkta.";
 
-"story.world.3.ending" = "Son ışık yerinde. Oyuncaklar güvenle eve dönüyor.";
+"story.world.3.ending" = "Rex son kapıyı açıp Teddy'yi ve mahsur yolcuları kurtardı. İkili Ay Düğmesi'ni onardı, tren eve doğru yola çıktı.";
 
 "story.score.metrics" = "Parçalar: %1$@/%2$@ · Süre: %3$@";
 
@@ -231,3 +231,32 @@
 "endless.feedback.shield" = "Kalkan hazır!";
 "endless.feedback.shieldSpent" = "Kalkan seni korudu!";
 "endless.feedback.damage" = "Bir kalp kaybettin";
+"story.milestone.next" = "Sıradaki yetenek: %1$@ · %2$@";
+"story.milestone.allEarned" = "Tüm özel yetenekler kazanıldı!";
+"story.milestone.earned" = "Kazanıldı";
+"story.milestone.locked" = "Henüz kazanılmadı";
+"story.milestone.stars" = "%@ yıldız gerekli";
+"story.milestone.unlocked" = "Yeni yetenek kazandın!";
+"story.milestone.moonLeap.title" = "Ay Sıçrayışı";
+"story.milestone.moonLeap.detail" = "Makaranın zaman sınavının ödülü: Teddy bölüm başına bir ek hava sıçraması kullanabilir.";
+"story.milestone.emberGuard.title" = "Köz Kalkanı";
+"story.milestone.emberGuard.detail" = "Oyuncak Muhafızı'nın ödülü: Rex bölüm başına bir darbeden korunur. Uçurumlarda işlemez.";
+"story.milestone.moonCompass.title" = "Ay Pusulası";
+"story.milestone.moonCompass.detail" = "Orman Muhafızı'nın ustalık ödülü: isteğe bağlı düğme parçalarını daha uzaktan toplarsın.";
+"story.final.rescue.title" = "Son kurtarma";
+"story.final.rescue.body" = "Muhafız son anda Teddy’yi oyuncak treninin yanında kilitledi. Rex tek başına sinyalleri açmalı, Teddy’yi ve oyuncakları kurtarmalı.";
+"story.stage.1.3.ending" = "İkili makarayı kurtardı; ipin ucunda yanan gizemli bir işaret var. Bu işaret gece treninin nerede saklandığına dair ilk ipucu.";
+"story.stage.1.6.ending" = "Kum saatinin son tanesi düştüğünde uzaktan bir yardım çağrısı duyuldu. Oyuncak odasının muhafızı geçidi kapatıyor.";
+"story.stage.2.5.ending" = "Rüzgâr bir oyuncak yolcunun kaybolan ışığını taşıdı. Ormanın derinliklerinde daha pek çok yolcu yardım bekliyor.";
+"story.stage.3.4.ending" = "Kaçmayı başardılar! Ama gece treninin fenerleri sönüyor. Son sinyal açılmazsa oyuncaklar eve dönemeyecek.";
+"story.stage.3.9.ending" = "Parçalar tamamlanmak üzere. Muhafız son kapıya ulaştı; Rex ve Teddy'yi ayırmaya çalışıyor.";
+"story.milestone.notYet" = "%1$@ yeteneğini kazanmak için bu bölümü en az %2$@ yıldızla bitir. İlerleyebilir, daha sonra tekrar deneyebilirsin.";
+"story.forest.rescue.title" = "Teddy tehlikede!";
+"story.forest.rescue.body" = "Kurmalı muhafız yastık yolunu kapattı. Rex, köprüyü açıp takipten kaçmalı ve Teddy’ye ulaşmalı.";
+"story.stage.2.7.ending" = "Teddy yeniden Rex’in yanında! Gece Çanı’nın sesi rayları işaret ediyor; istasyona birlikte ulaşmalılar.";
+"story.combat.fire" = "Ateş topu";
+"story.combat.ammo" = "Ateş: %1$@/%2$@";
+"story.combat.hint" = "Yoldaki közleri topla. Rex ateş atar; kurmalı oyuncakların üzerine zıpla veya ateşle etkisiz hâle getir. Kutuları kırıp ödülü al.";
+"story.combat.refill" = "Ateşin yoksa işaretli düzeneğin yanında bekle, bir köz dolsun.";
+"story.combat.stomp" = "Üstüne sıçra!";
+"story.combat.enemyCount" = "Etkisiz oyuncak: %@";

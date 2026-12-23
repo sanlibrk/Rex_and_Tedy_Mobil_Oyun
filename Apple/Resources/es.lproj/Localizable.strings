@@ -18,7 +18,7 @@
 "lost.retry" = "Volver a intentar";
 "finished.title" = "¡Ha vuelto la luz!";
 
-"finished.body" = "Rex y Teddy reunieron la luz lunar, rescataron a los juguetes atrapados y pusieron en marcha el tren de vuelta a casa.";
+"finished.body" = "Rex y Teddy se reunieron, los pasajeros fueron rescatados y el botón lunar iluminó el tren de vuelta a casa.";
 
 "finished.replay" = "Volver a jugar";
 
@@ -79,11 +79,11 @@
 "story.room.switches.title" = "El paso oculto";
 "story.room.switches.hint" = "Acciona las palancas luminosas en orden para abrir el paso.";
 "story.room.switches.control" = "Tirar";
-"story.world.1.ending" = "Los amigos restauraron la primera luz. Ya se ve el camino al bosque.";
+"story.world.1.ending" = "El guardián se calmó y volvió la primera luz. Un silbido de tren resuena desde el bosque.";
 
-"story.world.2.ending" = "Las luces del bosque vuelven a brillar. Juntos descubren las vías hacia la estación.";
+"story.world.2.ending" = "El guardián del bosque abrió el camino. Un farol roto en las vías revela que la estación sigue a oscuras.";
 
-"story.world.3.ending" = "La última luz vuelve a brillar. Los juguetes regresan a casa a salvo.";
+"story.world.3.ending" = "Rex abrió la última puerta y rescató a Teddy y a los pasajeros. Juntos repararon el botón lunar y el tren volvió a casa.";
 
 "story.score.metrics" = "Fragmentos: %1$@/%2$@ · Tiempo: %3$@";
 
@@ -231,3 +231,32 @@
 "endless.feedback.shield" = "¡Escudo listo!";
 "endless.feedback.shieldSpent" = "¡El escudo te protegió!";
 "endless.feedback.damage" = "Corazón perdido";
+"story.milestone.next" = "Siguiente habilidad: %1$@ · %2$@";
+"story.milestone.allEarned" = "¡Todas las habilidades especiales ganadas!";
+"story.milestone.earned" = "Ganada";
+"story.milestone.locked" = "Aún no ganada";
+"story.milestone.stars" = "%@ estrellas necesarias";
+"story.milestone.unlocked" = "¡Nueva habilidad ganada!";
+"story.milestone.moonLeap.title" = "Salto lunar";
+"story.milestone.moonLeap.detail" = "Recompensa de la prueba de ritmo del carrete: Teddy puede usar un salto aéreo adicional por capítulo.";
+"story.milestone.emberGuard.title" = "Escudo de brasa";
+"story.milestone.emberGuard.detail" = "Recompensa del guardián de los juguetes: Rex resiste un golpe por capítulo. No protege de los precipicios.";
+"story.milestone.moonCompass.title" = "Brújula lunar";
+"story.milestone.moonCompass.detail" = "Recompensa de maestría del guardián del bosque: recoge fragmentos opcionales del botón desde más lejos.";
+"story.final.rescue.title" = "El rescate final";
+"story.final.rescue.body" = "En el último momento, el guardián encerró a Teddy junto al tren. Rex debe abrir las señales solo y rescatar a Teddy y a los juguetes atrapados.";
+"story.stage.1.3.ending" = "Los amigos liberaron el carrete. Una marca luminosa en el hilo es la primera pista del tren nocturno.";
+"story.stage.1.6.ending" = "Al vaciarse el reloj de arena se oyó una llamada de auxilio lejana. El guardián de los juguetes bloquea el paso.";
+"story.stage.2.5.ending" = "El viento trajo la luz perdida de un pasajero. Más pasajeros esperan en el corazón del bosque.";
+"story.stage.3.4.ending" = "¡Escaparon! Pero los faroles del tren se apagan. Sin la última señal los juguetes no podrán volver a casa.";
+"story.stage.3.9.ending" = "Los fragmentos casi están reunidos. El guardián ha llegado a la última puerta e intenta separar a Rex y Teddy.";
+"story.milestone.notYet" = "Gana %1$@ al terminar este capítulo con al menos %2$@ estrellas. Puedes avanzar y volver más tarde.";
+"story.forest.rescue.title" = "¡Teddy está en peligro!";
+"story.forest.rescue.body" = "El guardián mecánico bloqueó el camino de almohadas. Rex debe abrir el paso, escapar y llegar hasta Teddy.";
+"story.stage.2.7.ending" = "¡Teddy vuelve a estar junto a Rex! La campana nocturna señala las vías; deben llegar juntos a la estación.";
+"story.combat.fire" = "Bola de fuego";
+"story.combat.ammo" = "Brasas: %1$@/%2$@";
+"story.combat.hint" = "Recoge brasas en el camino. Rex dispara; salta sobre los juguetes mecánicos o desactívalos con fuego. Rompe cajas para conseguir recompensas.";
+"story.combat.refill" = "Si no tienes brasas, espera junto al mecanismo señalado para recargar una.";
+"story.combat.stomp" = "¡Salta encima!";
+"story.combat.enemyCount" = "Juguetes desactivados: %@";

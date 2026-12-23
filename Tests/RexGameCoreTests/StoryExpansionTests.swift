@@ -51,6 +51,7 @@ final class StoryExpansionTests: XCTestCase {
         var minimumJumps = Int.max
         var totalJumps = 0
         var ferryLandings = 0
+        var defeated = 0
         var count = 0
         for stage in StoryCampaign.levels {
             let route = stage.rooms
@@ -69,6 +70,7 @@ final class StoryExpansionTests: XCTestCase {
                     chapterSeconds += observed.game.elapsed
                     chapterJumps += observed.jumps
                     collectedOnRoute += observed.game.collectedButtonIndices.count
+                    defeated += observed.game.disabledEnemies.count
                     count += 1
                 } catch {
                     XCTFail("\(tag) \(error)")
@@ -91,6 +93,28 @@ final class StoryExpansionTests: XCTestCase {
         XCTAssertLessThan(slowest, 240)
         XCTAssertGreaterThanOrEqual(minimumJumps, 1)
         XCTAssertGreaterThanOrEqual(ferryLandings, 10)
+        XCTAssertGreaterThanOrEqual(defeated, 5)
+    }
+
+    func testMasteryChaptersCanActuallyEarnRequiredStarsThroughFixedStepRoutes() throws {
+        for milestone in StoryMilestone.allCases {
+            let stage = try XCTUnwrap(StoryCampaign.stage(milestone.earnedAfter))
+            var time = 0.0
+            var buttons = 0
+            for (i,room) in stage.rooms.enumerated() {
+                let player = try traverse(room, mastery: true)
+                XCTAssertEqual(player.game.phase,.finished)
+                if milestone.requiredStars == 3 {
+                    XCTAssertEqual(player.game.collectedButtonIndices.count,player.game.bonusButtons.count,
+                                   "Mastery chapter \(stage.id) room \(i+1)")
+                }
+                time += player.game.activePlayTime
+                buttons += player.game.collectedButtonIndices.count
+            }
+            let grade = stage.ratingRules.rate(activeTime:time,buttonsCollected:buttons)
+            print("Mastery \(milestone.rawValue): \(grade.stars) stars; \(buttons)/\(stage.ratingRules.totalButtons) buttons; \(time)s")
+            XCTAssertGreaterThanOrEqual(grade.stars,milestone.requiredStars)
+        }
     }
 
     func testMissedLaterJumpIsRecoverableAndEarlyRepairHasEscapeMargin() throws {
@@ -174,12 +198,13 @@ final class StoryExpansionTests: XCTestCase {
         var jumps = 0
         var ferries = 0
         var record = false
+        var mastery = false
         var trace: [[Int]] = []
         var terminal: Bool { game.phase == .lost || game.phase == .finished }
     }
 
-    private func traverse(_ room: StoryRoom, record: Bool = false) throws -> Player {
-        var player = Player(game: Adventure(level: room.level, challenge: room.challenge), record: record)
+    private func traverse(_ room: StoryRoom, record: Bool = false, mastery: Bool = false) throws -> Player {
+        var player = Player(game: Adventure(level: room.level, challenge: room.challenge), record: record, mastery: mastery)
         player.game.start()
         if room.challenge.isBridgeRepair {
             try completeChase(&player)
@@ -203,12 +228,14 @@ final class StoryExpansionTests: XCTestCase {
             }
         }.sorted { $0.x0 < $1.x0 }
         var bankIndex = 0
+        if player.mastery { try collectBankButtons(&player, bank:banks[0]) }
         if case .clues(let order) = room.challenge {
             for (index, marker) in order.enumerated() {
                 let bank = try containing(marker, banks)
                 try follow(&player, banks, from: &bankIndex, to: bank)
                 try walk(&player, to: marker.x)
-                guard player.game.completedTargets == index + 1 else { throw Failure("Clue not found in order", player.game) }
+                guard player.mastery ? player.game.completedTargets >= index + 1 : player.game.completedTargets == index + 1
+                else { throw Failure("Clue not found in order", player.game) }
             }
         }
         if case .switches(let order) = room.challenge {
@@ -250,6 +277,7 @@ final class StoryExpansionTests: XCTestCase {
                 // Interact alone cannot cheat the fire signal.
                 step(&player, interact: true)
                 XCTAssertEqual(player.game.completedTargets, index)
+                for _ in 0..<110 where player.game.fireAmmo == 0 { step(&player) }
                 step(&player, flame: true)
             } else {
                 try walk(&player, to: gate.position.x)
@@ -261,6 +289,14 @@ final class StoryExpansionTests: XCTestCase {
                 })
                 try land(&player, expected: shelf)
                 step(&player, interact: true)
+                if player.mastery {
+                    let underneath = player.game.bonusButtons.filter {
+                        $0.y == ground.y && abs($0.x-gate.position.x) < 80
+                    }
+                    try walk(&player,to:shelf.x1+18)
+                    try land(&player,expected:ground)
+                    for button in underneath { try walk(&player,to:button.x) }
+                }
             }
             guard player.game.completedTargets == index + 1 else {
                 throw Failure("Complementary skill did not activate gate", player.game)
@@ -344,6 +380,29 @@ final class StoryExpansionTests: XCTestCase {
                 try land(&player, expected: target)
             }
             index = next
+            if player.mastery { try collectBankButtons(&player, bank: banks[index]) }
+        }
+    }
+
+    private func collectBankButtons(_ player: inout Player, bank: Platform) throws {
+        let points = player.game.bonusButtons.enumerated().filter { i,p in
+            !player.game.collectedButtonIndices.contains(i) && p.x >= bank.x0+16 && p.x <= bank.x1-16
+        }.sorted { $0.element.y < $1.element.y }
+        for (i,point) in points where !player.game.collectedButtonIndices.contains(i) {
+            if point.y == bank.y {
+                try walk(&player,to:point.x)
+                continue
+            }
+            guard let shelf = player.game.level.terrain.first(where: {
+                $0.y == point.y && $0.x0 >= bank.x0 && $0.x1 <= bank.x1 &&
+                $0.x0 <= point.x && $0.x1 >= point.x
+            }) else { continue }
+            try walk(&player,to:point.x)
+            step(&player,jump:true)
+            try land(&player,expected:shelf)
+            let exit = shelf.x1+12 <= bank.x1-12 ? shelf.x1+12 : shelf.x0-12
+            try walk(&player,to:exit)
+            try land(&player,expected:bank)
         }
     }
 
@@ -412,6 +471,19 @@ final class StoryExpansionTests: XCTestCase {
         let direction = player.game.position.x < target ? 1.0 : -1.0
         for _ in 0..<1800 {
             if player.terminal || (player.game.position.x - target) * direction >= 0 { break }
+            let closeToy = player.game.level.enemies.enumerated().first { i,e in
+                let p=e.position(at:player.game.elapsed)
+                let ahead=(p.x-player.game.position.x)*direction
+                return !player.game.disabledEnemies.contains(i) && player.game.grounded &&
+                    abs(e.groundY-player.game.position.y)<5 && ahead > 43 && ahead < 75 &&
+                    (target-p.x)*direction >= -10
+            }
+            if let (_,enemy) = closeToy {
+                let p=enemy.position(at:player.game.elapsed)
+                let aimReady=player.game.fireAmmo>0 && player.game.fireCooldownRemaining<=0 &&
+                    p.y <= player.game.position.y+21
+                if !aimReady && player.game.facing == direction { step(&player); continue }
+            }
             step(&player, direction: direction)
         }
         guard player.game.phase != .lost, player.game.phase == .finished
@@ -442,7 +514,17 @@ final class StoryExpansionTests: XCTestCase {
                 player.trace.append(sample)
             }
         }
-        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact, swapHero: swapHero, flame: flame))
+        let facing = direction == 0 ? player.game.facing : direction
+        let autoFire = !player.record && player.game.activeHero == .rex && player.game.grounded &&
+            player.game.fireAmmo > 0 && player.game.fireCooldownRemaining <= 0 &&
+            player.game.level.enemies.enumerated().contains { i,enemy in
+                let p=enemy.position(at:player.game.elapsed)
+                let ahead=(p.x-player.game.position.x)*facing
+                return !player.game.disabledEnemies.contains(i) && ahead >= 25 && ahead <= 140 &&
+                    abs(enemy.groundY-player.game.position.y)<5 && p.y <= player.game.position.y+21 && p.y+ClockworkEnemy.height>=player.game.position.y+27
+            }
+        player.game.step(tick, input: Controls(direction: direction, jump: jump, interact: interact,
+                                              swapHero: swapHero, flame: flame || autoFire))
     }
 }
 
@@ -476,7 +558,7 @@ final class StorefrontFixtureTests: XCTestCase {
             XCTAssertTrue(save.isValid)
             checkpoints[id.saveKey] = save
         }
-        XCTAssertEqual(checkpoints.count, 7)
+        XCTAssertEqual(checkpoints.count, 8)
         let first = StoryCampaign.first.id
         let checkpointData = try JSONEncoder().encode(Envelope(records: checkpoints, latest: first))
         let progress = Dictionary(uniqueKeysWithValues: StoryCampaign.levels.map { ($0.id.saveKey, ["stars": 1]) })
