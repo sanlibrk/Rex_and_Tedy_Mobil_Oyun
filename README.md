@@ -39,3 +39,9 @@ Swift ile yazılan oyun kuralları, SpriteKit sahnelerinden ayrı tutulur. Çeki
 ## English
 
 **Rex and Teddy 1: The Lost Button** is a landscape 2D platformer for iPhone and iPad, developed by Burak Şanlı. Follow Teddy’s trail through a 30-level story campaign, then play as either character in Endless Run. Both modes work offline without an account. The free, ad-free first build was submitted to App Review on December 12, 2026.
+
+## Teknik sunum · Build 5
+
+[15 slaytlık PDF sunumu](docs/academic/Rex_Teddy_Teknik_Sunum.pdf) · [Kaynak ve test kanıtları](docs/academic/README.md)
+
+Bu sunum 24 Aralık 2026 itibarıyla teslim edilen Build 5 test adayını belgeler. Ana daldaki ilk sürümün tarihsel bilgilerini değiştirmez. Fiziksel kullanıcı kabulü bekleniyor; aday Apple incelemesine gönderilmedi.
