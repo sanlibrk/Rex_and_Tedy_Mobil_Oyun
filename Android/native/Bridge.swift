@@ -303,6 +303,9 @@ private final class Engine {
         j["relay"] = c.relayGates.map{["p":point($0.position),"hero":$0.hero.rawValue,"fire":$0.requiresFlame] as JSON}
         j["cargo"] = game.cargoPositions.map(point)
         j["cargoCompleted"] = Array(game.cargoCompleted).sorted()
+        j["guardian"] = c.isGuardian
+        j["expectedHero"] = game.expectedRelayHero?.rawValue ?? ""
+        j["ferry"] = game.rodeMovingSupport
         j["sentry"] = c.sentryLanes.map{["start":$0.start,"end":$0.end,"signal":string($0.signal(at:game.elapsed)),"height":$0.bypassHeight ?? 190] as JSON}
         j["enemies"] = l.enemies.enumerated().filter{!game.disabledEnemies.contains($0.offset)}.map{["p":point($0.element.position(at:game.elapsed)),"kind":$0.element.kind.rawValue,"warning":$0.element.winding(at:game.elapsed)] as JSON}
         j["cells"] = l.firePickups.enumerated().filter{!game.collectedFirePickupIndices.contains($0.offset)}.map{point($0.element)}

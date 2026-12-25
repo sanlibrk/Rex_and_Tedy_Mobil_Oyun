@@ -35,6 +35,21 @@ public final class EngineInstrumentation extends Instrumentation {
             check(call("checkpoint",0).getInt("hearts")==2,"life kept after retry");
             MainActivity.invoke("init",location,0,0,0,0);
             check(call("resume",0).getInt("hearts")==2,"life persists after native reinitialization");
+            call("begin",0);
+            advance(245,0);advance(354,4);waitTicks(50);advance(526,4);waitTicks(50);advance(822,0);tick(0,8);
+            advance(1388,0);advance(1650,4);advance(1763,0);advance(2020,4);advance(2300,0);
+            waitTicks(35);JSONObject next=tick(0,0);
+            check(next.getInt("room")==2 && next.getInt("hearts")==2 && next.getString("phase").equals("intro"),"real rescue completed and next checkpoint protected");
+            MainActivity.invoke("init",location,0,0,0,0);
+            JSONObject resumed=call("resume",0);check(resumed.getInt("room")==2&&resumed.getInt("hearts")==2,"banked room and hearts survive app relaunch");
+            call("restart",0);
+            for(int expected=2;expected>=0;expected--){
+                call("begin",0);
+                advance(245,0);advance(354,4);waitTicks(50);advance(526,4);waitTicks(50);advance(822,0);tick(0,8);
+                waitTicks(230);check(tick(0,0).getInt("hearts")==expected,"heart countdown");
+                call("retry",0);
+            }
+            check(call("checkpoint",0).getInt("room")==1&&call("checkpoint",0).getInt("hearts")==3,"all three lives lost restarts whole chapter");
             JSONObject e=call("endless",0);check(e.getString("phase").equals("ready"),"endless readiness");
             call("begin",0);
             for(int i=0;i<1500;i++){e=tick(0,0);if(e.getString("phase").equals("finished"))break;}

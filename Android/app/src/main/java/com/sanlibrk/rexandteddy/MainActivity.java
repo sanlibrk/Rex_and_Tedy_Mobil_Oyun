@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     }
     GradientDrawable bg(int color,float radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     Button button(String title,Runnable action){
-        Button b=new Button(this);b.setText(title);b.setTextColor(WHITE);b.setTextSize(14);b.setAllCaps(false);
+        Button b=new Button(this);b.setText(title);b.setTextColor(WHITE);b.setTextSize(14);b.setAllCaps(false);b.setMaxLines(3);
         b.setPadding(dp(12),dp(6),dp(12),dp(6)); b.setBackground(bg(BLUE,13));b.setMinHeight(dp(42));b.setStateListAnimator(null);
         b.setOnClickListener(v->action.run());return b;
     }
@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
         scroll.addView(main);int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(30),dp(570));root.addView(scroll,new FrameLayout.LayoutParams(width,-1,Gravity.CENTER));audio.refresh();
     }
     void soundDialog(){boolean[] checks={prefs.getBoolean("music",true),prefs.getBoolean("effects",true)};
-        new AlertDialog.Builder(this).setTitle(L("audio.title")).setMultiChoiceItems(new String[]{L("audio.musicOn").replace(": "+L("pause.soundOn"),""),L("audio.effectsOn")},checks,(d,which,checked)->{prefs.edit().putBoolean(which==0?"music":"effects",checked).apply();audio.refresh();}).setPositiveButton(L("privacy.close"),null).show();}
+        new AlertDialog.Builder(this).setTitle(L("audio.title")).setMultiChoiceItems(new String[]{L("audio.musicOn"),L("audio.effectsOn")},checks,(d,which,checked)->{prefs.edit().putBoolean(which==0?"music":"effects",checked).apply();audio.refresh();}).setPositiveButton(L("privacy.close"),null).show();}
     void showStory(){
         screen="story";catalog=invoke("catalog","",0,0,0,0);background("main-menu.jpg");
         ScrollView sc=new ScrollView(this);LinearLayout main=column();append(main,text(L("mode.story"),25,GOLD,true));append(main,text(L("story.journey.pick"),14,WHITE,false));append(main,button(L("mode.home"),()->showMenu()));
@@ -201,9 +201,9 @@ public final class MainActivity extends Activity {
         void close(){stopMusic();pool.release();}
     }
     final class GameView extends View {
-        JSONObject state; Canvas c;Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);float scale,offset,floor,W,H;long visual=0,eventUntil=0;int eventSeen=-1;String feedback="";float flashX,flashY;boolean endless=false;
+        JSONObject state; Canvas c;Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);float scale,offset,floor,W,H;long visual=0,eventUntil=0;int eventSeen=-1;String feedback="";float flashX,flashY;JSONArray displayedShot;boolean endless=false;
         GameView(Context context){super(context);setFocusable(true);}
-        void feedback(String event,JSONObject s){if(event.equals("death")||event.equals("respawn")||event.equals("damage")||event.equals("fire")||event.equals("finished")||event.equals("completed")){feedback=event;eventUntil=SystemClock.uptimeMillis()+420;JSONArray p=s.optJSONArray("impact");if(p==null||p.length()<2)p=s.optJSONArray("pos");flashX=(float)px(p,0);flashY=(float)px(p,1);}}
+        void feedback(String event,JSONObject s){if(event.equals("death")||event.equals("respawn")||event.equals("damage")||event.equals("fire")||event.equals("finished")||event.equals("completed")){feedback=event;eventUntil=SystemClock.uptimeMillis()+420;if(event.equals("fire"))displayedShot=s.optJSONArray("shot");JSONArray p=s.optJSONArray("impact");if(p==null||p.length()<2)p=s.optJSONArray("pos");flashX=(float)px(p,0);flashY=(float)px(p,1);}}
         double px(JSONArray p,int i){return p==null?0:p.optDouble(i,0);}
         float x(double x){return (float)(x-offset)*scale;}
         float y(double y){return floor-(float)y*scale;}
@@ -242,8 +242,9 @@ public final class MainActivity extends Activity {
                 array("bonus",p->diamond(p,0xFFE7B85D));array("cells",p->marker(p,"🔥",0xFFBD6954));
                 JSONArray sentry=arr("sentry");for(int i=0;i<sentry.length();i++){JSONObject s=sentry.optJSONObject(i);String sig=s.optString("signal");int co=sig.equals("danger")?0x88E65E52:sig.equals("warning")?0x77DEB34A:0x4459BC8A;
                     rect(s.optDouble("start"),30,s.optDouble("end"),s.optDouble("height"),co);label(sig.equals("safe")?"→":sig.equals("warning")?"!":"×",x((s.optDouble("start")+s.optDouble("end"))/2),y(s.optDouble("height")+15),21*scale,GOLD);}
-                JSONArray relay=arr("relay"),targets=arr("targets");int done=state.optInt("targetDone");for(int i=0;i<targets.length();i++){JSONArray p=targets.optJSONArray(i);JSONObject rel=relay.optJSONObject(i);String glyph=i<done?"✓":rel!=null?(rel.optBoolean("fire")?"🔥":rel.optString("hero").equals("teddy")?"T":"R"):""+(i+1);marker(p,glyph,i<done?0xFF4F9A75:0xFF556784);}
-                array("cargo",p->{double a=px(p,0),b0=px(p,1);rect(a-17,b0,a+17,b0+35,0xFFAF7B50);label("▦",x(a),y(b0+10),18*scale,GOLD);});
+                JSONArray relay=arr("relay"),targets=arr("targets");int done=state.optInt("targetDone");JSONArray cargoDone=arr("cargoCompleted");for(int i=0;i<targets.length();i++){JSONArray p=targets.optJSONArray(i);JSONObject rel=relay.optJSONObject(i);boolean completed=i<done||cargoDone.toString().matches(".*\\b"+i+"\\b.*");String glyph=completed?"✓":rel!=null?(rel.optBoolean("fire")?"🔥":rel.optString("hero").equals("teddy")?"T":"R"):""+(i+1);marker(p,glyph,completed?0xFF4F9A75:0xFF556784);}
+                if(state.optBoolean("guardian")&&sentry.length()>0){JSONObject zoneObj=sentry.optJSONObject(Math.min(done,sentry.length()-1));double gx=(zoneObj.optDouble("start")+zoneObj.optDouble("end"))/2, gy=218+Math.sin(state.optDouble("elapsed")*2.2)*7;circle(gx,gy,27,0xFF67738C);circle(gx,gy,16,0xFF25364A);circle(gx,gy,9,zoneObj.optString("signal").equals("danger")?0xFFFF9D8A:0xFFF6D48C);}
+                JSONArray cargo=arr("cargo");for(int i=0;i<cargo.length();i++){JSONArray p=cargo.optJSONArray(i);double a=px(p,0),b0=px(p,1);rect(a-17,b0,a+17,b0+35,0xFFAF7B50);label(String.valueOf(i+1),x(a),y(b0+10),18*scale,GOLD);}
                 JSONArray enemies=arr("enemies");for(int i=0;i<enemies.length();i++){JSONObject e=enemies.optJSONObject(i);JSONArray p=e.optJSONArray("p");double a=px(p,0),b0=px(p,1);rect(a-15,b0,a+15,b0+34,e.optBoolean("warning")?0xFFE8C679:0xFF976359);label("⚙",x(a),y(b0+9),18*scale,WHITE);}
                 JSONArray props=arr("props");for(int i=0;i<props.length();i++){JSONObject p=props.optJSONObject(i);JSONArray pt=p.optJSONArray("p");if(p.optString("kind").equals("lamp"))marker(pt,p.optBoolean("lit")?"✓":"◈",p.optBoolean("lit")?0xFFB5A84B:0xFF657D9A);else{double a=px(pt,0),b0=px(pt,1);rect(a-19,b0-18,a+19,b0+18,0xFFB78D64);label("▦",x(a),y(b0-5),20*scale,GOLD);}}
                 JSONArray drops=arr("drops");for(int i=0;i<drops.length();i++){JSONObject q=drops.optJSONObject(i);marker(q.optJSONArray("p"),q.optString("kind").equals("ember")?"🔥":q.optString("kind").equals("shield")?"⬡":"↟",0xFF459596);}
@@ -259,7 +260,7 @@ public final class MainActivity extends Activity {
             if(visual<eventUntil && feedback.equals("respawn"))opacity=1-.6f*(eventUntil-visual)/420f;
             if(state.optBoolean("shield"))circle(sx,sy+30,34,0x3341D7DA);
             hero(state.optString("hero","rex"),sx,sy,state.optBoolean("grounded"),alive&&(endless||held!=0||state.optBoolean("chase")),state.optDouble("facing",1),opacity);
-            if(visual<eventUntil){float remaining=(eventUntil-visual)/420f;if(feedback.equals("fire")){JSONArray shot=state.optJSONArray("shot");if(shot!=null&&shot.length()==2){JSONArray origin=shot.optJSONArray(0),tip=shot.optJSONArray(1);fill(0xFFFDD36B);paint.setStrokeWidth(8*scale);c.drawLine(x(px(origin,0)),y(px(origin,1)),x(px(tip,0)),y(px(tip,1)),paint);}}
+            if(visual<eventUntil){float remaining=(eventUntil-visual)/420f;if(feedback.equals("fire")){JSONArray shot=displayedShot;if(shot!=null&&shot.length()==2){JSONArray origin=shot.optJSONArray(0),tip=shot.optJSONArray(1);fill(0xFFFDD36B);paint.setStrokeWidth(8*scale);c.drawLine(x(px(origin,0)),y(px(origin,1)),x(px(tip,0)),y(px(tip,1)),paint);}}
                 else{circle(flashX,flashY+25,(1-remaining)*40+10,feedback.equals("death")||feedback.equals("damage")?0x80DE7056:0x808DE0B8);label(feedback.equals("death")?"!":feedback.equals("respawn")?"↟":"✓",x(flashX),y(flashY+85),23*scale,GOLD);}}
         }
     }

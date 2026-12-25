@@ -21,6 +21,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
@@ -39,6 +40,7 @@ jobs:
           swift sdk install "https://download.swift.org/swift-6.4.4-release/android-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_android.artifactbundle.tar.gz" --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           curl --retry 3 -fL https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o /tmp/ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  /tmp/ndk.zip" | sha1sum -c -
           unzip -q /tmp/ndk.zip -d "$RUNNER_TEMP"
           rm /tmp/ndk.zip
           echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r30" >> "$GITHUB_ENV"
@@ -74,6 +76,8 @@ jobs:
             adb pull /sdcard/rex-menu.xml Android/test-output/menu.xml
             grep -q 'Rex and Teddy' Android/test-output/menu.xml
             adb exec-out screencap -p > Android/test-output/menu.png
+            python3 Android/scripts/emulator_ui.py | tee Android/test-output/ui.txt
+            grep -q "native UI story controls" Android/test-output/ui.txt
             adb logcat -d -s AndroidRuntime:E > Android/test-output/runtime.txt
             if grep -q 'FATAL EXCEPTION' Android/test-output/runtime.txt; then cat Android/test-output/runtime.txt; exit 1; fi
       - name: Upload APK after all checks
