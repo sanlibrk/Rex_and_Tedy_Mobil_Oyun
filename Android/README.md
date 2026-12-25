@@ -31,7 +31,7 @@ APK indirilen konuma göre dosya yolunu düzelt. Debug imzalı APK yalnızca yer
 
 ## Kaynaktan derleme
 
-Linux/WSL üzerinde Swift 6.4.4, [eşleşen Android Swift SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html), NDK r30, Java 17, Gradle 8.11.1, Android SDK35 ve Python3 gerekir:
+Linux/WSL üzerinde Swift 6.4.4, [eşleşen Android Swift SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html), NDK r30, Java 17, Gradle 8.11.1, Android SDK36 ve Python3 gerekir:
 
 ```sh
 git clone --depth 1 --branch android/build5-port https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun.git
@@ -46,3 +46,14 @@ gradle :app:assembleDebug
 Android APK'de Swift JNI kütüphanesi zorunludur; motorun çalışmadığı bir sahte/basit önizleme yolu yoktur.
 İş akışı önce orijinal motor testlerini, ardından gerçek Android emülatöründe JNI giriş/oda/can/rekor kontrollerini ve ana ekran açılışını denetler.
 Android cihaz onayı, bütün bölüm rotalarının manuel oynanması, ekran ölçüleri ve ses kontrolü ayrıca gereklidir.
+
+## Google Play için sonraki adım (yayın yapılmadı)
+
+- Yeni uygulama için [Android 16 / API 36 hedefi](https://support.google.com/googleplay/android-developer/answer/11926878) ve arm64-v8a derlemesi hazırlanır; x86_64 aynı APK içerisinde Windows emülatörüne yönelik tutulur.
+- [16 KB sayfa boyutu](https://developer.android.com/guide/practices/page-sizes) uyumu için NDK r30, link aşamasında 16 KB hizalama ve her yerel kütüphane üzerinde ELF LOAD kontrolü, APK zipalign denetimi uygulanır.
+- `gradle :app:bundleRelease` kimlik bilgisi içermeyen **imzasız** AAB hazırlık paketini üretir. Apple sürümünden bağımsızdır; Play Console hesabına gönderilmez.
+- Gerçek ARM Android cihazında ve 16 KB çalışma ortamında davranış testleri, varsayılan sistem dili, aile/yaş değerlendirmesi, gizlilik ve veri güvenliği beyanı, yayın imzası ve mağaza incelemesi daha sonra ayrıca tamamlanır. Yalnız ELF hizalaması çalıştırma testi yerine geçmez.
+
+## Akıcılık ve kaynak kullanımı
+
+Doğrudan 60 Hz Swift simülasyonu; Android Canvas yalnızca çizim yapar. Bölüm haritası ve yıldız kuralı tek sefer hazırlanır, sürekli yeniden üretilmez; HUD yazıları yalnızca değiştiğinde Android görünümüne uygulanır. Çizim sırasında statik yazı tipi ve dikdörtgen nesnesi tekrar kullanılır. Test akışında gerçek Android `gfxinfo` kare zamanlaması kaydedilir. Emülatör sonuçları gerçek cihaz performansının garantisi değildir.

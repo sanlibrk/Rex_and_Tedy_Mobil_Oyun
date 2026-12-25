@@ -21,7 +21,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
@@ -38,7 +37,14 @@ jobs:
           echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
           swift --version
           swift sdk install "https://download.swift.org/swift-6.4.4-release/android-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_android.artifactbundle.tar.gz" --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          echo "$(dirname "$sdkmanager")" >> "$GITHUB_PATH"
+          echo "$sdk_root/platform-tools" >> "$GITHUB_PATH"
+          "$sdkmanager" --install "platforms;android-36" "build-tools;36.0.0"
           curl --retry 3 -fL https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o /tmp/ndk.zip
           echo "5107f898313790e449e87eee2183d9a20602dee9  /tmp/ndk.zip" | sha1sum -c -
           unzip -q /tmp/ndk.zip -d "$RUNNER_TEMP"
@@ -50,7 +56,20 @@ jobs:
         run: Android/scripts/build_native.sh x86_64 arm64-v8a
       - name: Package actual Android APK and instrumented tests
         working-directory: Android
-        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease
+      - name: Verify 16KiB APK alignment and AAB ABI content
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 Android/app/build/outputs/apk/debug/app-debug.apk
+          python3 - <<'PY'
+          import zipfile
+          path="Android/app/build/outputs/bundle/release/app-release.aab"
+          with zipfile.ZipFile(path) as z:
+              for abi in ["arm64-v8a","x86_64"]:
+                  for lib in ["libRexBridge.so","librexjni.so"]:
+                      assert f"base/lib/{abi}/{lib}" in z.namelist()
+              assert z.testzip() is None
+          print("Unsigned AAB has both actual native core ABIs.")
+          PY
       - name: Enable KVM emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -59,7 +78,7 @@ jobs:
       - name: Run Android app and actual JNI tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -86,6 +105,11 @@ jobs:
           name: RexAndTeddy-Android-0.1.0-5
           path: Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Upload unsigned Play preparation bundle (not submitted)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RexAndTeddy-Android-unsigned-aab
+          path: Android/app/build/outputs/bundle/release/app-release.aab
       - name: Upload evidence
         uses: actions/upload-artifact@v4
         if: always()

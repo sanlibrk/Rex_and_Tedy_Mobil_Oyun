@@ -1,11 +1,11 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.sanlibrk.rexandteddy'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.sanlibrk.rexandteddy'
         minSdk 28
-        targetSdk 35
+        targetSdk 36
         versionCode 5
         versionName '0.1.0'
         testInstrumentationRunner 'com.sanlibrk.rexandteddy.EngineInstrumentation'
@@ -15,7 +15,7 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     androidResources { noCompress += ['wav'] }
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging { jniLibs { useLegacyPackaging = false } }
 }
 tasks.register('prepareProductAssets', Exec) {
     workingDir rootProject.projectDir

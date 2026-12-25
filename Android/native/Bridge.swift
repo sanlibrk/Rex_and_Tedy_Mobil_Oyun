@@ -18,6 +18,11 @@ private final class Engine {
     var bestStore: EndlessRecordStore
     var stage: StoryStage?
     var room = 0
+    // Compute the chapter catalog/rating once. StoryStage.rooms constructs
+    // authored room values on demand; per-frame recomputation is unnecessary.
+    var cachedRoomCount = 0
+    var cachedRules = StoryRatingRules(totalButtons:0,threeStarTimeLimit:1,twoStarTimeLimit:1)
+    var staticScene:JSON=[:]
     var bankButtons = 0
     var bankEnemies = 0
     var bankTime = 0.0
@@ -77,7 +82,7 @@ private final class Engine {
         return ["stages":levels,"records":record,"resume":resume,"abilities":progress.earnedAbilities.map(\.rawValue).sorted()]
     }
     func configure(_ s:StoryStage,resume:Bool) {
-        stage=s; endless=nil; best=nil; result=nil; nextCheck=nil
+        stage=s; endless=nil; best=nil; result=nil; nextCheck=nil; cachedRoomCount=s.rooms.count;cachedRules=s.ratingRules
         resetTotals()
         let c = resume ? checkpointStore.load(for:s.id) : nil
         resumedExhausted = c?.remainingHearts == 0
@@ -97,6 +102,21 @@ private final class Engine {
         guard let stage, let a=stage.adventure(roomIndex:room,progress:progress) else { return }
         game=a; arrival=0; nextCheck=nil; accumulator=0; tapState=0; heldState=0
         props()
+        // Static room geometry is built a single time per room; dynamic
+        // platforms, collisions, targets and power state remain authoritative
+        // Swift values and are updated in every native simulation tick.
+        staticScene=[
+            "stage":id(stage), "stageKey":stage.titleKey,
+            "world":stage.id.world.rawValue,"room":room+1,"roomCount":cachedRoomCount,
+            "terrain":game.level.terrain.map(plat),"bridge":plat(game.level.bridge),
+            "spawn":point(game.level.spawn),"end":point(game.level.destination),
+            "button":point(game.level.button),"plank":point(game.level.plank),
+            "repair":point(game.level.repair),"targets":game.challenge.targets.map(point),
+            "totalButtons":cachedRules.totalButtons,"far":game.level.farEdge,
+            "minButtons":cachedRules.minimumButtonsForOneStar,
+            "rescue":stage.isTeddyRescueRoom(room),"guardian":game.challenge.isGuardian,
+            "ending":stage.completionStoryKey ?? "story.cleared"
+        ]
     }
     func props() {
         required=[]
@@ -247,12 +267,12 @@ private final class Engine {
             tapState=0; accumulator -= step
             if game.phase == .finished {
                 arrival=0.48
-                if room+1<stage.rooms.count {
+                if room+1<cachedRoomCount {
                     nextCheck=ChapterCheckpoint.advancing(stage:stage,roomIndex:room,bankedButtons:bankButtons,bankedEnemies:bankEnemies,bankedActiveTime:bankTime,finished:game,hearts:hearts,spent:reserves.spent)
                     if let c=nextCheck {checkpointStore.save(c);save()}
                     mark("completed")
                 } else {
-                    let r=stage.ratingRules.rate(activeTime:bankTime+game.activePlayTime,buttonsCollected:bankButtons+game.collectedButtonIndices.count)
+                    let r=cachedRules.rate(activeTime:bankTime+game.activePlayTime,buttonsCollected:bankButtons+game.collectedButtonIndices.count)
                     result=r; _=progress.record(r,for:stage.id);progressStore.save(progress)
                     checkpointStore.clear(for:stage.id);save();mark("finished")
                 }
@@ -274,36 +294,22 @@ private final class Engine {
         }
         guard let stage else{return list().merging(common){_,b in b}}
         let l=game.level, c=game.challenge
-        var j:JSON=[:]
+        var j:JSON=staticScene
         j["mode"] = "story"
-        j["stage"] = id(stage)
-        j["stageKey"] = stage.titleKey
-        j["world"] = stage.id.world.rawValue
-        j["room"] = room+1
-        j["roomCount"] = stage.rooms.count
         j["phase"] = string(game.phase)
         j["pos"] = point(game.position)
         j["hero"] = game.activeHero.rawValue
         j["facing"] = game.facing
         j["grounded"] = game.grounded
         j["elapsed"] = game.elapsed
-        j["terrain"] = l.terrain.map(plat)
         j["moving"] = l.movingTerrain.map{plat($0.platform(at:game.elapsed))}
-        j["bridge"] = plat(l.bridge)
         j["bridgeOpen"] = game.crossingOpen
         j["bridgeRoom"] = c.isBridgeRepair
-        j["spawn"] = point(l.spawn)
-        j["end"] = point(l.destination)
-        j["button"] = point(l.button)
-        j["plank"] = point(l.plank)
-        j["repair"] = point(l.repair)
         j["bonus"] = game.bonusButtons.enumerated().filter{!game.collectedButtonIndices.contains($0.offset)}.map{point($0.element)}
-        j["targets"] = c.targets.map(point)
         j["targetDone"] = game.completedTargets
         j["relay"] = c.relayGates.map{["p":point($0.position),"hero":$0.hero.rawValue,"fire":$0.requiresFlame] as JSON}
         j["cargo"] = game.cargoPositions.map(point)
         j["cargoCompleted"] = Array(game.cargoCompleted).sorted()
-        j["guardian"] = c.isGuardian
         j["expectedHero"] = game.expectedRelayHero?.rawValue ?? ""
         j["ferry"] = game.rodeMovingSupport
         j["sentry"] = c.sentryLanes.map{["start":$0.start,"end":$0.end,"signal":string($0.signal(at:game.elapsed)),"height":$0.bypassHeight ?? 190] as JSON}
@@ -314,7 +320,6 @@ private final class Engine {
         j["hearts"] = hearts.remaining
         j["ammo"] = game.fireAmmo
         j["buttons"] = bankButtons+game.collectedButtonIndices.count
-        j["totalButtons"] = stage.ratingRules.totalButtons
         j["time"] = bankTime+game.activePlayTime
         j["disabled"] = bankEnemies+game.disabledEnemies.count
         j["airJump"] = power.airJumpRemaining>0 || reserves.canUse(.moonLeap)
@@ -325,16 +330,12 @@ private final class Engine {
         j["intro"] = c.introKey ?? stage.titleKey+".intro"
         j["hint"] = c.hintKey ?? (game.phase == .findButton ? "hint.button":game.phase == .findPlank ? "hint.plank":game.phase == .repairBridge ? "hint.repair":"hint.escape")
         j["interaction"] = c.interactionTitleKey ?? stage.objective.interactionTitleKey
-        j["rescue"] = stage.isTeddyRescueRoom(room)
         j["collapse"] = game.collapseX
         j["chase"] = game.isChaseMotorActive
         j["motor"] = game.chaseMotorFront.map(point) ?? []
-        j["far"] = l.farEdge
         j["arrival"] = arrival
         j["refill"] = game.requiredFireRefillPoint.map(point) ?? []
         j["refillProgress"] = game.currentFireRefillProgress
-        j["minButtons"] = stage.ratingRules.minimumButtonsForOneStar
-        j["ending"] = stage.completionStoryKey ?? "story.cleared"
         if let shot { j["shot"]=[point(shot.origin),point(shot.end)] }
         if let result {j["stars"]=result.stars}
         return common.merging(j){_,b in b}

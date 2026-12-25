@@ -20,3 +20,10 @@ while queue:
         if candidate is None:raise RuntimeError(f"{p.name}: missing {dep} for {triple}")
         shutil.copyfile(candidate,out/dep);queue.append(out/dep)
 print("Native dependencies verified:",triple,sorted(seen))
+
+# Android Play requires every 64-bit native LOAD segment to be 16 KiB aligned.
+for so in sorted(out.glob("*.so")):
+    rows=subprocess.check_output([readelf,"-lW",str(so)],text=True).splitlines()
+    align=[int(r.split()[-1],16) for r in rows if r.strip().startswith("LOAD ")]
+    if not align or min(align)<16384: raise RuntimeError(f"{so.name}: non-16KiB LOAD alignment {align}")
+    print(f"ELF page alignment {so.name}: min={min(align)}")

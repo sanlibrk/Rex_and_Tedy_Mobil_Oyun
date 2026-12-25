@@ -25,7 +25,7 @@ for abi in "${@:-x86_64}"; do
     *) echo "Unsupported ABI: $abi"; exit 1;;
   esac
   # Dynamic bridge library statically embeds the Swift runtime and core.
-  swift build --package-path "$pkg" -c release --product RexBridge --swift-sdk "$SWIFT_ANDROID_SDK" --triple "$triple-unknown-linux-android28" --static-swift-stdlib
+  swift build --package-path "$pkg" -c release --product RexBridge --swift-sdk "$SWIFT_ANDROID_SDK" --triple "$triple-unknown-linux-android28" --static-swift-stdlib -Xlinker -z -Xlinker max-page-size=16384
   bin=$(swift build --package-path "$pkg" -c release --swift-sdk "$SWIFT_ANDROID_SDK" --triple "$triple-unknown-linux-android28" --static-swift-stdlib --show-bin-path)
   out="$here/app/src/main/jniLibs/$abi"
   mkdir -p "$out"

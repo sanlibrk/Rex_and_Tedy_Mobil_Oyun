@@ -138,7 +138,7 @@ public final class MainActivity extends Activity {
         LinearLayout top=column();top.setPadding(dp(6),dp(4),dp(6),dp(4));top.setBackground(bg(0xD90C1421,13));hud=text("",15,GOLD,true);hint=text("",12,WHITE,false);hint.setMaxLines(2);append(top,hud);append(top,hint);FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(160),dp(530)),-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);hp.topMargin=dp(7);overlay.addView(top,hp);
         controls=new FrameLayout(this);overlay.addView(controls,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout left=new LinearLayout(this);left.addView(control("←",L("control.left"),LEFT));left.addView(control("→",L("control.right"),RIGHT));FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.LEFT);lp.setMargins(dp(12),0,0,dp(10));controls.addView(left,lp);
-        LinearLayout right=new LinearLayout(this);swapButton=control("↔",L("story.room.relay.swap"),SWAP);fireButton=control("🔥",L("story.combat.fire"),FIRE);interactButton=control("⚙",L("control.repair"),INTERACT);skillButton=control("↓ / ✦",L("endless.skill"),INTERACT);Button jump=control("↑",L("control.jump"),JUMP);right.addView(swapButton);right.addView(fireButton);right.addView(interactButton);right.addView(skillButton);right.addView(jump);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT);rp.setMargins(0,0,dp(12),dp(10));controls.addView(right,rp);
+        LinearLayout right=new LinearLayout(this);swapButton=control("↔",L("story.room.relay.swap"),SWAP);fireButton=control("🔥",L("story.combat.fire"),FIRE);interactButton=control("⚙",L("control.repair"),INTERACT);interactButton.setTextSize(11);skillButton=control("↓ / ✦",L("endless.skill"),INTERACT);Button jump=control("↑",L("control.jump"),JUMP);right.addView(swapButton);right.addView(fireButton);right.addView(interactButton);right.addView(skillButton);right.addView(jump);FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.RIGHT);rp.setMargins(0,0,dp(12),dp(10));controls.addView(right,rp);
         updateGame(snapshot);
     }
     Button control(String title,String desc,int mask){Button b=button(title,()->{});b.setContentDescription(desc);b.setTextSize(17);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(62),dp(56));p.setMargins(dp(4),0,dp(4),0);b.setLayoutParams(p);b.setOnTouchListener((v,e)->{
@@ -149,18 +149,19 @@ public final class MainActivity extends Activity {
         }
     });return b;}
     void startCommand(String command){held=taps=0;snapshot=invoke(command,"",0,0,0,0);renderedPhase="";clearPanel();updateGame(snapshot);audio.refresh();}
+    void textIfChanged(TextView view,String value){if(!value.contentEquals(view.getText()))view.setText(value);}
     void updateGame(JSONObject s){
         if(s==null || !inGame)return;world.state=s;world.invalidate();
         String mode=s.optString("mode"),phase=s.optString("phase");
         boolean endless=mode.equals("endless");boolean active=endless?phase.equals("running"):!(phase.equals("intro")||phase.equals("lost")||phase.equals("finished"));
         JSONArray events=s.optJSONArray("events");if(events!=null && s.optInt("serial")!=world.eventSeen){world.eventSeen=s.optInt("serial");for(int i=0;i<events.length();i++){String ev=events.optString(i);audio.cue(ev);world.feedback(ev,s);}}
-        hud.setText(endless?F("endless.points",s.optInt("points"))+"  ·  "+repeat("♥",s.optInt("hearts"))+"  ◆"+s.optInt("energy")+"/8  ×"+s.optInt("multiplier"):
+        textIfChanged(hud,endless?F("endless.points",s.optInt("points"))+"  ·  "+repeat("♥",s.optInt("hearts"))+"  ◆"+s.optInt("energy")+"/8  ×"+s.optInt("multiplier"):
             F("story.room.number",s.optInt("room"),s.optInt("roomCount"))+" · "+repeat("♥",s.optInt("hearts"))+" · ◆"+s.optInt("buttons")+"/"+s.optInt("totalButtons")+" · "+F("story.combat.ammo",s.optInt("ammo"),4)+" · "+(int)s.optDouble("time")+"s");
-        hint.setText(endless?(s.optDouble("distance")>0?F("endless.distance.v2",(int)(s.optDouble("distance")/100)):L("mode.endless")):L(s.optString("hint")));
+        textIfChanged(hint,endless?(s.optDouble("distance")>0?F("endless.distance.v2",(int)(s.optDouble("distance")/100)):L("mode.endless")):L(s.optString("hint")));
         controls.setVisibility(active && !paused?View.VISIBLE:View.GONE);
         View left=controls.getChildAt(0);left.setVisibility(endless?View.GONE:View.VISIBLE);
         swapButton.setVisibility(!endless&&s.optBoolean("swap")?View.VISIBLE:View.GONE);fireButton.setVisibility(!endless?View.VISIBLE:View.GONE);interactButton.setVisibility(!endless?View.VISIBLE:View.GONE);
-        interactButton.setText(L(s.optString("interaction")));interactButton.setTextSize(11);skillButton.setVisibility(endless?View.VISIBLE:View.GONE);skillButton.setAlpha(s.optBoolean("skill")?1f:.5f);
+        textIfChanged(interactButton,L(s.optString("interaction")));skillButton.setVisibility(endless?View.VISIBLE:View.GONE);skillButton.setAlpha(s.optBoolean("skill")?1f:.5f);
         if(!phase.equals(renderedPhase)||s.optInt("room",-1)!=renderedRoom||!renderedMode.equals(mode)){
             renderedPhase=phase;renderedRoom=s.optInt("room",-1);renderedMode=mode;
             if(!paused){clearPanel();
@@ -202,6 +203,8 @@ public final class MainActivity extends Activity {
     }
     final class GameView extends View {
         JSONObject state; Canvas c;Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);float scale,offset,floor,W,H;long visual=0,eventUntil=0;int eventSeen=-1;String feedback="";float flashX,flashY;JSONArray displayedShot;boolean endless=false;
+        final Typeface labelFont=Typeface.create("sans-serif-medium",Typeface.BOLD);
+        final RectF drawingRect=new RectF();
         GameView(Context context){super(context);setFocusable(true);}
         void feedback(String event,JSONObject s){if(event.equals("death")||event.equals("respawn")||event.equals("damage")||event.equals("fire")||event.equals("finished")||event.equals("completed")){feedback=event;eventUntil=SystemClock.uptimeMillis()+420;if(event.equals("fire"))displayedShot=s.optJSONArray("shot");JSONArray p=s.optJSONArray("impact");if(p==null||p.length()<2)p=s.optJSONArray("pos");flashX=(float)px(p,0);flashY=(float)px(p,1);}}
         double px(JSONArray p,int i){return p==null?0:p.optDouble(i,0);}
@@ -211,10 +214,10 @@ public final class MainActivity extends Activity {
         void box(float l,float t,float r,float b,int color,float round){fill(color);c.drawRoundRect(l,t,r,b,round,round,paint);}
         void rect(double a,double b,double d,double e,int col){fill(col);c.drawRect(x(a),y(e),x(d),y(b),paint);}
         void circle(double a,double b,float radius,int col){fill(col);c.drawCircle(x(a),y(b),radius*scale,paint);}
-        void label(String text,float x,float y,float size,int col){fill(col);paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));paint.setTextSize(size);c.drawText(text,x,y,paint);}
+        void label(String text,float x,float y,float size,int col){fill(col);paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(labelFont);paint.setTextSize(size);c.drawText(text,x,y,paint);}
         void diamond(JSONArray p,int col){if(p==null)return;float xx=x(px(p,0)),yy=y(px(p,1));float r=9*scale;Path q=new Path();q.moveTo(xx,yy-r);q.lineTo(xx+r,yy);q.lineTo(xx,yy+r);q.lineTo(xx-r,yy);q.close();fill(col);c.drawPath(q,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2*scale);paint.setColor(GOLD);c.drawPath(q,paint);paint.setStyle(Paint.Style.FILL);}
-        void hero(String who,double a,double b,boolean ground,boolean running,double facing,float alpha){String file=who+(ground?(running?((visual/100)%2==0?"-run-a":"-run-b"):""):"-jump")+".png";Bitmap bm=bitmap(file);float xx=x(a),yy=y(b),size=88*scale;c.save();c.translate(xx,yy);c.scale((float)Math.signum(facing==0?1:facing),1);paint.setAlpha((int)(alpha*255));c.drawBitmap(bm,null,new RectF(-size/2,-size*.78f,size/2,size*.22f),paint);paint.setAlpha(255);c.restore();}
-        void sprite(String file,float l,float t,float r,float b){paint.setAlpha(255);c.drawBitmap(bitmap(file),null,new RectF(l,t,r,b),paint);}
+        void hero(String who,double a,double b,boolean ground,boolean running,double facing,float alpha){String file=who+(ground?(running?((visual/100)%2==0?"-run-a":"-run-b"):""):"-jump")+".png";Bitmap bm=bitmap(file);float xx=x(a),yy=y(b),size=88*scale;c.save();c.translate(xx,yy);c.scale((float)Math.signum(facing==0?1:facing),1);paint.setAlpha((int)(alpha*255));drawingRect.set(-size/2,-size*.78f,size/2,size*.22f);c.drawBitmap(bm,null,drawingRect,paint);paint.setAlpha(255);c.restore();}
+        void sprite(String file,float l,float t,float r,float b){paint.setAlpha(255);drawingRect.set(l,t,r,b);c.drawBitmap(bitmap(file),null,drawingRect,paint);}
         void terrain(JSONArray p,boolean moving){double a=px(p,0),b=px(p,1),h=px(p,2);if(x(b)<0||x(a)>W)return;rect(a,h-45,b,h,0xFF76584D);rect(a,h-7,b,h,0xFFE8BF85);if(moving){rect(a,h-19,b,h-7,0xFF5C91A2);label("↔",(x(a)+x(b))/2,y(h-30),17*scale,GOLD);}}
         JSONArray arr(String key){JSONArray a=state.optJSONArray(key);return a==null?new JSONArray():a;}
         void array(String key,java.util.function.Consumer<JSONArray> f){JSONArray a=arr(key);for(int i=0;i<a.length();i++){JSONArray p=a.optJSONArray(i);if(p!=null)f.accept(p);}}
