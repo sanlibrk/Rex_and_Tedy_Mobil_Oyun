@@ -7,6 +7,14 @@
   <p><a href="#oynanış">Oynanış</a> · <a href="#geliştirme">Geliştirme</a> · <a href="#english">English</a></p>
 </div>
 
+## Android · Build 5
+
+**Güncel Android test adayı:** [Android kaynak kodu ve Windows emülatör kurulum komutları](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/tree/android/build5-port/Android) · [Test APK’sı](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/actions/runs/51746447160/artifacts/17833137099) · [Doğrulama sonuçları](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/actions/runs/51746447160).
+
+Android sürümü, iPhone/iPad'de denenmek üzere hazırlanan Build 5'in özgün Swift oyun motorunu JNI üzerinden kullanır: 30 bölüm / 96 oda, Rex ve Teddy yetenekleri, üç kalpli kontrol noktaları, hikâye ve Sonsuz Koşu modları, tarihli karakter rekorları, mevcut görseller, sesler ve sekiz dil. Android çizimi ve kontrolleri platforma uygun uyarlanmıştır; alttaki ilk sürüm bilgileri tarihsel kayıttır.
+
+25 Aralık 2026: 85 Swift motor testi, Android API 36 emülatöründe 24 yerel motor kontrolü ve gerçek arayüz senaryoları geçti. ARM64/x86-64 APK ve imzasız AAB derlendi, 16 KB ikili hizalama denetimleri geçti. [AAB hazırlık paketi](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/actions/runs/51746447160/artifacts/17833656191) yayın imzalı değildir ve Google Play'e yüklenmemiştir. Fiziksel cihaz ve 16 KB çalışma ortamı doğrulaması, bütün bölüm rotalarının manuel kabulü ve Apple ile piksel düzeyinde görsel eşdeğerlik ayrı kontrollerdir. Apple sürümüne dokunulmadı.
+
 ## Oynanış
 
 Gece kontrolden çıkan bir oyuncak tren Teddy’yi tünele götürür. Rex, Teddy’nin bilerek bıraktığı düğmeleri takip eder. Kurtarma yolu oyuncak odasından yastık ormanına, oradan da gece istasyonuna uzanır.
