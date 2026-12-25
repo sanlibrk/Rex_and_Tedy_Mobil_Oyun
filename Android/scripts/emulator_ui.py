@@ -91,12 +91,22 @@ try:
     layer=next((l for l in layers.splitlines() if "SurfaceView" in l and "com.sanlibrk.rexandteddy" in l),None)
     if layer:(out/"surface-present.txt").write_bytes(adb("shell","dumpsys SurfaceFlinger --latency "+shlex.quote(layer)))
 except (subprocess.CalledProcessError,subprocess.TimeoutExpired):pass
-assert "Personal best" in result,result
-tap("Exit to menu")
-target("Story")
+assert "Personal best" in result and "Exit to menu" in result,result
+# A finished run must be persisted before the player chooses any action.
+# Force-stop from the result screen itself, without entering the menu.
+best_match=re.search(r"Personal best:\s*(\d+)",result)
+assert best_match,best_match
+expected_best=int(best_match.group(1))
 adb("shell","am","force-stop","com.sanlibrk.rexandteddy")
 adb("shell","am","start","-W","-n","com.sanlibrk.rexandteddy/.MainActivity")
 target("Story")
 persisted=nodes(dump("menu-relaunch"))
-assert re.search(r"Rex:\s*[1-9]\d*",persisted),persisted
-print("Actual native UI story controls, pause/audio, endless death/exit and relaunch record passed.")
+saved_match=re.search(r"Rex:\s*(\d+)",persisted)
+assert saved_match and int(saved_match.group(1))==expected_best,persisted
+# Exercise direct exit separately after the no-menu crash/relaunch test.
+tap("Endless Run · Rex")
+tap("Start running")
+target("Run finished",timeout=90)
+tap("Exit to menu")
+target("Story")
+print("Actual native UI story controls, pause/audio, endless death/exit and relaunch record passed (force-stop before menu).")

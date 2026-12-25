@@ -1,4 +1,5 @@
 import Foundation
+import Dispatch
 import RexGameCore
 
 private typealias JSON = [String: Any]
@@ -7,11 +8,43 @@ private func plat(_ p: Platform) -> [Double] { [p.x0,p.x1,p.y] }
 private func string<T>(_ value:T) -> String { String(describing:value) }
 private func id(_ s:StoryStage) -> Int { (s.id.world.rawValue-1)*10+s.id.number-1 }
 
+/// Keep at most one pending live-save snapshot; a serial writer cannot let an
+/// older score overwrite a newer one. Checkpoints, deaths and lifecycle
+/// transitions synchronously drain the queue before the caller continues.
+private final class SaveWriter: @unchecked Sendable {
+    private let url:URL
+    private let queue=DispatchQueue(label:"rex.android.save",qos:.utility)
+    private let lock=NSLock()
+    private var pending:Data?
+    private var running=false
+    init(url:URL) { self.url=url }
+    func submit(_ data:Data,flush:Bool) {
+        lock.lock()
+        pending=data
+        if !running {
+            running=true
+            queue.async { self.drain() }
+        }
+        lock.unlock()
+        if flush { queue.sync {} }
+    }
+    private func drain() {
+        while true {
+            lock.lock()
+            guard let data=pending else { running=false;lock.unlock();return }
+            pending=nil
+            lock.unlock()
+            try? data.write(to:url,options:.atomic)
+        }
+    }
+}
+
 /// All simulation, room layouts, scores, hazards, progress validation and
 /// character powers are evaluated by the unmodified Build 5 Swift core.
 private final class Engine {
     var store: UserDefaults
     let saveURL: URL
+    private let writer:SaveWriter
     var progress: StoryProgress
     var progressStore: StoryProgressStore
     var checkpointStore: ChapterCheckpointStore
@@ -50,6 +83,7 @@ private final class Engine {
 
     init(path:String) {
         saveURL = URL(fileURLWithPath:path).appendingPathComponent("RexLocal.plist")
+        writer = SaveWriter(url:saveURL)
         let local = UserDefaults(suiteName:"rex.android.local") ?? .standard
         local.removePersistentDomain(forName:"rex.android.local")
         if let data = try? Data(contentsOf: saveURL),
@@ -62,9 +96,9 @@ private final class Engine {
         bestStore = EndlessRecordStore(defaults:local)
         progress = progressStore.load()
     }
-    func save() {
+    func save(live:Bool=false) {
         if let data = try? PropertyListSerialization.data(fromPropertyList:store.dictionaryRepresentation().filter { $0.key.hasPrefix("RexAndTeddy.") || $0.key.hasPrefix("endless.best.") },format:.binary,options:0) {
-            try? data.write(to:saveURL,options:.atomic)
+            writer.submit(data,flush:!live)
         }
     }
     func mark(_ event:String) { events.append(event); serial += 1 }
@@ -175,14 +209,14 @@ private final class Engine {
             tapState=0; heldState=0; accumulator=0
         case "begin":
             if endless != nil {
-                if endless!.phase == .finished { endless!.retry(seed:UInt64.random(in:UInt64.min...UInt64.max)); mark("respawn") }
+                if endless!.phase == .finished { save(); endless!.retry(seed:UInt64.random(in:UInt64.min...UInt64.max)); mark("respawn") }
                 else { endless!.start() }
             } else if game.phase == .intro {
                 game.start(); if resumedExhausted || resumeReason != nil { resumedExhausted=false; resumeReason=nil; mark("respawn") }; recordCheckpoint()
             }
         case "retry":
             if endless != nil {
-                if endless!.phase == .finished { endless!.retry(seed:UInt64.random(in:UInt64.min...UInt64.max)); mark("respawn") }
+                if endless!.phase == .finished { save(); endless!.retry(seed:UInt64.random(in:UInt64.min...UInt64.max)); mark("respawn") }
             } else if game.phase == .lost {
                 if hearts.exhausted { resetTotals(); room=0; configureRoom() }
                 else { game.retry(); fire.reset(); power.reset(); tapState=0; heldState=0; accumulator=0 }
@@ -190,7 +224,7 @@ private final class Engine {
             }
         case "restart":
             if let stage { configure(stage,resume:false) }
-            else if let e=endless { endless=EndlessRun(character:e.character,seed:UInt64.random(in:UInt64.min...UInt64.max)); endless!.start(); mark("respawn") }
+            else if let e=endless { save(); endless=EndlessRun(character:e.character,seed:UInt64.random(in:UInt64.min...UInt64.max)); endless!.start(); mark("respawn") }
         case "leave":
             recordCheckpoint(); save(); stage=nil; endless=nil; best=nil; result=nil
         case "checkpoint": recordCheckpoint(); save()
@@ -204,15 +238,20 @@ private final class Engine {
         guard dt.isFinite,dt>=0 else {return}
         if endless != nil {
             accumulator += min(dt,1.0/15)
+            var recordChanged=false
+            var firstRecord=false
+            var runFinished=false
             while accumulator>=1.0/60 {
                 let old=endless!, oldPhase=old.phase
                 endless!.tick(1.0/60,jump:tapState & 4 != 0,skill:tapState & 8 != 0)
                 tapState=0; accumulator -= 1.0/60
                 let run=endless!
                 if run.score > lastSavedScore {
-                    lastSavedScore=best!.observe(run.score); save()
+                    if lastSavedScore==0 { firstRecord=true }
+                    lastSavedScore=best!.observe(run.score); recordChanged=true
                 }
                 if oldPhase == .running {
+                    if run.phase == .finished { runFinished=true }
                     if old.feedbackSerial != run.feedbackSerial { mark(run.feedback == .damage ? (run.phase == .finished ? "death":"damage") : string(run.feedback)) }
                     if old.grounded && !run.grounded && run.position.y>old.position.y { mark("jump") }
                     if !old.grounded && run.grounded { mark("land") }
@@ -221,6 +260,8 @@ private final class Engine {
                     if old.hearts>run.hearts && run.phase == .running { mark("respawn") }
                 }
             }
+            if runFinished || firstRecord { save() }
+            else if recordChanged { save(live:true) }
             return
         }
         guard let stage else {return}
@@ -408,7 +449,7 @@ private func response(_ json:JSON) -> UnsafeMutablePointer<CChar>? {
 public func request(_ command: UnsafePointer<CChar>, _ argument: UnsafePointer<CChar>,_ n:Int32,_ elapsed:Double,_ held:Int32,_ taps:Int32) -> UnsafeMutablePointer<CChar>? {
     let cmd=String(cString:command), arg=String(cString:argument)
     bufferedEvents.removeAll(keepingCapacity:true);bufferedShot=nil
-    if cmd=="init" {engine=Engine(path:arg)}
+    if cmd=="init" {engine?.save();engine=Engine(path:arg)}
     guard let engine else{return response(["error":"engine not initialized"])}
     if cmd=="catalog" || cmd=="init" {return response(engine.list())}
     if cmd=="tick" {engine.tick(elapsed,held:Int(held),taps:Int(taps))}

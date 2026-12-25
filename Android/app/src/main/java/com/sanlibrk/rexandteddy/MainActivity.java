@@ -139,6 +139,7 @@ public final class MainActivity extends Activity {
     private void fullScreen(){ getWindow().getDecorView().setSystemUiVisibility(5894|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
     @Override protected void onResume(){super.onResume();foreground=true;Choreographer.getInstance().removeFrameCallback(frame);Choreographer.getInstance().postFrameCallback(frame);if(audio!=null)audio.refresh();}
     @Override protected void onPause(){foreground=false;Choreographer.getInstance().removeFrameCallback(frame);held=0;taps.set(0);if(inGame){pauseGame();} if(audio!=null)audio.stop();super.onPause();}
+    @Override protected void onStop(){if(inGame){command("checkpoint","",0);}super.onStop();}
     @Override protected void onDestroy(){foreground=false;inGame=false;Handler h=simulationHandler;simulationHandler=null;if(h!=null)h.removeCallbacksAndMessages(null);if(simulationThread!=null)simulationThread.quitSafely();simTiming.flush();snapshotTiming.flush();if(audio!=null)audio.close();super.onDestroy();}
     @Override public void onBackPressed(){if(inGame){if(paused)resumeGame();else pauseGame();}else if(!screen.equals("menu"))showMenu();else super.onBackPressed();}
     static String repeat(String s,int n){StringBuilder b=new StringBuilder();for(int i=0;i<n;i++)b.append(s);return b.toString();}
