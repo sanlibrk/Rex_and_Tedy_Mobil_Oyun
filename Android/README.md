@@ -1,0 +1,48 @@
+# Rex and Teddy — Android Build 5 uyarlaması
+
+Bu dal **iPhone/iPad Build 5** ürün kodu olan
+[`a0b11cf9f74d9a11bb368df0e5af34bc9665835d`](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/commit/a0b11cf9f74d9a11bb368df0e5af34bc9665835d)
+üzerinden ayrılmıştır. Apple kaynakları, Xcode projesi, oyun varlıkları ve Swift oyun motoru değiştirilmemiştir.
+
+## Mimari
+
+- `Sources/RexGameCore`: özgün bölüm haritaları, 30 bölüm / 96 oda, hareket, çarpışma, üç kalp, geçici ve kazanılan yetenekler, alev/sandık, sonsuz koşu ve rekor tarihinin **tek** yetkili Swift motoru.
+- `Android/native/Bridge.swift`: JNI için durum/kontrol köprüsü ve Apple sunucu katmanındaki oyun oturumu, kontrol noktaları, oda nesneleri ve kayıt akışının Android karşılığı.
+- `Android/app`: Java/Android Canvas, çoklu dokunmatik, fiziksel klavye ve oyun kumandası, yerel Android menü düğmeleri. SpriteKit/UIKit çizim katmanı platforma özgüdür; Android görsel sunumu Canvas ile uyarlanmıştır ve piksel düzeyinde Apple ile aynı olduğu iddia edilmez.
+- `scripts/prepare_assets.py`: mevcut 8 dil, mevcut karakter kareleri, arka planlar ve uygulama ikonunu doğrudan Apple kaynaklarından alır.
+- `scripts/extract_audio.py`: özgün oyundaki mevcut müzik/efekt uygulamasını değiştirmeden kullanır.
+
+Hesap, internet, reklam, üçüncü taraf izleme veya depolama izni yoktur. Kayıtlar cihazın uygulamaya özel veri alanındadır.
+
+## Windows üzerinde gerçek Android emülatörü
+
+[Actions > Android Build 5 port](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/actions/workflows/android-build5.yml)
+iş akışının **başarılı** çalışmasından `RexAndTeddy-Android-0.1.0-5` eserini indir ve ZIP'i aç.
+Android Studio Device Manager ile Android sanal cihazını başlat. PowerShell:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices
+& $adb install -r "$HOME\Downloads\app-debug.apk"
+& $adb shell am start -n com.sanlibrk.rexandteddy/.MainActivity
+```
+
+APK indirilen konuma göre dosya yolunu düzelt. Debug imzalı APK yalnızca yerel deneme içindir. Google Play yüklemesi yapılmamıştır. Mevcut Apple mağaza sürümleri etkilenmez.
+
+## Kaynaktan derleme
+
+Linux/WSL üzerinde Swift 6.4.4, [eşleşen Android Swift SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html), NDK r30, Java 17, Gradle 8.11.1, Android SDK35 ve Python3 gerekir:
+
+```sh
+git clone --depth 1 --branch android/build5-port https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun.git
+cd Rex_and_Tedy_Mobil_Oyun
+swift test
+export ANDROID_NDK_HOME=/path/to/android-ndk-r30
+Android/scripts/build_native.sh x86_64 arm64-v8a
+cd Android
+gradle :app:assembleDebug
+```
+
+Android APK'de Swift JNI kütüphanesi zorunludur; motorun çalışmadığı bir sahte/basit önizleme yolu yoktur.
+İş akışı önce orijinal motor testlerini, ardından gerçek Android emülatöründe JNI giriş/oda/can/rekor kontrollerini ve ana ekran açılışını denetler.
+Android cihaz onayı, bütün bölüm rotalarının manuel oynanması, ekran ölçüleri ve ses kontrolü ayrıca gereklidir.

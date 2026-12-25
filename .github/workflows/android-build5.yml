@@ -1,0 +1,91 @@
+name: Android Build 5 port
+on:
+  workflow_dispatch:
+  push:
+    branches: [android/build5-port]
+    paths: ['Android/**', '.github/workflows/android-build5.yml']
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify untouched Apple and core
+        run: |
+          git rev-parse HEAD
+          git fetch --no-tags --depth=1 origin a0b11cf9f74d9a11bb368df0e5af34bc9665835d
+          git diff --exit-code FETCH_HEAD -- Apple Sources Tests Package.swift RexAndTeddy.xcodeproj
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Install matching Swift and Android SDK
+        run: |
+          set -eux
+          swift_version=6.4.4
+          name="swift-$swift_version-RELEASE-ubuntu24.04"
+          curl --retry 3 -fL "https://download.swift.org/swift-$swift_version-release/ubuntu2404/swift-$swift_version-RELEASE/$name.tar.gz" -o /tmp/swift.tar.gz
+          mkdir -p "$RUNNER_TEMP/swift"
+          tar -xzf /tmp/swift.tar.gz --strip-components=1 -C "$RUNNER_TEMP/swift"
+          rm /tmp/swift.tar.gz
+          export PATH="$RUNNER_TEMP/swift/usr/bin:$PATH"
+          echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
+          swift --version
+          swift sdk install "https://download.swift.org/swift-6.4.4-release/android-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_android.artifactbundle.tar.gz" --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          curl --retry 3 -fL https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o /tmp/ndk.zip
+          unzip -q /tmp/ndk.zip -d "$RUNNER_TEMP"
+          rm /tmp/ndk.zip
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r30" >> "$GITHUB_ENV"
+      - name: Test original engine
+        run: swift test
+      - name: Build x86 and ARM native libraries
+        run: Android/scripts/build_native.sh x86_64 arm64-v8a
+      - name: Package actual Android APK and instrumented tests
+        working-directory: Android
+        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run Android app and actual JNI tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            mkdir -p Android/test-output
+            adb install Android/app/build/outputs/apk/debug/app-debug.apk
+            adb install Android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w com.sanlibrk.rexandteddy.test/com.sanlibrk.rexandteddy.EngineInstrumentation | tee Android/test-output/instrument.txt
+            grep -q 'assertions passed' Android/test-output/instrument.txt
+            adb shell am start -W -n com.sanlibrk.rexandteddy/.MainActivity
+            sleep 4
+            adb shell uiautomator dump /sdcard/rex-menu.xml
+            adb pull /sdcard/rex-menu.xml Android/test-output/menu.xml
+            grep -q 'Rex and Teddy' Android/test-output/menu.xml
+            adb exec-out screencap -p > Android/test-output/menu.png
+            adb logcat -d -s AndroidRuntime:E > Android/test-output/runtime.txt
+            if grep -q 'FATAL EXCEPTION' Android/test-output/runtime.txt; then cat Android/test-output/runtime.txt; exit 1; fi
+      - name: Upload APK after all checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: RexAndTeddy-Android-0.1.0-5
+          path: Android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-Build5-test-evidence
+          path: Android/test-output
+          if-no-files-found: ignore

@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.sanlibrk.rexandteddy'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.sanlibrk.rexandteddy'
+        minSdk 28
+        targetSdk 35
+        versionCode 5
+        versionName '0.1.0'
+        testInstrumentationRunner 'com.sanlibrk.rexandteddy.EngineInstrumentation'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress += ['wav'] }
+    packaging { jniLibs { useLegacyPackaging = true } }
+}
+tasks.register('prepareProductAssets', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'scripts/prepare_assets.py'
+    inputs.dir '../Apple/Assets.xcassets'
+    inputs.dir '../Apple/Resources'
+    outputs.dir 'src/main/assets/art'
+    outputs.dir 'src/main/assets/lang'
+}
+tasks.named('preBuild').configure { dependsOn 'prepareProductAssets' }
+tasks.register('verifyNativeProduct') {
+    doLast {
+        ['x86_64','arm64-v8a'].each { abi ->
+            ['libRexBridge.so','librexjni.so'].each { lib ->
+                if (!file("src/main/jniLibs/${abi}/${lib}").isFile()) throw new GradleException("Missing product engine ${abi}/${lib}; run Android/scripts/build_native.sh")
+            }
+        }
+        ['startup','menu','gameplay','fire','death','respawn'].each { key ->
+            if (!file("src/main/assets/audio/${key}.wav").isFile()) throw new GradleException("Missing original audio ${key}")
+        }
+        if (!file('src/main/res/mipmap-xxxhdpi/ic_launcher.png').isFile()) throw new GradleException("Missing product icon")
+    }
+}
+tasks.named('verifyNativeProduct').configure { dependsOn 'prepareProductAssets' }
+tasks.named('preBuild').configure { dependsOn 'verifyNativeProduct' }

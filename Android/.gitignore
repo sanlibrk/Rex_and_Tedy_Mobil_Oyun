@@ -1,0 +1,12 @@
+.gradle/
+build/
+app/build/
+local.properties
+.native-build/
+app/src/main/jniLibs/
+app/src/main/assets/art/
+app/src/main/assets/lang/
+app/src/main/assets/audio/
+app/src/main/res/mipmap-*/
+
+__pycache__/
