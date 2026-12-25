@@ -46,8 +46,12 @@ public final class MainActivity extends Activity {
             if(inGame && !paused){
                 double dt=lastFrame==0?0:Math.min(.066,(now-lastFrame)/1e9);
                 lastFrame=now;
-                snapshot=invoke("tick","",0,dt,held,taps);taps=0;
-                updateGame(snapshot);
+                String phase=snapshot.optString("phase");
+                boolean endless=snapshot.optString("mode").equals("endless");
+                boolean active=endless?phase.equals("running"):!phase.equals("intro")&&!phase.equals("lost")&&(!phase.equals("finished")||snapshot.optDouble("arrival")>0);
+                if(active){snapshot=invoke("tick","",0,dt,held,taps);updateGame(snapshot);}
+                else if (world!=null && world.eventUntil>SystemClock.uptimeMillis())world.invalidate();
+                taps=0;
             }else lastFrame=0;
             Choreographer.getInstance().postFrameCallback(this);
         }
@@ -156,6 +160,7 @@ public final class MainActivity extends Activity {
     void openGame(){
         root.removeAllViews();inGame=true;paused=false;held=taps=0;screen="game";renderedPhase="";renderedMode="";renderedRoom=-1;
         world=new GameView(this);root.addView(world,new FrameLayout.LayoutParams(-1,-1));overlay=new FrameLayout(this);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
+        overlay.setOnApplyWindowInsetsListener((view,insets)->{DisplayCutout cutout=insets.getDisplayCutout();if(cutout!=null)view.setPadding(cutout.getSafeInsetLeft(),cutout.getSafeInsetTop(),cutout.getSafeInsetRight(),cutout.getSafeInsetBottom());return insets;});overlay.requestApplyInsets();
         pauseBtn=button("Ⅱ",()->pauseGame());pauseBtn.setContentDescription(L("pause.open"));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(62),dp(46),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(14),dp(9),0,0);overlay.addView(pauseBtn,p);
         LinearLayout top=column();top.setPadding(dp(6),dp(4),dp(6),dp(4));top.setBackground(bg(0xD90C1421,13));hud=text("",15,GOLD,true);hint=text("",12,WHITE,false);hint.setMaxLines(2);append(top,hud);append(top,hint);FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels-dp(160),dp(530)),-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);hp.topMargin=dp(7);overlay.addView(top,hp);
         controls=new FrameLayout(this);overlay.addView(controls,new FrameLayout.LayoutParams(-1,-1));
@@ -212,7 +217,7 @@ public final class MainActivity extends Activity {
     void resumeGame(){paused=false;clearPanel();renderedPhase="";lastFrame=0;updateGame(snapshot);audio.refresh();}
     void leave(){invoke("leave","",0,0,0,0);clearPanel();showMenu();}
     int code(KeyEvent e){switch(e.getKeyCode()){case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_A:return LEFT;case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_D:return RIGHT;case KeyEvent.KEYCODE_SPACE:case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_BUTTON_A:return JUMP;case KeyEvent.KEYCODE_E:case KeyEvent.KEYCODE_BUTTON_B:case KeyEvent.KEYCODE_DPAD_DOWN:return INTERACT;case KeyEvent.KEYCODE_F:case KeyEvent.KEYCODE_BUTTON_X:return FIRE;case KeyEvent.KEYCODE_TAB:case KeyEvent.KEYCODE_BUTTON_Y:return SWAP;default:return 0;}}
-    @Override public boolean dispatchKeyEvent(KeyEvent e){if(inGame){if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_START||e.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(e.getAction()==0){if(paused)resumeGame();else pauseGame();}return true;}int mask=code(e);if(mask!=0){if(e.getAction()==0&&!paused){if((held&mask)==0)taps|=mask;held|=mask;}else held&=~mask;return true;}}return super.dispatchKeyEvent(e);}
+    @Override public boolean dispatchKeyEvent(KeyEvent e){if(inGame){if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_START||e.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(e.getAction()==0){if(paused)resumeGame();else pauseGame();}return true;}int mask=code(e);if(mask!=0){if(e.getAction()==0&&!paused){String phase=snapshot.optString("phase");if(mask==JUMP && (phase.equals("intro")||phase.equals("ready"))){if(e.getRepeatCount()==0)startCommand("begin");return true;}if(mask==JUMP&&phase.equals("lost")){if(e.getRepeatCount()==0)startCommand("retry");return true;}if((held&mask)==0)taps|=mask;held|=mask;}else held&=~mask;return true;}}return super.dispatchKeyEvent(e);}
     final class Audio{
         SoundPool pool; final Map<String,Integer> ids=new HashMap<>(); final Set<Integer> loaded=new HashSet<>();MediaPlayer music;String track="";final Map<String,Long> last=new HashMap<>();
         Audio(){pool=new SoundPool.Builder().setMaxStreams(5).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
@@ -270,7 +275,7 @@ public final class MainActivity extends Activity {
                     JSONObject h=s.optJSONObject("hazard");if(h!=null){double hx=h.optDouble("x"),hw=h.optDouble("width"),hh=h.optDouble("height");String kind=h.optString("kind");boolean beam=kind.equals("lowBeam")||kind.equals("sweeper");double low=beam?30+hh-19:30;rect(hx-hw/2,low,hx+hw/2,30+hh,0xFFC47763);label(beam?"↓":"↑",x(hx),y(30+hh+18),20*scale,GOLD);}
                 }
             }else{
-                array("terrain",p->terrain(p,false));array("ferryRails",p->{double a=px(p,0),b=px(p,1),h=px(p,2),travel=px(p,3);rect(a-travel,h-15,b+travel,h-12,0xFFB3CED8);});array("moving",p->terrain(p,true));
+                array("terrain",p->terrain(p,false));array("ferryRails",p->{double railStart=px(p,0),railEnd=px(p,1),h=px(p,2),travel=px(p,3);rect(railStart-travel,h-15,railEnd+travel,h-12,0xFFB3CED8);});array("moving",p->terrain(p,true));
                 if(state.optBoolean("bridgeOpen"))terrain(state.optJSONArray("bridge"),true);
                 if(state.optBoolean("bridgeRoom")){
                     String phase=state.optString("phase");if(phase.equals("findButton")) marker(state.optJSONArray("button"),"◆",0xFF9D764A);if(phase.equals("findPlank"))marker(state.optJSONArray("plank"),"▰",0xFF8E653F);if(phase.equals("repairBridge"))marker(state.optJSONArray("repair"),"⚙",0xFF467E88);
