@@ -89,13 +89,9 @@ jobs:
             adb install Android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w com.sanlibrk.rexandteddy.test/com.sanlibrk.rexandteddy.EngineInstrumentation | tee Android/test-output/instrument.txt
             grep -q 'assertions passed' Android/test-output/instrument.txt
-            adb shell am start -W -n com.sanlibrk.rexandteddy/.MainActivity
-            sleep 4
-            adb shell uiautomator dump /sdcard/rex-menu.xml
-            adb pull /sdcard/rex-menu.xml Android/test-output/menu.xml
-            grep -q 'Rex &amp; Teddy' Android/test-output/menu.xml
-            adb exec-out screencap -p > Android/test-output/menu.png
+            touch Android/test-output/native-ok
             python3 Android/scripts/emulator_ui.py | tee Android/test-output/ui.txt
+            grep -q 'Rex &amp; Teddy' Android/test-output/menu.xml
             grep -q "native UI story controls" Android/test-output/ui.txt
             adb logcat -d -s AndroidRuntime:E > Android/test-output/runtime.txt
             if grep -q 'FATAL EXCEPTION' Android/test-output/runtime.txt; then cat Android/test-output/runtime.txt; exit 1; fi
@@ -110,6 +106,12 @@ jobs:
         with:
           name: RexAndTeddy-Android-unsigned-aab
           path: Android/app/build/outputs/bundle/release/app-release.aab
+      - name: Retain native-tested debug candidate if later UI verification fails
+        uses: actions/upload-artifact@v4
+        if: failure() && hashFiles('Android/test-output/native-ok') != ''
+        with:
+          name: RexAndTeddy-Android-native-tested-candidate-not-final
+          path: Android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload evidence
         uses: actions/upload-artifact@v4
         if: always()

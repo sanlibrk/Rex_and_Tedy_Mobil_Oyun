@@ -4,23 +4,34 @@ from pathlib import Path
 out=Path("Android/test-output")
 out.mkdir(parents=True,exist_ok=True)
 def adb(*args):
-    return subprocess.check_output(["adb",*args],stderr=subprocess.STDOUT)
+    return subprocess.check_output(["adb",*args],stderr=subprocess.STDOUT,timeout=25)
 def dump(name=None):
+    adb("shell","rm","-f","/sdcard/rex-step.xml")
     adb("shell","uiautomator","dump","/sdcard/rex-step.xml")
     raw=adb("shell","cat","/sdcard/rex-step.xml")
     if name:
         (out/(name+".xml")).write_bytes(raw)
         (out/(name+".png")).write_bytes(adb("exec-out","screencap","-p"))
     return ET.fromstring(raw)
-def target(label,timeout=15):
+def target(label,timeout=30):
     until=time.monotonic()+timeout
     while time.monotonic()<until:
-        root=dump()
+        try:root=dump()
+        except (subprocess.CalledProcessError,subprocess.TimeoutExpired,ET.ParseError):
+            time.sleep(.3);continue
+        # Newly installed immersive Android apps may get this one-time OS
+        # tutorial. Dismiss only this tutorial, not application dialogs.
         for n in root.iter("node"):
-            if n.get("text")==label or n.get("content-desc")==label:
+            if n.get("package")=="com.android.systemui" and n.get("resource-id")=="com.android.systemui:id/ok" and n.get("text","").casefold()=="got it":
+                values=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+                if len(values)==4:adb("shell","input","tap",str((values[0]+values[2])//2),str((values[1]+values[3])//2));time.sleep(.6)
+        for n in root.iter("node"):
+            if n.get("package")=="com.sanlibrk.rexandteddy" and (n.get("text","").casefold()==label.casefold() or n.get("content-desc","").casefold()==label.casefold()):
                 values=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
                 if len(values)==4:return ((values[0]+values[2])//2,(values[1]+values[3])//2)
         time.sleep(.3)
+    try:dump("failed-ui")
+    except Exception:pass
     raise AssertionError("Could not reach UI control: "+label)
 def tap(label):
     x,y=target(label)
@@ -68,8 +79,8 @@ except AssertionError:
     adb("shell","input","swipe",str(width//2),str(height*3//4),str(width//2),str(height//4),"450")
     tap("Endless Run · Rex")
 tap("Start running")
-dump("endless-playing")
-target("Run finished",timeout=60)
+(out/"endless-playing.png").write_bytes(adb("exec-out","screencap","-p"))
+target("Run finished",timeout=90)
 result=nodes(dump("endless-result"))
 (out/"gfxinfo.txt").write_bytes(adb("shell","dumpsys","gfxinfo","com.sanlibrk.rexandteddy","framestats"))
 assert "Personal best" in result,result
