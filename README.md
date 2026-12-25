@@ -3,7 +3,7 @@
   <h1>Rex and Teddy 1: Kayıp Düğme</h1>
   <p><strong>Rayların izini sür. Düğmeleri topla. Teddy’yi eve getir.</strong></p>
   <p>iPhone ve iPad için iki modlu bir 2D platform oyunu</p>
-  <p><strong>0.1.0 · Apple incelemesine gönderildi · 12 Aralık 2026</strong></p>
+  <p><strong>0.1.0 (5) · Apple incelemesine gönderildi · 25 Aralık 2026</strong></p>
   <p><a href="#oynanış">Oynanış</a> · <a href="#geliştirme">Geliştirme</a> · <a href="#english">English</a></p>
 </div>
 
@@ -21,14 +21,18 @@ Gece kontrolden çıkan bir oyuncak tren Teddy’yi tünele götürür. Rex, Ted
 
 | Mod | Nasıl oynanır? |
 | --- | --- |
-| **Hikâye** | Üç dünyada 30 bölüm ve 315 bağlantılı oda. Hareketli platformları geç, köprüleri onar, kurmalı bekçiden kaç ve sinyal kulübesinde Teddy’ye ulaş. |
-| **Sonsuz Koşu** | Rex veya Teddy ile giderek hızlanan parkurda engelleri aş, bonusları topla ve cihazında kayıtlı en iyi skorunu geç. |
+| **Hikâye** | Üç dünyada 30 bölüm ve 96 amaçlı oda. Hareketli platformları geç, köprüleri onar, karakterlerin farklı yeteneklerini kullan, kurmalı bekçilerden kaç ve Teddy ile kayıp oyuncakları kurtar. |
+| **Sonsuz Koşu** | Rex veya Teddy ile değişken, giderek zorlaşan parkurlarda engelleri aş, kristalleri ve serileri değerlendir; tarihli kişisel rekorunu geliştir. |
 
 - **Düğmeler ve yıldızlar:** Topladığın düğmeler ve bitirme süren en fazla 3 yıldız kazandırır. Sonraki bölüm için en az 1 yıldız gerekir; en iyi sonucun bölüm seçiminde görünür.
-- **Rex’in ateşi:** Fenerleri yakar, engelleri temizler ve kasaları kırar. Kasalardan kısa süreli kalkan ya da ek hava sıçraması çıkabilir.
+- **Rex’in ateşi:** Sınırlı alevle sinyalleri çalıştırır, engelleri temizler ve kasaları kırar. Yol üzerindeki alev hücreleri yeniden cephane sağlar.
 - **Çevrimdışı:** İki mod da internet bağlantısı ve hesap olmadan oynanır. İlerleme, yıldızlar ve rekorlar cihazda saklanır.
 
-## İlk sürüm
+## Apple App Store · Build 5
+
+25 Aralık 2026 itibarıyla **iPhone/iPad 0.1.0 (5)** Apple incelemesine gönderildi; henüz mağazada yayımlanmadı. Sekiz dilde güncel açıklama, iki iPhone boyutu ve iPad için 30 ekran görüntüsü yerleşimi, reklamsız/hesapsız çevrimdışı işlevler ve önceki inceleme geri bildirimi için ayrıntılı inceleme notu sağlandı. 174 ülke/bölge, ücretsiz dağıtım ve onay sonrası otomatik yayın seçili. [Build 5 ürün kaynağı](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/tree/a0b11cf9f74d9a11bb368df0e5af34bc9665835d) · [96 oda revizyonu ve önceki tarihsel yapı](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/blob/a0b11cf9f74d9a11bb368df0e5af34bc9665835d/docs/quality-rework-build4.md). Apple Silicon ve Vision Pro uyumlu iPad dağıtım seçeneği ayrı platform doğrulaması değildir.
+
+## İlk sürüm · tarihsel kayıt (Build 1)
 
 **0.1.0 (1)**, iPhone ve iPad için ücretsiz ve reklamsız olarak incelemeye gönderildi. Henüz App Store’da değil. Oyun yatay oynanır; paket iOS ve iPadOS **15.0** veya üstünü hedefler. Eski cihazlarda performans henüz fiziksel cihazla doğrulanmadı.
 
@@ -46,10 +50,10 @@ Swift ile yazılan oyun kuralları, SpriteKit sahnelerinden ayrı tutulur. Çeki
 
 ## English
 
-**Rex and Teddy 1: The Lost Button** is a landscape 2D platformer for iPhone and iPad, developed by Burak Şanlı. Follow Teddy’s trail through a 30-level story campaign, then play as either character in Endless Run. Both modes work offline without an account. The free, ad-free first build was submitted to App Review on December 12, 2026.
+**Rex and Teddy 1: The Lost Button** is a landscape 2D platformer for iPhone and iPad, developed by Burak Şanlı. Follow Teddy’s trail through a 30-level story campaign, then play as either character in Endless Run. Both modes work offline without an account. The original build was submitted on December 12, 2026. The current Build 5, with 30 chapters and 96 purpose-built rooms, was submitted for App Review on December 25, 2026; approval is pending.
 
 ## Teknik sunum · Build 5
 
 [15 slaytlık PDF sunumu](docs/academic/Rex_Teddy_Teknik_Sunum.pdf) · [Kaynak ve test kanıtları](docs/academic/README.md)
 
-Bu sunum 24 Aralık 2026 itibarıyla teslim edilen Build 5 test adayını belgeler. Ana daldaki ilk sürümün tarihsel bilgilerini değiştirmez. Fiziksel kullanıcı kabulü bekleniyor; aday Apple incelemesine gönderilmedi.
+Bu sunum 24 Aralık 2026 itibarıyla teslim edilen Build 5 test adayını belgeler. Ana daldaki ilk sürümün tarihsel bilgilerini değiştirmez. 25 Aralık 2026 tarihinde ürün sahibinin gönderim onayıyla aynı Build 5 ürün kaynağından dağıtım paketi oluşturuldu ve Apple incelemesine gönderildi. Fiziksel tüm cihazlarda kabul testi yapıldığı iddiası yoktur. App Store Connect durumu **Waiting for Review**; onaydan sonra otomatik yayın seçili.
