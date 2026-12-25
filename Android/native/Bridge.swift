@@ -375,6 +375,28 @@ private final class Engine {
 }
 
 private var engine: Engine?
+// UI-independent fixed-step simulation. Native commands are serialized by the
+// Android host; snapshots are produced only when presentation can consume them.
+private var bufferedEvents: [String] = []
+private var bufferedShot: StoryCombatShot?
+@_cdecl("rex_step_only")
+public func stepOnly(_ elapsed:Double,_ held:Int32,_ taps:Int32) {
+    guard let engine else { return }
+    engine.tick(elapsed,held:Int(held),taps:Int(taps))
+    if !engine.events.isEmpty {
+        bufferedEvents.append(contentsOf:engine.events)
+        if bufferedEvents.count>128 { bufferedEvents.removeFirst(bufferedEvents.count-128) }
+    }
+    if let shot=engine.shot { bufferedShot=shot }
+}
+@_cdecl("rex_snapshot")
+public func consumeSnapshot() -> UnsafeMutablePointer<CChar>? {
+    guard let engine else { return response(["error":"engine not initialized"]) }
+    engine.events=bufferedEvents
+    engine.shot=bufferedShot
+    bufferedEvents.removeAll(keepingCapacity:true); bufferedShot=nil
+    return response(engine.snapshot())
+}
 private func response(_ json:JSON) -> UnsafeMutablePointer<CChar>? {
     guard let data=try? JSONSerialization.data(withJSONObject:json),let s=String(data:data,encoding:.utf8) else{return nil}
     let b=s.utf8CString
@@ -385,6 +407,7 @@ private func response(_ json:JSON) -> UnsafeMutablePointer<CChar>? {
 @_cdecl("rex_request")
 public func request(_ command: UnsafePointer<CChar>, _ argument: UnsafePointer<CChar>,_ n:Int32,_ elapsed:Double,_ held:Int32,_ taps:Int32) -> UnsafeMutablePointer<CChar>? {
     let cmd=String(cString:command), arg=String(cString:argument)
+    bufferedEvents.removeAll(keepingCapacity:true);bufferedShot=nil
     if cmd=="init" {engine=Engine(path:arg)}
     guard let engine else{return response(["error":"engine not initialized"])}
     if cmd=="catalog" || cmd=="init" {return response(engine.list())}

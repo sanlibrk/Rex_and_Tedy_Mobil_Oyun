@@ -16,43 +16,110 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Android host of the same Build 5 Swift simulation. Canvas is presentation
  * only; all movement, hazards, scoring and room completion come from JNI. */
 public final class MainActivity extends Activity {
     static { System.loadLibrary("rexjni"); }
     static native byte[] nativeRequest(String cmd,String arg,int n,double elapsed,int held,int taps);
-    static JSONObject invoke(String cmd,String arg,int n,double elapsed,int held,int taps) {
-        byte[] data=nativeRequest(cmd,arg,n,elapsed,held,taps);
+    static native void nativeStep(double elapsed,int held,int taps);
+    static native byte[] nativeSnapshot();
+    static synchronized JSONObject invoke(String cmd,String arg,int n,double elapsed,int held,int taps) {
+        return decode(nativeRequest(cmd,arg,n,elapsed,held,taps));
+    }
+    static JSONObject decode(byte[] data) {
         if(data==null)throw new IllegalStateException("Swift engine returned no state");
         try{return new JSONObject(new String(data,StandardCharsets.UTF_8));}
         catch(JSONException e){throw new IllegalStateException("Swift engine invalid state",e);}
     }
     static final int LEFT=1,RIGHT=2,JUMP=4,INTERACT=8,FIRE=16,SWAP=32;
     final int GOLD=0xFFF7D49A, INK=0xF4162135, BLUE=0xFF293F57, WHITE=0xFFF8F2E4;
-    FrameLayout root,overlay,controls; LinearLayout panel; GameView world;
+    FrameLayout root,overlay,controls; LinearLayout panel; volatile GameView world;
     TextView hud,hint; Button pauseBtn,interactButton,fireButton,swapButton,skillButton;
     JSONObject locale,english,snapshot,catalog;
     final Map<String,Bitmap> images=new HashMap<>();
     SharedPreferences prefs; Audio audio;
-    boolean inGame=false, paused=false, foreground=false;
-    int held=0,taps=0,stageIndex=0,heroIndex=0;
+    volatile boolean inGame=false, paused=false, foreground=false;
+    volatile int held=0;
+    final AtomicInteger taps=new AtomicInteger();
+    int stageIndex=0,heroIndex=0;
     String renderedPhase="",renderedMode="",screen="menu";
     int renderedRoom=-1;
-    long lastFrame=0;
+    // Separate physics and presentation. JNI simulation remains at the
+    // original fixed step; expensive JSON snapshots are requested only when
+    // the previous snapshot and canvas submission can be consumed.
+    HandlerThread simulationThread;
+    Handler simulationHandler;
+    final AtomicReference<JSONObject> pendingSnapshot=new AtomicReference<>();
+    volatile JSONObject simulationState;
+    long lastSimulation=0;
+    final Timing simTiming=new Timing("physics JNI callback"),snapshotTiming=new Timing("snapshot + decode");
+    static final class Timing {
+        final String name; final double[] ms=new double[120];
+        int count;long first,last;
+        Timing(String name){this.name=name;}
+        synchronized void record(long elapsed,long now){
+            if(count==0)first=now;last=now;ms[count++]=elapsed/1e6;
+            if(count==ms.length)flush();
+        }
+        synchronized void flush(){
+            if(count<2){count=0;return;}
+            double[] data=Arrays.copyOf(ms,count);Arrays.sort(data);
+            double hz=(count-1)*1e9/Math.max(1,last-first);
+            android.util.Log.i("RexPerf",String.format(Locale.US,"%s: n=%d submitHz=%.1f p50=%.2fms p90=%.2fms",name,count,hz,data[count/2],data[(int)((count-1)*.9)]));
+            count=0;
+        }
+    }
+    static boolean active(JSONObject s){
+        if(s==null)return false;
+        String phase=s.optString("phase");
+        return s.optString("mode").equals("endless")?phase.equals("running"):
+            s.optString("mode").equals("story")&&!phase.equals("intro")&&!phase.equals("lost")&&(!phase.equals("finished")||s.optDouble("arrival")>0);
+    }
+    JSONObject command(String cmd,String arg,int n){
+        synchronized(MainActivity.class){
+            pendingSnapshot.set(null);lastSimulation=0;taps.set(0);
+            simTiming.flush();snapshotTiming.flush();
+            JSONObject result=invoke(cmd,arg,n,0,0,0);simulationState=result;return result;
+        }
+    }
+    final Runnable simulationLoop=new Runnable(){
+        public void run(){
+            long now=System.nanoTime();
+            synchronized(MainActivity.class){
+                if(foreground&&inGame&&!paused&&active(simulationState)){
+                    double dt=lastSimulation==0?1.0/60:Math.min(.066,(now-lastSimulation)/1e9);
+                    lastSimulation=now;
+                    long start=System.nanoTime();
+                    nativeStep(dt,held,taps.getAndSet(0));
+                    simTiming.record(System.nanoTime()-start,now);
+                    GameView canvas=world;
+                    if(pendingSnapshot.get()==null&&(canvas==null||canvas.acceptsSnapshot())){
+                        start=System.nanoTime();
+                        JSONObject next=decode(nativeSnapshot());
+                        snapshotTiming.record(System.nanoTime()-start,now);
+                        simulationState=next;pendingSnapshot.set(next);
+                    }
+                }else{lastSimulation=0;}
+            }
+            Handler h=simulationHandler;
+            if(h!=null)h.postDelayed(this,Math.max(1,16-(System.nanoTime()-now)/1_000_000));
+        }
+    };
     final Choreographer.FrameCallback frame = new Choreographer.FrameCallback(){
         public void doFrame(long now){
             if(!foreground)return;
             if(inGame && !paused){
-                double dt=lastFrame==0?0:Math.min(.066,(now-lastFrame)/1e9);
-                lastFrame=now;
-                String phase=snapshot.optString("phase");
-                boolean endless=snapshot.optString("mode").equals("endless");
-                boolean active=endless?phase.equals("running"):!phase.equals("intro")&&!phase.equals("lost")&&(!phase.equals("finished")||snapshot.optDouble("arrival")>0);
-                if(active){snapshot=invoke("tick","",0,dt,held,taps);updateGame(snapshot);}
-                else if (world!=null && world.eventUntil>SystemClock.uptimeMillis())world.invalidate();
-                taps=0;
-            }else lastFrame=0;
+                JSONObject next=pendingSnapshot.getAndSet(null);
+                if(next!=null){snapshot=next;updateGame(snapshot);}
+                else if(world!=null&&world.eventUntil>0&&!active(snapshot)){
+                    if(world.eventUntil<=SystemClock.uptimeMillis())world.eventUntil=0;
+                    world.requestFrame(snapshot);
+                }
+            }
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
@@ -62,16 +129,17 @@ public final class MainActivity extends Activity {
         english=readJSON("lang/en.json");
         String lang=Locale.getDefault().getLanguage();
         locale=readJSON("lang/"+lang+".json");
-        catalog=invoke("init",getFilesDir().getAbsolutePath(),0,0,0,0);
+        catalog=command("init",getFilesDir().getAbsolutePath(),0);
+        simulationThread=new HandlerThread("RexPhysics",android.os.Process.THREAD_PRIORITY_DISPLAY);simulationThread.start();simulationHandler=new Handler(simulationThread.getLooper());simulationHandler.post(simulationLoop);
         audio=new Audio();
         root=new FrameLayout(this); root.setBackgroundColor(0xFF172137); setContentView(root);
         showSplash();
     }
     @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)fullScreen();}
     private void fullScreen(){ getWindow().getDecorView().setSystemUiVisibility(5894|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
-    @Override protected void onResume(){super.onResume();foreground=true;lastFrame=0;Choreographer.getInstance().removeFrameCallback(frame);Choreographer.getInstance().postFrameCallback(frame);if(audio!=null)audio.refresh();}
-    @Override protected void onPause(){foreground=false;Choreographer.getInstance().removeFrameCallback(frame);held=taps=0;if(inGame){invoke("checkpoint","",0,0,0,0);invoke("clearInput","",0,0,0,0);pauseGame();} if(audio!=null)audio.stop();super.onPause();}
-    @Override protected void onDestroy(){if(audio!=null)audio.close();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();foreground=true;Choreographer.getInstance().removeFrameCallback(frame);Choreographer.getInstance().postFrameCallback(frame);if(audio!=null)audio.refresh();}
+    @Override protected void onPause(){foreground=false;Choreographer.getInstance().removeFrameCallback(frame);held=0;taps.set(0);if(inGame){pauseGame();} if(audio!=null)audio.stop();super.onPause();}
+    @Override protected void onDestroy(){foreground=false;inGame=false;Handler h=simulationHandler;simulationHandler=null;if(h!=null)h.removeCallbacksAndMessages(null);if(simulationThread!=null)simulationThread.quitSafely();simTiming.flush();snapshotTiming.flush();if(audio!=null)audio.close();super.onDestroy();}
     @Override public void onBackPressed(){if(inGame){if(paused)resumeGame();else pauseGame();}else if(!screen.equals("menu"))showMenu();else super.onBackPressed();}
     static String repeat(String s,int n){StringBuilder b=new StringBuilder();for(int i=0;i<n;i++)b.append(s);return b.toString();}
     int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
@@ -93,14 +161,14 @@ public final class MainActivity extends Activity {
     void append(LinearLayout l,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);l.addView(v,p);}
     LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(18),dp(12),dp(18),dp(12));return l;}
     void background(String file){root.removeAllViews();ImageView image=new ImageView(this);image.setImageBitmap(bitmap(file));image.setScaleType(ImageView.ScaleType.CENTER_CROP);root.addView(image,new FrameLayout.LayoutParams(-1,-1));View dim=new View(this);dim.setBackgroundColor(0x66303B50);root.addView(dim,new FrameLayout.LayoutParams(-1,-1));}
-    Bitmap bitmap(String file){if(!images.containsKey(file)){try(InputStream in=getAssets().open("art/"+file)){images.put(file,BitmapFactory.decodeStream(in));}catch(IOException e){throw new IllegalStateException("Missing product art "+file,e);}}return images.get(file);}
+    synchronized Bitmap bitmap(String file){if(!images.containsKey(file)){try(InputStream in=getAssets().open("art/"+file)){images.put(file,BitmapFactory.decodeStream(in));}catch(IOException e){throw new IllegalStateException("Missing product art "+file,e);}}return images.get(file);}
     String date(JSONObject o){long d=(long)(o.optDouble("date",0)*1000);return d>0?DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(d)):L(o.optInt("score",o.optInt("best"))>0?"endless.date.unknown":"endless.date.none");}
     JSONObject record(int index){JSONArray a=catalog.optJSONArray("records");return a==null?new JSONObject():a.optJSONObject(index);}
     void showSplash(){screen="splash";background("main-menu.jpg");LinearLayout card=column();card.setGravity(Gravity.CENTER);
         TextView t=text("Rex and Teddy",34,GOLD,true);append(card,t);ImageView rex=new ImageView(this);rex.setImageBitmap(bitmap("rex.png"));ImageView teddy=new ImageView(this);teddy.setImageBitmap(bitmap("teddy.png"));LinearLayout pair=new LinearLayout(this);pair.setGravity(Gravity.CENTER);
         pair.addView(rex,new LinearLayout.LayoutParams(dp(110),dp(110)));pair.addView(teddy,new LinearLayout.LayoutParams(dp(110),dp(110)));append(card,pair);root.addView(card,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));card.setAlpha(0);card.animate().alpha(1).setDuration(500).start();audio.cue("startup");card.postDelayed(()->{if(screen.equals("splash"))showMenu();},950);}
     void showMenu(){
-        inGame=false;paused=false;screen="menu";held=taps=0;catalog=invoke("catalog","",0,0,0,0);background("main-menu.jpg");
+        inGame=false;paused=false;screen="menu";held=0;taps.set(0);catalog=command("catalog","",0);background("main-menu.jpg");
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);LinearLayout main=column(); main.setGravity(Gravity.CENTER);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER);
         ImageView dino=new ImageView(this);dino.setImageBitmap(bitmap("rex.png"));header.addView(dino,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -127,7 +195,7 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(L("audio.title")).setMultiChoiceItems(new String[]{L("audio.musicOn"),L("audio.effectsOn")},checks,(d,which,checked)->{prefs.edit().putBoolean(which==0?"music":"effects",checked).apply();audio.refresh();}).setPositiveButton(L("privacy.close"),null).show();}
     void showStory(){showStory(1);}
     void showStory(int worldNumber){
-        screen="story";catalog=invoke("catalog","",0,0,0,0);root.removeAllViews();root.setBackgroundColor(0xFF131D2E);
+        screen="story";catalog=command("catalog","",0);root.removeAllViews();root.setBackgroundColor(0xFF131D2E);
         ScrollView sc=new ScrollView(this);LinearLayout main=column();
         LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.addView(button("‹ "+L("mode.home"),()->showMenu()));heading.addView(text(L("mode.story"),24,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));append(main,heading);
         LinearLayout tabs=new LinearLayout(this);
@@ -154,11 +222,11 @@ public final class MainActivity extends Activity {
         sc.addView(main);root.addView(sc,new FrameLayout.LayoutParams(-1,-1));audio.refresh();
     }
     void startStory(int stage,boolean resume){
-        stageIndex=stage; snapshot=invoke(resume?"resume":"story","",stage,0,0,0);openGame();
+        stageIndex=stage; snapshot=command(resume?"resume":"story","",stage);openGame();
     }
-    void startEndless(int hero){heroIndex=hero;snapshot=invoke("endless","",hero,0,0,0);openGame();}
+    void startEndless(int hero){heroIndex=hero;snapshot=command("endless","",hero);openGame();}
     void openGame(){
-        root.removeAllViews();inGame=true;paused=false;held=taps=0;screen="game";renderedPhase="";renderedMode="";renderedRoom=-1;
+        root.removeAllViews();inGame=true;paused=false;held=0;taps.set(0);screen="game";renderedPhase="";renderedMode="";renderedRoom=-1;
         world=new GameView(this);root.addView(world,new FrameLayout.LayoutParams(-1,-1));overlay=new FrameLayout(this);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         overlay.setOnApplyWindowInsetsListener((view,insets)->{DisplayCutout cutout=insets.getDisplayCutout();if(cutout!=null)view.setPadding(cutout.getSafeInsetLeft(),cutout.getSafeInsetTop(),cutout.getSafeInsetRight(),cutout.getSafeInsetBottom());return insets;});overlay.requestApplyInsets();
         pauseBtn=button("Ⅱ",()->pauseGame());pauseBtn.setContentDescription(L("pause.open"));FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(62),dp(46),Gravity.TOP|Gravity.LEFT);p.setMargins(dp(14),dp(9),0,0);overlay.addView(pauseBtn,p);
@@ -170,15 +238,15 @@ public final class MainActivity extends Activity {
     }
     Button control(String title,String desc,int mask){Button b=button(title,()->{});b.setContentDescription(desc);b.setTextSize(17);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(62),dp(56));p.setMargins(dp(4),0,dp(4),0);b.setLayoutParams(p);b.setOnTouchListener((v,e)->{
         switch(e.getActionMasked()){
-        case MotionEvent.ACTION_DOWN:if((held&mask)==0)taps|=mask;held|=mask;b.setAlpha(.7f);return true;
+        case MotionEvent.ACTION_DOWN:if((held&mask)==0)taps.getAndUpdate(value->value|mask);held|=mask;b.setAlpha(.7f);return true;
         case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:held&=~mask;b.setAlpha(1);v.performClick();return true;
         default:return true;
         }
     });return b;}
-    void startCommand(String command){held=taps=0;snapshot=invoke(command,"",0,0,0,0);renderedPhase="";clearPanel();updateGame(snapshot);audio.refresh();}
+    void startCommand(String command){held=0;taps.set(0);snapshot=command(command,"",0);renderedPhase="";clearPanel();updateGame(snapshot);audio.refresh();}
     void textIfChanged(TextView view,String value){if(!value.contentEquals(view.getText()))view.setText(value);}
     void updateGame(JSONObject s){
-        if(s==null || !inGame)return;world.state=s;world.invalidate();
+        if(s==null || !inGame)return;world.requestFrame(s);
         String mode=s.optString("mode"),phase=s.optString("phase");
         boolean endless=mode.equals("endless");boolean active=endless?phase.equals("running"):!(phase.equals("intro")||phase.equals("lost")||phase.equals("finished"));
         JSONArray events=s.optJSONArray("events");if(events!=null && s.optInt("serial")!=world.eventSeen){world.eventSeen=s.optInt("serial");for(int i=0;i<events.length();i++){String ev=events.optString(i);audio.cue(ev);world.feedback(ev,s);}}
@@ -211,13 +279,13 @@ public final class MainActivity extends Activity {
         clearPanel();panel=column();panel.setBackground(bg(INK,20));panel.setGravity(Gravity.CENTER);append(panel,text(title,22,WHITE,true));append(panel,text(body,14,WHITE,false));append(panel,button(action,primary));if(secondary!=null)append(panel,button(secondary,other)); FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.min(root.getWidth()>0?root.getWidth()-dp(48):getResources().getDisplayMetrics().widthPixels-dp(48),dp(520)),-2,Gravity.CENTER);overlay.addView(panel,lp);
     }
     void clearPanel(){if(panel!=null){if(panel.getParent()!=null)((android.view.ViewGroup)panel.getParent()).removeView(panel);panel=null;}}
-    void pauseGame(){if(!inGame||paused)return;paused=true;held=taps=0;invoke("clearInput","",0,0,0,0);invoke("checkpoint","",0,0,0,0);controls.setVisibility(View.GONE);audio.stopMusic();modal(L("pause.title"),"",L("pause.resume"),()->resumeGame(),L("pause.exit"),()->leave());
+    void pauseGame(){if(!inGame||paused)return;paused=true;if(world!=null)world.rendererTiming.flush();held=0;taps.set(0);command("clearInput","",0);command("checkpoint","",0);controls.setVisibility(View.GONE);audio.stopMusic();modal(L("pause.title"),"",L("pause.resume"),()->resumeGame(),L("pause.exit"),()->leave());
         append(panel,button(L("pause.restart"),()->new AlertDialog.Builder(this).setMessage(L("pause.confirm")).setPositiveButton(L("pause.restart"),(d,w)->{paused=false;startCommand("restart");}).setNegativeButton(L("pause.cancel"),null).show()));
         append(panel,button(L("audio.title"),()->soundDialog()));}
-    void resumeGame(){paused=false;clearPanel();renderedPhase="";lastFrame=0;updateGame(snapshot);audio.refresh();}
-    void leave(){invoke("leave","",0,0,0,0);clearPanel();showMenu();}
+    void resumeGame(){paused=false;clearPanel();renderedPhase="";updateGame(snapshot);audio.refresh();}
+    void leave(){inGame=false;command("leave","",0);clearPanel();showMenu();}
     int code(KeyEvent e){switch(e.getKeyCode()){case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_A:return LEFT;case KeyEvent.KEYCODE_DPAD_RIGHT:case KeyEvent.KEYCODE_D:return RIGHT;case KeyEvent.KEYCODE_SPACE:case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_BUTTON_A:return JUMP;case KeyEvent.KEYCODE_E:case KeyEvent.KEYCODE_BUTTON_B:case KeyEvent.KEYCODE_DPAD_DOWN:return INTERACT;case KeyEvent.KEYCODE_F:case KeyEvent.KEYCODE_BUTTON_X:return FIRE;case KeyEvent.KEYCODE_TAB:case KeyEvent.KEYCODE_BUTTON_Y:return SWAP;default:return 0;}}
-    @Override public boolean dispatchKeyEvent(KeyEvent e){if(inGame){if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_START||e.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(e.getAction()==0){if(paused)resumeGame();else pauseGame();}return true;}int mask=code(e);if(mask!=0){if(e.getAction()==0&&!paused){String phase=snapshot.optString("phase");if(mask==JUMP && (phase.equals("intro")||phase.equals("ready"))){if(e.getRepeatCount()==0)startCommand("begin");return true;}if(mask==JUMP&&phase.equals("lost")){if(e.getRepeatCount()==0)startCommand("retry");return true;}if((held&mask)==0)taps|=mask;held|=mask;}else held&=~mask;return true;}}return super.dispatchKeyEvent(e);}
+    @Override public boolean dispatchKeyEvent(KeyEvent e){if(inGame){if(e.getKeyCode()==KeyEvent.KEYCODE_BUTTON_START||e.getKeyCode()==KeyEvent.KEYCODE_ESCAPE){if(e.getAction()==0){if(paused)resumeGame();else pauseGame();}return true;}int mask=code(e);if(mask!=0){if(e.getAction()==0&&!paused){String phase=snapshot.optString("phase");if(mask==JUMP && (phase.equals("intro")||phase.equals("ready"))){if(e.getRepeatCount()==0)startCommand("begin");return true;}if(mask==JUMP&&phase.equals("lost")){if(e.getRepeatCount()==0)startCommand("retry");return true;}if((held&mask)==0)taps.getAndUpdate(value->value|mask);held|=mask;}else held&=~mask;return true;}}return super.dispatchKeyEvent(e);}
     final class Audio{
         SoundPool pool; final Map<String,Integer> ids=new HashMap<>(); final Set<Integer> loaded=new HashSet<>();MediaPlayer music;String track="";final Map<String,Long> last=new HashMap<>();
         Audio(){pool=new SoundPool.Builder().setMaxStreams(5).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
@@ -231,11 +299,57 @@ public final class MainActivity extends Activity {
         void stop(){stopMusic();pool.autoPause();}
         void close(){stopMusic();pool.release();}
     }
-    final class GameView extends View {
-        JSONObject state; Canvas c;Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);float scale,offset,floor,W,H;long visual=0,eventUntil=0;int eventSeen=-1;String feedback="";float flashX,flashY;JSONArray displayedShot;boolean endless=false;
+    final class GameView extends SurfaceView implements SurfaceHolder.Callback {
+        JSONObject state; volatile JSONObject requestedState; Canvas c;Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);float scale,offset,floor,W,H;long visual=0;volatile long eventUntil=0;int eventSeen=-1;volatile String feedback="";volatile float flashX,flashY;volatile JSONArray displayedShot;boolean endless=false;
         final Typeface labelFont=Typeface.create("sans-serif-medium",Typeface.BOLD);
         final RectF drawingRect=new RectF();
-        GameView(Context context){super(context);setFocusable(true);}
+        final Timing rendererTiming=new Timing("world surface render/post");
+        final AtomicBoolean renderQueued=new AtomicBoolean();
+        volatile boolean surfaceReady=false;
+        HandlerThread renderThread;
+        volatile Handler renderHandler;
+        GameView(Context context){super(context);setFocusable(true);getHolder().addCallback(this);}
+        @Override protected void onSizeChanged(int w,int h,int ow,int oh){
+            super.onSizeChanged(w,h,ow,oh);
+            if(w<=0||h<=0)return;
+            // Source backdrops are 1280px wide: bound world buffer pixel cost
+            // while leaving Android overlays and hit targets at full resolution.
+            double scale=Math.min(1.0,1280.0/Math.max(w,h));
+            getHolder().setFixedSize(Math.max(2,(int)Math.round(w*scale)),Math.max(2,(int)Math.round(h*scale)));
+        }
+        @Override public void surfaceCreated(SurfaceHolder holder){
+            renderThread=new HandlerThread("RexCanvas",android.os.Process.THREAD_PRIORITY_DISPLAY);renderThread.start();
+            renderHandler=new Handler(renderThread.getLooper());surfaceReady=true;requestFrame(requestedState);
+        }
+        @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height){android.util.Log.i("RexPerf","World surface buffer "+width+"x"+height+"; Android views "+getWidth()+"x"+getHeight());requestFrame(requestedState);}
+        @Override public void surfaceDestroyed(SurfaceHolder holder){
+            surfaceReady=false;Handler h=renderHandler;renderHandler=null;
+            if(h!=null)h.removeCallbacksAndMessages(null);
+            if(renderThread!=null){renderThread.quitSafely();try{renderThread.join(250);}catch(InterruptedException e){Thread.currentThread().interrupt();}}
+            renderQueued.set(false);rendererTiming.flush();
+        }
+        boolean acceptsSnapshot(){return !renderQueued.get();}
+        void requestFrame(JSONObject next){
+            if(next==null)return;requestedState=next;
+            Handler h=renderHandler;
+            if(surfaceReady&&h!=null&&renderQueued.compareAndSet(false,true))h.post(renderFrame);
+        }
+        final Runnable renderFrame=new Runnable(){
+            public void run(){
+                JSONObject next=requestedState;Canvas canvas=null;long start=System.nanoTime();
+                try{
+                    if(!surfaceReady||next==null)return;
+                    state=next;
+                    try{canvas=getHolder().lockHardwareCanvas();}catch(IllegalArgumentException|IllegalStateException unavailable){canvas=getHolder().lockCanvas();}
+                    if(canvas!=null){drawScene(canvas);getHolder().unlockCanvasAndPost(canvas);canvas=null;if(active(next)&&!paused)rendererTiming.record(System.nanoTime()-start,start);else rendererTiming.flush();}
+                }catch(IllegalArgumentException|IllegalStateException gone){android.util.Log.d("RexPerf","Surface changed during draw",gone);}
+                finally{
+                    if(canvas!=null)try{getHolder().unlockCanvasAndPost(canvas);}catch(Exception ignored){}
+                    renderQueued.set(false);
+                    if(surfaceReady&&requestedState!=next)requestFrame(requestedState);
+                }
+            }
+        };
         void feedback(String event,JSONObject s){if(event.equals("death")||event.equals("respawn")||event.equals("damage")||event.equals("fire")||event.equals("finished")||event.equals("completed")){feedback=event;eventUntil=SystemClock.uptimeMillis()+420;if(event.equals("fire"))displayedShot=s.optJSONArray("shot");JSONArray p=s.optJSONArray("impact");if(p==null||p.length()<2)p=s.optJSONArray("pos");flashX=(float)px(p,0);flashY=(float)px(p,1);}}
         double px(JSONArray p,int i){return p==null?0:p.optDouble(i,0);}
         float x(double x){return (float)(x-offset)*scale;}
@@ -262,8 +376,8 @@ public final class MainActivity extends Activity {
         void array(String key,java.util.function.Consumer<JSONArray> f){JSONArray a=arr(key);for(int i=0;i<a.length();i++){JSONArray p=a.optJSONArray(i);if(p!=null)f.accept(p);}}
         void marker(JSONArray p,String glyph,int color){if(p==null||p.length()<2)return;circle(px(p,0),px(p,1)+18,15,color);label(glyph,x(px(p,0)),y(px(p,1)+18)+6*scale,20*scale,WHITE);}
         String worldArt(int n){return n==1?"toy-room.jpg":n==2?"pillow-forest.jpg":"night-station.jpg";}
-        @Override protected void onDraw(Canvas canvas){
-            super.onDraw(canvas);if(state==null)return;c=canvas;W=getWidth();H=getHeight();visual=SystemClock.uptimeMillis();scale=Math.min(H/425f,W/560f);
+        void drawScene(Canvas canvas){
+            if(state==null)return;c=canvas;W=canvas.getWidth();H=canvas.getHeight();visual=SystemClock.uptimeMillis();scale=Math.min(H/425f,W/560f);
             JSONArray pos=state.optJSONArray("pos");double sx=px(pos,0),sy=px(pos,1);endless=state.optString("mode").equals("endless");
             int zone=endless?state.optInt("zone")+1:state.optInt("world",1);Bitmap b=bitmap(worldArt(zone));float factor=Math.max(W*1.19f/b.getWidth(),H/b.getHeight()),bw=b.getWidth()*factor,bh=b.getHeight()*factor;float sway=(float)Math.sin(sx/1750)*W*.085f;sprite(worldArt(zone),(W-bw)/2+sway,(H-bh)/2,(W+bw)/2+sway,(H+bh)/2);
             fill(0x66263550);c.drawRect(0,0,W,H,paint);float viewW=W/scale;

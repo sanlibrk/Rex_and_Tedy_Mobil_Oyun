@@ -28,6 +28,14 @@ public final class EngineInstrumentation extends Instrumentation {
             JSONObject story=call("story",0);check(story.getString("phase").equals("intro")&&story.getInt("hearts")==3,"story opens with three hearts");
             check(!story.getBoolean("swap"),"first rescue Rex alone");
             check(call("begin",0).getString("phase").equals("findButton"),"authored opening");
+            JSONObject baseline=null;
+            for(int i=0;i<20;i++)baseline=tick(2,0);
+            call("restart",0);call("begin",0);
+            for(int i=0;i<20;i++)MainActivity.nativeStep(1.0/60,2,0);
+            JSONObject split=MainActivity.decode(MainActivity.nativeSnapshot());
+            check(Math.abs(split.getJSONArray("pos").getDouble(0)-baseline.getJSONArray("pos").getDouble(0))<1e-6,"step-only JNI position identical to original request path");
+            check(Math.abs(split.getDouble("time")-baseline.getDouble("time"))<1e-6,"step-only fixed simulation time identical");
+            call("restart",0);call("begin",0);
             advance(245,0);advance(354,4);waitTicks(50);advance(526,4);waitTicks(50);advance(822,0);
             check(tick(0,8).getString("phase").equals("escape"),"bridge repaired by real engine");
             waitTicks(230);JSONObject lost=tick(0,0);check(lost.getString("phase").equals("lost")&&lost.getInt("hearts")==2,"single life loss");

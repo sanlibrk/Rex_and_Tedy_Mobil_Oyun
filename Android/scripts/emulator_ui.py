@@ -1,5 +1,5 @@
 """Drive real Android native widgets and record visual evidence via ADB."""
-import subprocess,time,re,xml.etree.ElementTree as ET
+import subprocess,time,re,xml.etree.ElementTree as ET,shlex
 from pathlib import Path
 out=Path("Android/test-output")
 out.mkdir(parents=True,exist_ok=True)
@@ -83,6 +83,14 @@ tap("Start running")
 target("Run finished",timeout=90)
 result=nodes(dump("endless-result"))
 (out/"gfxinfo.txt").write_bytes(adb("shell","dumpsys","gfxinfo","com.sanlibrk.rexandteddy","framestats"))
+(out/"renderer-perf.txt").write_bytes(adb("logcat","-d","-s","RexPerf:I"))
+# SurfaceFlinger latency is optional on CI virtual displays. Retain actual
+# display-layer data when supported; submitted-buffer throughput is separate.
+try:
+    layers=adb("shell","dumpsys","SurfaceFlinger","--list").decode()
+    layer=next((l for l in layers.splitlines() if "SurfaceView" in l and "com.sanlibrk.rexandteddy" in l),None)
+    if layer:(out/"surface-present.txt").write_bytes(adb("shell","dumpsys SurfaceFlinger --latency "+shlex.quote(layer)))
+except (subprocess.CalledProcessError,subprocess.TimeoutExpired):pass
 assert "Personal best" in result,result
 tap("Exit to menu")
 target("Story")
