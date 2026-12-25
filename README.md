@@ -13,7 +13,7 @@
 
 Android sürümü, iPhone/iPad'de denenmek üzere hazırlanan Build 5'in özgün Swift oyun motorunu JNI üzerinden kullanır: 30 bölüm / 96 oda, Rex ve Teddy yetenekleri, üç kalpli kontrol noktaları, hikâye ve Sonsuz Koşu modları, tarihli karakter rekorları, mevcut görseller, sesler ve sekiz dil. Android çizimi ve kontrolleri platforma uygun uyarlanmıştır; alttaki ilk sürüm bilgileri tarihsel kayıttır.
 
-25 Aralık 2026: 85 Swift motor testi, Android API 36 emülatöründe 24 yerel motor kontrolü ve gerçek arayüz senaryoları geçti. ARM64/x86-64 APK ve imzasız AAB derlendi, 16 KB ikili hizalama denetimleri geçti. [AAB hazırlık paketi](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/actions/runs/51746447160/artifacts/17833656191) yayın imzalı değildir ve Google Play'e yüklenmemiştir. Fiziksel cihaz ve 16 KB çalışma ortamı doğrulaması, bütün bölüm rotalarının manuel kabulü ve Apple ile piksel düzeyinde görsel eşdeğerlik ayrı kontrollerdir. Apple sürümüne dokunulmadı.
+25 Aralık 2026: 85 Swift motor testi, Android API 36 emülatöründe 24 yerel motor kontrolü ve gerçek arayüz senaryoları geçti. ARM64/x86-64 APK ve imzasız AAB derlendi, 16 KB ikili hizalama denetimleri geçti. [AAB hazırlık paketi](https://github.com/sanlibrk/Rex_and_Tedy_Mobil_Oyun/actions/runs/51746447160/artifacts/17833656191) yayın imzalı değildir ve Google Play'e yüklenmemiştir. Fiziksel cihaz ve 16 KB çalışma ortamı doğrulaması, bütün bölüm rotalarının manuel kabulü ve Apple ile piksel düzeyinde görsel eşdeğerlik ayrı kontrollerdir. Akıcılık ölçümünde yazılımsal grafik işleyen emülatörde 551 kareden 542’si gecikmeli raporlandı; performans kabulü henüz verilmedi. Apple sürümüne dokunulmadı.
 
 ## Oynanış
 
