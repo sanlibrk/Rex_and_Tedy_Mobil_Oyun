@@ -93,7 +93,7 @@ jobs:
             sleep 4
             adb shell uiautomator dump /sdcard/rex-menu.xml
             adb pull /sdcard/rex-menu.xml Android/test-output/menu.xml
-            grep -q 'Rex and Teddy' Android/test-output/menu.xml
+            grep -q 'Rex &amp; Teddy' Android/test-output/menu.xml
             adb exec-out screencap -p > Android/test-output/menu.png
             python3 Android/scripts/emulator_ui.py | tee Android/test-output/ui.txt
             grep -q "native UI story controls" Android/test-output/ui.txt

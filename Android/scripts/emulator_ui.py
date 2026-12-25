@@ -36,8 +36,8 @@ tap("Story")
 level=None
 for n in dump("chapters").iter("node"):
     label=n.get("text","")
-    if label.startswith("1. ") and n.get("enabled")=="true":
-        level=label;break
+    if n.get("content-desc")=="Level 1" and n.get("enabled")=="true":
+        level="Level 1";break
 assert level,"First chapter button"
 tap(level)
 target("Start the adventure")
@@ -71,6 +71,7 @@ tap("Start running")
 dump("endless-playing")
 target("Run finished",timeout=60)
 result=nodes(dump("endless-result"))
+(out/"gfxinfo.txt").write_bytes(adb("shell","dumpsys","gfxinfo","com.sanlibrk.rexandteddy","framestats"))
 assert "Personal best" in result,result
 tap("Exit to menu")
 target("Story")
@@ -78,6 +79,5 @@ adb("shell","am","force-stop","com.sanlibrk.rexandteddy")
 adb("shell","am","start","-W","-n","com.sanlibrk.rexandteddy/.MainActivity")
 target("Story")
 persisted=nodes(dump("menu-relaunch"))
-assert re.search(r"Personal best:\s*[1-9]\d*",persisted),persisted
-(out/"gfxinfo.txt").write_bytes(adb("shell","dumpsys","gfxinfo","com.sanlibrk.rexandteddy","framestats"))
+assert re.search(r"Rex:\s*[1-9]\d*",persisted),persisted
 print("Actual native UI story controls, pause/audio, endless death/exit and relaunch record passed.")

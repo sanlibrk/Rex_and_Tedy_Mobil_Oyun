@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
         catch(JSONException e){throw new IllegalStateException("Swift engine invalid state",e);}
     }
     static final int LEFT=1,RIGHT=2,JUMP=4,INTERACT=8,FIRE=16,SWAP=32;
-    final int GOLD=0xFFF7D49A, INK=0xF4162135, BLUE=0xFF31475D, WHITE=0xFFF8F2E4;
+    final int GOLD=0xFFF7D49A, INK=0xF4162135, BLUE=0xFF293F57, WHITE=0xFFF8F2E4;
     FrameLayout root,overlay,controls; LinearLayout panel; GameView world;
     TextView hud,hint; Button pauseBtn,interactButton,fireButton,swapButton,skillButton;
     JSONObject locale,english,snapshot,catalog;
@@ -78,9 +78,10 @@ public final class MainActivity extends Activity {
         try{return String.format(Locale.getDefault(),s,values);}catch(Exception e){return s;}
     }
     GradientDrawable bg(int color,float radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+    GradientDrawable outlined(int color,int border,float radius){GradientDrawable d=bg(color,radius);d.setStroke(dp(1),border);return d;}
     Button button(String title,Runnable action){
         Button b=new Button(this);b.setText(title);b.setTextColor(WHITE);b.setTextSize(14);b.setAllCaps(false);b.setMaxLines(3);
-        b.setPadding(dp(12),dp(6),dp(12),dp(6)); b.setBackground(bg(BLUE,13));b.setMinHeight(dp(42));b.setStateListAnimator(null);
+        b.setPadding(dp(12),dp(6),dp(12),dp(6)); b.setBackground(outlined(BLUE,0xFF52677B,13));b.setMinHeight(dp(42));b.setStateListAnimator(null);
         b.setOnClickListener(v->action.run());return b;
     }
     TextView text(String title,float size,int color,boolean bold){TextView t=new TextView(this);t.setText(title);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));return t;}
@@ -97,34 +98,55 @@ public final class MainActivity extends Activity {
     void showMenu(){
         inGame=false;paused=false;screen="menu";held=taps=0;catalog=invoke("catalog","",0,0,0,0);background("main-menu.jpg");
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);LinearLayout main=column(); main.setGravity(Gravity.CENTER);
-        append(main,text("Rex and Teddy",32,GOLD,true));append(main,text(L("intro.title"),17,WHITE,true));append(main,text(L("mode.tagline"),13,WHITE,false));
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER);
+        ImageView dino=new ImageView(this);dino.setImageBitmap(bitmap("rex.png"));header.addView(dino,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView brand=text("Rex & Teddy",34,WHITE,true);header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        ImageView bear=new ImageView(this);bear.setImageBitmap(bitmap("teddy.png"));header.addView(bear,new LinearLayout.LayoutParams(dp(48),dp(48)));append(main,header);
+        append(main,text(L("mode.tagline"),15,WHITE,false));
         int latest=catalog.optInt("resume",-1);
         if(latest>=0)append(main,button(L("story.checkpoint.continue"),()->startStory(latest,true)));
-        append(main,button(L("mode.story"),()->showStory()));
+        Button story=button(L("mode.story"),()->showStory());story.setBackground(outlined(BLUE,GOLD,14));story.setTextSize(19);append(main,story);
+        append(main,text(L("mode.endless"),18,WHITE,true));
         LinearLayout heroes=new LinearLayout(this);
-        for(int i=0;i<2;i++){final int index=i;LinearLayout tile=column();tile.setGravity(Gravity.CENTER);tile.setBackground(bg(INK,12));
-            ImageView art=new ImageView(this);art.setImageBitmap(bitmap(i==0?"rex.png":"teddy.png"));tile.addView(art,new LinearLayout.LayoutParams(dp(58),dp(58)));
-            append(tile,button(L("mode.endless")+" · "+(i==0?"Rex":"Teddy"),()->startEndless(index)));
-            append(tile,text(F("endless.best",record(i).optInt("score")),12,GOLD,true));append(tile,text(date(record(i)),11,WHITE,false));
+        for(int i=0;i<2;i++){final int index=i;LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);
+            String name=i==0?"Rex":"Teddy";
+            Button run=button("▶ "+F("mode.best",name,record(i).optInt("score")),()->startEndless(index));run.setContentDescription(L("mode.endless")+" · "+name);run.setTextSize(16);append(tile,run);
+            append(tile,text(date(record(i)),12,WHITE,false));
             LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);cell.setMargins(dp(3),0,dp(3),0);heroes.addView(tile,cell);}
         append(main,heroes);
         LinearLayout opts=new LinearLayout(this);opts.setGravity(Gravity.CENTER);
-        opts.addView(button(L("audio.title"),()->soundDialog()));opts.addView(button(L("privacy.title"),()->new AlertDialog.Builder(this).setTitle(L("privacy.title")).setMessage(L("privacy.body")).setPositiveButton(L("privacy.close"),null).show()));append(main,opts);
-        scroll.addView(main);int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(30),dp(570));root.addView(scroll,new FrameLayout.LayoutParams(width,-1,Gravity.CENTER));audio.refresh();
+        Button sound=button(L("audio.title"),()->soundDialog());Button privacy=button(L("privacy.title"),()->new AlertDialog.Builder(this).setTitle(L("privacy.title")).setMessage(L("privacy.body")).setPositiveButton(L("privacy.close"),null).show());
+        for(Button b:new Button[]{sound,privacy}){LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);cell.setMargins(dp(3),0,dp(3),0);opts.addView(b,cell);}append(main,opts);
+        scroll.addView(main);int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(30),dp(600));root.addView(scroll,new FrameLayout.LayoutParams(width,-1,Gravity.CENTER));audio.refresh();
     }
     void soundDialog(){boolean[] checks={prefs.getBoolean("music",true),prefs.getBoolean("effects",true)};
         new AlertDialog.Builder(this).setTitle(L("audio.title")).setMultiChoiceItems(new String[]{L("audio.musicOn"),L("audio.effectsOn")},checks,(d,which,checked)->{prefs.edit().putBoolean(which==0?"music":"effects",checked).apply();audio.refresh();}).setPositiveButton(L("privacy.close"),null).show();}
-    void showStory(){
-        screen="story";catalog=invoke("catalog","",0,0,0,0);background("main-menu.jpg");
-        ScrollView sc=new ScrollView(this);LinearLayout main=column();append(main,text(L("mode.story"),25,GOLD,true));append(main,text(L("story.journey.pick"),14,WHITE,false));append(main,button(L("mode.home"),()->showMenu()));
-        JSONArray levels=catalog.optJSONArray("stages");
-        for(int w=1;w<=3;w++){append(main,text(L("story.world."+w),21,GOLD,true));append(main,text(L("story.journey.world."+w),13,WHITE,false));
-            for(int row=0;row<2;row++){LinearLayout line=new LinearLayout(this);for(int j=0;j<5;j++){int i=(w-1)*10+row*5+j;JSONObject level=levels.optJSONObject(i);
-                int stars=level.optInt("stars");boolean unlocked=level.optBoolean("unlocked");
-                Button b=button((i%10+1)+". "+L(level.optString("name"))+"\n"+(unlocked?repeat("★",stars):L("story.locked")),()->startStory(i,false));b.setTextSize(11);b.setEnabled(unlocked);b.setAlpha(unlocked?1:.55f);
-                LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);cell.setMargins(dp(3),0,dp(3),0);line.addView(b,cell);
-            }append(main,line);}}
-        JSONArray abilities=catalog.optJSONArray("abilities");for(String a:new String[]{"moonLeap","emberGuard","moonCompass"}){boolean earned=abilities.toString().contains("\""+a+"\"");append(main,text(L("story.milestone."+a+".title")+" · "+L(earned?"story.milestone.earned":"story.milestone.locked"),15,GOLD,true));append(main,text(L("story.milestone."+a+".detail"),13,WHITE,false));}
+    void showStory(){showStory(1);}
+    void showStory(int worldNumber){
+        screen="story";catalog=invoke("catalog","",0,0,0,0);root.removeAllViews();root.setBackgroundColor(0xFF131D2E);
+        ScrollView sc=new ScrollView(this);LinearLayout main=column();
+        LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.addView(button("‹ "+L("mode.home"),()->showMenu()));heading.addView(text(L("mode.story"),24,WHITE,true),new LinearLayout.LayoutParams(0,-2,1));append(main,heading);
+        LinearLayout tabs=new LinearLayout(this);
+        for(int w=1;w<=3;w++){final int selected=w;Button tab=button(L("story.world."+w),()->showStory(selected));if(w==worldNumber){tab.setBackground(bg(0xFF6B4F26,13));tab.setTextColor(GOLD);}LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.setMargins(dp(3),0,dp(3),0);tabs.addView(tab,tp);}append(main,tabs);
+        append(main,text(L("story.journey.pick"),14,WHITE,false));
+        JSONArray levels=catalog.optJSONArray("stages");int totalCleared=0,totalStars=0,worldCleared=0;
+        for(int i=0;i<levels.length();i++){int stars=levels.optJSONObject(i).optInt("stars");totalStars+=stars;if(stars>0){totalCleared++;if(i/10==worldNumber-1)worldCleared++;}}
+        append(main,text(F("story.journey.total",totalCleared,30,totalStars),16,GOLD,true));
+        JSONArray abilities=catalog.optJSONArray("abilities");
+        String next=null;for(String a:new String[]{"moonLeap","emberGuard","moonCompass"})if(!abilities.toString().contains("\""+a+"\"")){next=a;break;}
+        if(next!=null){int chapter=next.equals("moonLeap")?3:10,unlockWorld=next.equals("moonCompass")?2:1,stars=next.equals("moonCompass")?3:2;append(main,text(F("story.milestone.next",L("story.milestone."+next+".title"),L("story.world."+unlockWorld)+" · "+F("story.level",chapter)+" · "+F("story.milestone.stars",stars)),14,GOLD,true));}
+        else append(main,text(L("story.milestone.allEarned"),14,GOLD,true));
+        LinearLayout card=column();card.setBackground(bg(0xFF20324A,18));
+        LinearLayout detail=new LinearLayout(this);detail.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);photo.setImageBitmap(bitmap(worldNumber==1?"toy-room.jpg":worldNumber==2?"pillow-forest.jpg":"night-station.jpg"));detail.addView(photo,new LinearLayout.LayoutParams(dp(105),dp(70)));
+        LinearLayout info=column();append(info,text(L("story.world."+worldNumber),20,WHITE,true));append(info,text(L("story.journey.world."+worldNumber),13,WHITE,false));append(info,text(F("story.world.progress",worldCleared,10),13,WHITE,false));detail.addView(info,new LinearLayout.LayoutParams(0,-2,1));append(card,detail);
+        for(int row=0;row<2;row++){LinearLayout line=new LinearLayout(this);for(int j=0;j<5;j++){int i=(worldNumber-1)*10+row*5+j;JSONObject level=levels.optJSONObject(i);
+            int stars=level.optInt("stars");boolean unlocked=level.optBoolean("unlocked");
+            String goal=F("story.level",i%10+1);Button b=button(L(level.optString("name"))+"\n"+goal+(unlocked?" · "+repeat("★",stars)+repeat("☆",3-stars):"")+(level.optInt("savedRoom")>0?"  ♥"+level.optInt("savedHearts"):""),()->startStory(i,true));
+            b.setContentDescription(goal);b.setTextSize(12);b.setEnabled(unlocked);b.setAlpha(unlocked?1:.55f);
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,dp(76),1);cell.setMargins(dp(3),0,dp(3),0);line.addView(b,cell);
+        }append(card,line);}append(main,card);
+        for(String a:new String[]{"moonLeap","emberGuard","moonCompass"}){boolean earned=abilities.toString().contains("\""+a+"\"");append(main,text(L("story.milestone."+a+".title")+" · "+L(earned?"story.milestone.earned":"story.milestone.locked"),15,GOLD,true));append(main,text(L("story.milestone."+a+".detail"),13,WHITE,false));}
         sc.addView(main);root.addView(sc,new FrameLayout.LayoutParams(-1,-1));audio.refresh();
     }
     void startStory(int stage,boolean resume){
@@ -160,14 +182,17 @@ public final class MainActivity extends Activity {
         textIfChanged(hint,endless?(s.optDouble("distance")>0?F("endless.distance.v2",(int)(s.optDouble("distance")/100)):L("mode.endless")):L(s.optString("hint")));
         controls.setVisibility(active && !paused?View.VISIBLE:View.GONE);
         View left=controls.getChildAt(0);left.setVisibility(endless?View.GONE:View.VISIBLE);
-        swapButton.setVisibility(!endless&&s.optBoolean("swap")?View.VISIBLE:View.GONE);fireButton.setVisibility(!endless?View.VISIBLE:View.GONE);interactButton.setVisibility(!endless?View.VISIBLE:View.GONE);
+        swapButton.setVisibility(!endless&&s.optBoolean("swap")?View.VISIBLE:View.GONE);fireButton.setVisibility(!endless&&s.optBoolean("fireVisible")?View.VISIBLE:View.GONE);fireButton.setEnabled(s.optInt("ammo")>0&&s.optString("hero").equals("rex"));fireButton.setAlpha(fireButton.isEnabled()?1:.38f);interactButton.setVisibility(!endless&&s.optBoolean("interactVisible")?View.VISIBLE:View.GONE);
         textIfChanged(interactButton,L(s.optString("interaction")));skillButton.setVisibility(endless?View.VISIBLE:View.GONE);skillButton.setAlpha(s.optBoolean("skill")?1f:.5f);
         if(!phase.equals(renderedPhase)||s.optInt("room",-1)!=renderedRoom||!renderedMode.equals(mode)){
             renderedPhase=phase;renderedRoom=s.optInt("room",-1);renderedMode=mode;
             if(!paused){clearPanel();
                 if(endless && phase.equals("ready")) modal(L("mode.endless"),L("endless.tip")+"\n"+F("endless.best",s.optInt("best"))+"\n"+date(s),L("endless.start"),()->startCommand("begin"),L("pause.exit"),()->leave());
                 if(endless && phase.equals("finished")) modal(L("endless.finish"),F("endless.summary.v2",s.optInt("cleared"),s.optInt("bestCombo"),s.optInt("pickups"))+"\n"+F("endless.best",s.optInt("best"))+"\n"+date(s),L("lost.retry"),()->startCommand("retry"),L("pause.exit"),()->leave());
-                if(!endless && phase.equals("intro")){String stageName=L(s.optString("stageKey"));String body=s.optInt("room")==1?L(s.optString("stageKey")+".intro"):L(s.optString("intro"));if(s.optBoolean("rescue") && stageIndex==29)body=L("story.final.rescue.body");modal(stageName,body+"\n"+L(s.optString("hint")),L(s.optInt("room")==1?"intro.start":"story.room.continue"),()->startCommand("begin"),L("pause.exit"),()->leave());}
+                if(!endless && phase.equals("intro")){String stageName=L(s.optString("stageKey"));String body=s.optInt("room")==1?L(s.optString("stageKey")+".intro"):L(s.optString("intro"));if(s.optBoolean("rescue") && stageIndex==29)body=L("story.final.rescue.body");
+                    boolean resumed=s.optBoolean("resumeExhausted")||!s.optString("resumeReason").isEmpty();
+                    if(resumed){stageName=L("story.route.checkpoint");body=(s.optString("resumeReason").isEmpty()?"":L(s.optString("resumeReason"))+"\n")+(s.optBoolean("resumeExhausted")?L("story.hearts.exhausted"):F("story.hearts.retry",s.optInt("hearts")))+"\n"+F("story.route.resumeRoom",s.optInt("room"),s.optInt("roomCount"));}
+                    modal(stageName,body+"\n"+L(s.optString("hint")),L(resumed||s.optInt("room")!=1?"story.room.continue":"intro.start"),()->startCommand("begin"),L("pause.exit"),()->leave());}
                 if(!endless && phase.equals("lost"))modal(L("lost.title"),L(s.optString("loss"))+"\n"+(s.optInt("hearts")==0?L("story.hearts.exhausted"):F("story.hearts.retry",s.optInt("hearts"))),L("lost.retry"),()->startCommand("retry"),L("pause.exit"),()->leave());
             }
             audio.refresh();
@@ -216,9 +241,18 @@ public final class MainActivity extends Activity {
         void circle(double a,double b,float radius,int col){fill(col);c.drawCircle(x(a),y(b),radius*scale,paint);}
         void label(String text,float x,float y,float size,int col){fill(col);paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(labelFont);paint.setTextSize(size);c.drawText(text,x,y,paint);}
         void diamond(JSONArray p,int col){if(p==null)return;float xx=x(px(p,0)),yy=y(px(p,1));float r=9*scale;Path q=new Path();q.moveTo(xx,yy-r);q.lineTo(xx+r,yy);q.lineTo(xx,yy+r);q.lineTo(xx-r,yy);q.close();fill(col);c.drawPath(q,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2*scale);paint.setColor(GOLD);c.drawPath(q,paint);paint.setStyle(Paint.Style.FILL);}
+        void storyButton(JSONArray p){if(p==null)return;double a=px(p,0),b=px(p,1);circle(a,b,13,0xFFF3C774);circle(a-4,b-4,1.8f,0xFF9C653B);circle(a+4,b-4,1.8f,0xFF9C653B);circle(a-4,b+4,1.8f,0xFF9C653B);circle(a+4,b+4,1.8f,0xFF9C653B);}
         void hero(String who,double a,double b,boolean ground,boolean running,double facing,float alpha){String file=who+(ground?(running?((visual/100)%2==0?"-run-a":"-run-b"):""):"-jump")+".png";Bitmap bm=bitmap(file);float xx=x(a),yy=y(b),size=88*scale;c.save();c.translate(xx,yy);c.scale((float)Math.signum(facing==0?1:facing),1);paint.setAlpha((int)(alpha*255));drawingRect.set(-size/2,-size*.78f,size/2,size*.22f);c.drawBitmap(bm,null,drawingRect,paint);paint.setAlpha(255);c.restore();}
         void sprite(String file,float l,float t,float r,float b){paint.setAlpha(255);drawingRect.set(l,t,r,b);c.drawBitmap(bitmap(file),null,drawingRect,paint);}
-        void terrain(JSONArray p,boolean moving){double a=px(p,0),b=px(p,1),h=px(p,2);if(x(b)<0||x(a)>W)return;rect(a,h-45,b,h,0xFF76584D);rect(a,h-7,b,h,0xFFE8BF85);if(moving){rect(a,h-19,b,h-7,0xFF5C91A2);label("↔",(x(a)+x(b))/2,y(h-30),17*scale,GOLD);}}
+        void terrain(JSONArray p,boolean moving){double a=px(p,0),b=px(p,1),h=px(p,2);if(x(b)<0||x(a)>W)return;
+            int zone=endless?state.optInt("zone")+1:state.optInt("world");
+            int ground=zone==2?0xFF5A536D:zone==3?0xFF655047:0xFF614451;
+            int ledge=zone==2?0xFF79709A:zone==3?0xFF846144:0xFF996044;
+            int trim=zone==2?0xFFD8ADC3:zone==3?0xFFE2B86B:0xFFE9AA6D;
+            if(!moving&&h==30)for(double t=a+14;t<b;t+=27)rect(t-2.5,h-2,t+2.5,h+10,0xFFB88365);
+            float height=moving?18:46;box(x(a),y(h),x(b),y(h-height),h>30?ledge:ground,7*scale);box(x(a),y(h),x(b),y(h-(moving?6:8)),moving?0xFFA9D0C4:trim,4*scale);
+            if(moving)label("↔",(x(a)+x(b))/2,y(h-12),17*scale,GOLD);
+        }
         JSONArray arr(String key){JSONArray a=state.optJSONArray(key);return a==null?new JSONArray():a;}
         void array(String key,java.util.function.Consumer<JSONArray> f){JSONArray a=arr(key);for(int i=0;i<a.length();i++){JSONArray p=a.optJSONArray(i);if(p!=null)f.accept(p);}}
         void marker(JSONArray p,String glyph,int color){if(p==null||p.length()<2)return;circle(px(p,0),px(p,1)+18,15,color);label(glyph,x(px(p,0)),y(px(p,1)+18)+6*scale,20*scale,WHITE);}
@@ -236,13 +270,13 @@ public final class MainActivity extends Activity {
                     JSONObject h=s.optJSONObject("hazard");if(h!=null){double hx=h.optDouble("x"),hw=h.optDouble("width"),hh=h.optDouble("height");String kind=h.optString("kind");boolean beam=kind.equals("lowBeam")||kind.equals("sweeper");double low=beam?30+hh-19:30;rect(hx-hw/2,low,hx+hw/2,30+hh,0xFFC47763);label(beam?"↓":"↑",x(hx),y(30+hh+18),20*scale,GOLD);}
                 }
             }else{
-                array("terrain",p->terrain(p,false));array("moving",p->terrain(p,true));
-                if(state.optBoolean("bridgeRoom")&&state.optBoolean("bridgeOpen"))terrain(state.optJSONArray("bridge"),true);
+                array("terrain",p->terrain(p,false));array("ferryRails",p->{double a=px(p,0),b=px(p,1),h=px(p,2),travel=px(p,3);rect(a-travel,h-15,b+travel,h-12,0xFFB3CED8);});array("moving",p->terrain(p,true));
+                if(state.optBoolean("bridgeOpen"))terrain(state.optJSONArray("bridge"),true);
                 if(state.optBoolean("bridgeRoom")){
                     String phase=state.optString("phase");if(phase.equals("findButton")) marker(state.optJSONArray("button"),"◆",0xFF9D764A);if(phase.equals("findPlank"))marker(state.optJSONArray("plank"),"▰",0xFF8E653F);if(phase.equals("repairBridge"))marker(state.optJSONArray("repair"),"⚙",0xFF467E88);
                     JSONArray motor=state.optJSONArray("motor");if(motor!=null&&motor.length()==2){double mx=px(motor,0),my=px(motor,1);rect(0,my-12,state.optDouble("far"),my-5,0xFF6F7281);rect(mx-90,my,mx,my+38,0xFF7B4B43);circle(mx-20,my,9,0xFF252A35);circle(mx-65,my,9,0xFF252A35);if(state.optBoolean("chase"))rect(state.optDouble("collapse")-12,my,state.optDouble("collapse")+3,200,0x70FA7056);}
                 }
-                array("bonus",p->diamond(p,0xFFE7B85D));array("cells",p->marker(p,"🔥",0xFFBD6954));
+                array("bonus",p->storyButton(p));array("cells",p->marker(p,"🔥",0xFFBD6954));
                 JSONArray sentry=arr("sentry");for(int i=0;i<sentry.length();i++){JSONObject s=sentry.optJSONObject(i);String sig=s.optString("signal");int co=sig.equals("danger")?0x88E65E52:sig.equals("warning")?0x77DEB34A:0x4459BC8A;
                     rect(s.optDouble("start"),30,s.optDouble("end"),s.optDouble("height"),co);label(sig.equals("safe")?"→":sig.equals("warning")?"!":"×",x((s.optDouble("start")+s.optDouble("end"))/2),y(s.optDouble("height")+15),21*scale,GOLD);}
                 JSONArray relay=arr("relay"),targets=arr("targets");int done=state.optInt("targetDone");JSONArray cargoDone=arr("cargoCompleted");for(int i=0;i<targets.length();i++){JSONArray p=targets.optJSONArray(i);JSONObject rel=relay.optJSONObject(i);boolean completed=i<done||cargoDone.toString().matches(".*\\b"+i+"\\b.*");String glyph=completed?"✓":rel!=null?(rel.optBoolean("fire")?"🔥":rel.optString("hero").equals("teddy")?"T":"R"):""+(i+1);marker(p,glyph,completed?0xFF4F9A75:0xFF556784);}
@@ -253,9 +287,17 @@ public final class MainActivity extends Activity {
                 JSONArray drops=arr("drops");for(int i=0;i<drops.length();i++){JSONObject q=drops.optJSONObject(i);marker(q.optJSONArray("p"),q.optString("kind").equals("ember")?"🔥":q.optString("kind").equals("shield")?"⬡":"↟",0xFF459596);}
                 JSONArray refill=arr("refill");if(refill.length()==2){marker(refill,"🔥",0xFFA1784C);float progress=(float)state.optDouble("refillProgress");rect(px(refill,0)-18,px(refill,1)-8,px(refill,0)-18+36*Math.min(1,progress/1.4),px(refill,1)-3,0xFFFECA6E);}
                 JSONArray start=state.optJSONArray("spawn"),end=state.optJSONArray("end");double ex=px(end,0),ey=px(end,1);rect(ex-20,ey,ex+20,ey+64,state.optBoolean("exitReady")?0xFF45836F:0xFF6B6C8B);rect(ex-14,ey+5,ex+14,ey+58,0xFF25364A);
-                label(state.optBoolean("exitReady")?"✓":"⌑",x(ex),y(ey+29),22*scale,GOLD);label(L("story.route.exit"),x(ex),y(ey+79),13*scale,WHITE);label(L("story.route.start"),x(px(start,0)),y(px(start,1)+84),13*scale,WHITE);
+                label(state.optBoolean("exitReady")?"✓":"⌑",x(ex),y(ey+29),22*scale,GOLD);label(L("story.route.exit"),x(ex),y(ey+79),13*scale,WHITE);rect(px(start,0)-26,px(start,1),px(start,0)+26,px(start,1)+67,0xFF315B58);rect(px(start,0)-18,px(start,1)+10,px(start,0)+18,px(start,1)+58,0xFF213948);
+                label(L("story.route.start"),x(px(start,0)),y(px(start,1)+84),13*scale,WHITE);
                 if(state.optBoolean("rescue"))hero("teddy",ex+28,ey,true,false,1,1);
-                if(x(ex)>W-20)label("➜ "+L("story.route.exit"),W-75*scale,H*.46f,14*scale,GOLD);
+                JSONArray guide=state.optJSONArray("guide");
+                if(guide!=null&&!state.optString("phase").equals("lost")&&!state.optString("phase").equals("finished")){
+                    double gx=px(guide,0),gy=Math.max(100,Math.min(px(guide,1)+92,sy+155));
+                    String glyph=state.optString("guideGlyph");
+                    if(gx<offset+35){gx=offset+35;glyph="←";}
+                    if(gx>offset+viewW-35){gx=offset+viewW-35;glyph="→";}
+                    circle(gx,gy,24,0xFFFFE19A);circle(gx,gy,21,0xFF172C40);label(glyph,x(gx),y(gy)+7*scale,24*scale,GOLD);
+                }
             }
             boolean alive=!state.optString("phase").equals("lost")&&!state.optString("phase").equals("finished");
             float opacity=1;

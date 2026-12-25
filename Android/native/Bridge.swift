@@ -38,6 +38,7 @@ private final class Engine {
     var nextCheck: ChapterCheckpoint?
     var result: StoryStageResult?
     var resumedExhausted = false
+    var resumeReason: AdventureLossReason?
     var seconds = 0.0
     var serial = 0
     var events = [String]()
@@ -69,8 +70,10 @@ private final class Engine {
     func mark(_ event:String) { events.append(event); serial += 1 }
     func list() -> JSON {
         let levels = StoryCampaign.levels.map { s -> JSON in
-            ["id":id(s),"name":s.titleKey,"world":s.id.world.rawValue,"number":s.id.number,
+            let saved=checkpointStore.load(for:s.id)
+            return ["id":id(s),"name":s.titleKey,"world":s.id.world.rawValue,"number":s.id.number,
              "unlocked":progress.isUnlocked(s.id),"stars":progress.bestStars(for:s.id),
+             "savedRoom":saved.map{$0.roomIndex+1} ?? 0,"savedHearts":saved?.remainingHearts ?? 0,
              "rooms":s.rooms.count,"bestTime":progress.bestActiveTime(for:s.id) ?? 0,
              "bestButtons":progress.mostButtons(for:s.id) ?? 0,"totalButtons":s.ratingRules.totalButtons]
         }
@@ -86,6 +89,7 @@ private final class Engine {
         resetTotals()
         let c = resume ? checkpointStore.load(for:s.id) : nil
         resumedExhausted = c?.remainingHearts == 0
+        resumeReason = c?.lossReason
         if let c, c.remainingHearts > 0 {
             room=c.roomIndex; bankButtons=c.bankedButtons; bankEnemies=c.bankedEnemies; bankTime=c.activeTime
             hearts=ChapterHearts(remaining:c.remainingHearts)
@@ -96,7 +100,7 @@ private final class Engine {
     }
     func resetTotals() {
         bankButtons=0; bankEnemies=0; bankTime=0; hearts.restartChapter()
-        reserves=StoryAbilityReserve(progress:progress); resumedExhausted=false
+        reserves=StoryAbilityReserve(progress:progress); resumedExhausted=false;resumeReason=nil
     }
     func configureRoom() {
         guard let stage, let a=stage.adventure(roomIndex:room,progress:progress) else { return }
@@ -109,6 +113,7 @@ private final class Engine {
             "stage":id(stage), "stageKey":stage.titleKey,
             "world":stage.id.world.rawValue,"room":room+1,"roomCount":cachedRoomCount,
             "terrain":game.level.terrain.map(plat),"bridge":plat(game.level.bridge),
+            "ferryRails":game.level.movingTerrain.map{[$0.center.x0,$0.center.x1,$0.center.y,$0.travel]},
             "spawn":point(game.level.spawn),"end":point(game.level.destination),
             "button":point(game.level.button),"plank":point(game.level.plank),
             "repair":point(game.level.repair),"targets":game.challenge.targets.map(point),
@@ -151,9 +156,9 @@ private final class Engine {
         guard let stage,game.phase != .finished else { return }
         let checkpoint:ChapterCheckpoint
         if hearts.exhausted || resumedExhausted {
-            checkpoint=ChapterCheckpoint(stageID:stage.id,roomIndex:0,bankedButtons:0,activeTime:0,remainingHearts:0,lossReason:game.lossReason)
+            checkpoint=ChapterCheckpoint(stageID:stage.id,roomIndex:0,bankedButtons:0,activeTime:0,remainingHearts:0,lossReason:game.lossReason ?? resumeReason)
         } else {
-            checkpoint=ChapterCheckpoint(stageID:stage.id,roomIndex:room,bankedButtons:bankButtons,activeTime:bankTime+game.activePlayTime,remainingHearts:hearts.remaining,spentCampaignAbilities:reserves.spent,bankedEnemies:bankEnemies,lossReason:game.lossReason)
+            checkpoint=ChapterCheckpoint(stageID:stage.id,roomIndex:room,bankedButtons:bankButtons,activeTime:bankTime+game.activePlayTime,remainingHearts:hearts.remaining,spentCampaignAbilities:reserves.spent,bankedEnemies:bankEnemies,lossReason:game.lossReason ?? resumeReason)
         }
         checkpointStore.save(checkpoint); save()
     }
@@ -173,7 +178,7 @@ private final class Engine {
                 if endless!.phase == .finished { endless!.retry(seed:UInt64.random(in:UInt64.min...UInt64.max)); mark("respawn") }
                 else { endless!.start() }
             } else if game.phase == .intro {
-                game.start(); if resumedExhausted { resumedExhausted=false; mark("respawn") }; recordCheckpoint()
+                game.start(); if resumedExhausted || resumeReason != nil { resumedExhausted=false; resumeReason=nil; mark("respawn") }; recordCheckpoint()
             }
         case "retry":
             if endless != nil {
@@ -327,9 +332,36 @@ private final class Engine {
         j["swap"] = game.canSwapHero
         j["exitReady"] = game.exitReady(allowExit:fire.requiredTargetsResolved(required))
         j["loss"] = game.lossReason?.localizationKey ?? "lost.title"
+        j["resumeReason"] = resumeReason?.localizationKey ?? ""
+        j["resumeExhausted"] = resumedExhausted
         j["intro"] = c.introKey ?? stage.titleKey+".intro"
         j["hint"] = c.hintKey ?? (game.phase == .findButton ? "hint.button":game.phase == .findPlank ? "hint.plank":game.phase == .repairBridge ? "hint.repair":"hint.escape")
         j["interaction"] = c.interactionTitleKey ?? stage.objective.interactionTitleKey
+        j["interactVisible"] = game.phase == .repairBridge && !c.isCargo
+        j["fireVisible"] = !c.isCargo
+        // Same stage guidance selection order as AdventureScene.updateGuidance.
+        var target=l.destination
+        var glyph="→"
+        if c.isBridgeRepair {
+            switch game.phase {
+            case .intro,.findButton: target=l.button;glyph="↓"
+            case .findPlank: target=l.plank;glyph="↓"
+            case .repairBridge: target=l.repair;glyph="⚒"
+            default:break
+            }
+        } else if c.isCargo,let i=c.cargoStations.indices.first(where:{!game.cargoCompleted.contains($0)}) {
+            target=game.cargoPositions[i]
+            glyph=game.activeHero == .rex ? (target.x<c.cargoStations[i].plate.x ? "→":"←"):"R↔"
+        } else if let gate=c.relayGates.dropFirst(game.completedTargets).first {
+            target=gate.position;glyph=game.activeHero != gate.hero ? "↔":(gate.requiresFlame ? "♨":"↓")
+        } else if game.targets.indices.contains(game.completedTargets) {
+            target=game.targets[game.completedTargets];glyph="↓"
+        } else if case .ferry = c,!game.rodeMovingSupport,let ferry=l.movingTerrain.first {
+            let p=ferry.platform(at:game.elapsed);target=Position((p.x0+p.x1)/2,p.y);glyph="↑"
+        }
+        if !required.isEmpty && !fire.requiredTargetsResolved(required),let lamp=fire.targets.first(where:{required.contains($0.id) && !fire.isResolved($0.id)}){target=lamp.center;glyph="♨"}
+        if game.fireAmmo==0,let refill=game.requiredFireRefillPoint {target=refill;glyph="♨"}
+        j["guide"] = point(target);j["guideGlyph"] = glyph
         j["collapse"] = game.collapseX
         j["chase"] = game.isChaseMotorActive
         j["motor"] = game.chaseMotorFront.map(point) ?? []

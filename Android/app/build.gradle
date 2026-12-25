@@ -20,10 +20,11 @@ android {
 tasks.register('prepareProductAssets', Exec) {
     workingDir rootProject.projectDir
     commandLine 'python3', 'scripts/prepare_assets.py'
-    inputs.dir '../Apple/Assets.xcassets'
-    inputs.dir '../Apple/Resources'
+    inputs.dir rootProject.file('../Apple/Assets.xcassets')
+    inputs.dir rootProject.file('../Apple/Resources')
     outputs.dir 'src/main/assets/art'
     outputs.dir 'src/main/assets/lang'
+    outputs.dir 'src/main/res/mipmap-xxxhdpi'
 }
 tasks.named('preBuild').configure { dependsOn 'prepareProductAssets' }
 tasks.register('verifyNativeProduct') {
